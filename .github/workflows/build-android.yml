@@ -36,11 +36,16 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 36 platform
+        run: sdkmanager --install "platforms;android-36"
+
       - name: Generate Android platform files
         run: |
           flutter create --platforms=android --project-name=avaye_kavir --org=ir.avakv /tmp/avaye_kavir_scaffold
           cp -R /tmp/avaye_kavir_scaffold/android ./android
-          yes | sdkmanager "platforms;android-36"
           python3 - <<'PY'
           from pathlib import Path
           gradle = Path("android/app/build.gradle.kts")
