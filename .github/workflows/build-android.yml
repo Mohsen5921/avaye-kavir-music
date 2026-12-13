@@ -57,22 +57,22 @@ jobs:
               raise SystemExit("Root Android Gradle Kotlin file was not generated.")
           source = path.read_text()
           override = """
-          // Keep every Android plugin module on the same required compile SDK.
+          // Configure Android library modules as soon as their plugin is applied.
+          // This runs before project evaluation and avoids afterEvaluate ordering errors.
           subprojects {
-              afterEvaluate {
+              plugins.withId("com.android.library") {
                   val androidExtension = extensions.findByName("android")
-                  if (androidExtension != null) {
-                      val setter = androidExtension.javaClass.methods.firstOrNull {
-                          it.name == "setCompileSdkVersion" &&
-                          it.parameterCount == 1 &&
-                          it.parameterTypes[0] == Int::class.javaPrimitiveType
-                      }
-                      if (setter == null) {
-                          throw GradleException("Could not set compileSdk 36 for " + project.path)
-                      }
-                      setter.invoke(androidExtension, 36)
-                      println("Configured compileSdk 36 for " + project.path)
+                      ?: throw GradleException("Android extension was not found for " + project.path)
+                  val setter = androidExtension.javaClass.methods.firstOrNull {
+                      it.name == "setCompileSdkVersion" &&
+                      it.parameterCount == 1 &&
+                      it.parameterTypes[0] == Int::class.javaPrimitiveType
                   }
+                  if (setter == null) {
+                      throw GradleException("Could not set compileSdk 36 for " + project.path)
+                  }
+                  setter.invoke(androidExtension, 36)
+                  println("Configured compileSdk 36 for " + project.path)
               }
           }
           """
