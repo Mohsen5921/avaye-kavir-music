@@ -89,7 +89,10 @@ class MusicVideoService {
           .where((v) => v.id.isNotEmpty && v.title.isNotEmpty && v.videoUrl.isNotEmpty)
           .toList();
       final merged = videos.map((v) {
-        final old = cache.where((c) => c.id == v.id).firstOrNull;
+        MusicVideo? old;
+        for (final cached in cache) {
+          if (cached.id == v.id) { old = cached; break; }
+        }
         final local = old?.localPath;
         return local != null && File(local).existsSync()
             ? v.copyWith(localPath: local)
