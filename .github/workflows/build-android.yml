@@ -77,7 +77,7 @@ jobs:
           }
           """
           if "Keep every Android plugin module on the same required compile SDK." not in source:
-              path.write_text(source + "\\n" + override)
+              path.write_text(source + chr(10) + override)
           PY
           python3 - <<'PY'
           from pathlib import Path
