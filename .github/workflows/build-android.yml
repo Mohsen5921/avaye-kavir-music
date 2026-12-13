@@ -39,7 +39,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android 36 platform
+      - name: Install Android 36 platform (SDK configured)
         run: sdkmanager --install "platforms;android-36"
 
       - name: Generate Android platform files
