@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'data/music_catalog_service.dart';
+import 'data/song_download_service.dart';
 import 'screens/video_library_screen.dart';
 
 Future<void> main() async {
@@ -62,6 +63,9 @@ class _MainScreenState extends State<MainScreen> {
   late final StreamSubscription<PlayerState> playerStateSubscription;
 
   final catalogService = MusicCatalogService();
+  final downloadService = SongDownloadService();
+  final Set<String> downloadedSongIds = {};
+  final Set<String> downloadingSongIds = {};
   List<Song> songs = [];
   bool isLoadingCatalog = true;
 
@@ -82,12 +86,23 @@ class _MainScreenState extends State<MainScreen> {
       if (!mounted) return;
       setState(() {
         songs = tracks.map((track) => Song(
+          id: track.id,
           title: track.title,
           subtitle: track.artist,
           duration: track.duration,
           audioUrl: track.audioUrl,
         )).toList(growable: false);
         isLoadingCatalog = false;
+      });
+      final savedIds = <String>{};
+      for (final track in tracks) {
+        final file = await downloadService.downloadedFile(track.id, track.audioUrl);
+        if (file != null) savedIds.add(track.id);
+      }
+      if (mounted) setState(() {
+        downloadedSongIds
+          ..clear()
+          ..addAll(savedIds);
       });
     } catch (_) {
       if (mounted) setState(() {
@@ -101,6 +116,7 @@ class _MainScreenState extends State<MainScreen> {
   void dispose() {
     playerStateSubscription.cancel();
     catalogService.close();
+    downloadService.close();
     player.dispose();
     super.dispose();
   }
@@ -122,10 +138,16 @@ class _MainScreenState extends State<MainScreen> {
         }
         return;
       }
-      await player.setAudioSource(AudioSource.uri(
-        Uri.parse(song.audioUrl!),
-        tag: MediaItem(id: 'avaye-kavir-$index', title: song.title, artist: song.subtitle),
-      ));
+      final offlineFile = await downloadService.downloadedFile(song.id, song.audioUrl!);
+      final mediaTag = MediaItem(id: 'avaye-kavir-${song.id}', title: song.title, artist: song.subtitle);
+      if (offlineFile != null) {
+        await player.setAudioSource(AudioSource.file(offlineFile.path, tag: mediaTag));
+      } else {
+        await player.setAudioSource(AudioSource.uri(
+          Uri.parse(song.audioUrl!),
+          tag: mediaTag,
+        ));
+      }
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
       await player.play();
     } catch (_) {
@@ -134,6 +156,27 @@ class _MainScreenState extends State<MainScreen> {
           const SnackBar(content: Text('پخش آهنگ انجام نشد؛ اتصال فایل صوتی را بررسی می‌کنیم.')),
         );
       }
+    }
+  }
+
+  Future<void> _downloadSong(Song song) async {
+    if (song.audioUrl == null || song.audioUrl!.isEmpty) return;
+    if (downloadedSongIds.contains(song.id) || downloadingSongIds.contains(song.id)) return;
+    setState(() => downloadingSongIds.add(song.id));
+    try {
+      await downloadService.download(song.id, song.audioUrl!);
+      if (!mounted) return;
+      setState(() => downloadedSongIds.add(song.id));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('آهنگ «${song.title}» برای پخش آفلاین ذخیره شد.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('دانلود آهنگ انجام نشد؛ اتصال اینترنت یا آدرس فایل را بررسی کنید.')),
+      );
+    } finally {
+      if (mounted) setState(() => downloadingSongIds.remove(song.id));
     }
   }
 
@@ -376,6 +419,20 @@ class _MainScreenState extends State<MainScreen> {
           Text(song.subtitle, style: const TextStyle(color: muted, fontSize: 12)),
         ])),
         Text(song.duration, style: const TextStyle(color: muted, fontSize: 11)),
+        if (downloadingSongIds.contains(song.id))
+          const Padding(
+            padding: EdgeInsets.all(10),
+            child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: gold)),
+          )
+        else
+          IconButton(
+            tooltip: downloadedSongIds.contains(song.id) ? 'ذخیره‌شده برای پخش آفلاین' : 'دانلود برای پخش آفلاین',
+            onPressed: downloadedSongIds.contains(song.id) ? null : () => _downloadSong(song),
+            icon: Icon(
+              downloadedSongIds.contains(song.id) ? Icons.download_done : Icons.download_outlined,
+              color: downloadedSongIds.contains(song.id) ? gold : muted,
+            ),
+          ),
         IconButton(
           onPressed: () => _toggleSong(index),
           icon: Icon(isPlaying && selectedSong == index ? Icons.pause_circle : Icons.play_circle, color: gold, size: 30),
@@ -404,9 +461,10 @@ class _MainScreenState extends State<MainScreen> {
 }
 
 class Song {
+  final String id;
   final String title;
   final String subtitle;
   final String duration;
   final String? audioUrl;
-  const Song({required this.title, required this.subtitle, required this.duration, this.audioUrl});
+  const Song({required this.id, required this.title, required this.subtitle, required this.duration, this.audioUrl});
 }
