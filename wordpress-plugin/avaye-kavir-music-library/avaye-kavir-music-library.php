@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Avaye Kavir Music Library
- * Description: Song library and read-only catalog API for the Avaye Kavir Android app.
- * Version: 1.0.0
+ * Description: Song and music-video libraries with read-only APIs for the Avaye Kavir Android app.
+ * Version: 1.1.0
  * Author: Avaye Kavir
  * Text Domain: avaye-kavir
  */
@@ -13,13 +13,17 @@ if (!defined('ABSPATH')) {
 
 final class Avaye_Kavir_Music_Library {
     const POST_TYPE = 'avk_track';
+    const VIDEO_POST_TYPE = 'avk_video';
     const NONCE_ACTION = 'avk_save_track';
     const NONCE_NAME = 'avk_track_nonce';
 
     public function __construct() {
         add_action('init', array($this, 'register_post_type'));
+        add_action('init', array($this, 'register_video_post_type'));
         add_action('add_meta_boxes', array($this, 'add_meta_boxes'));
         add_action('save_post_' . self::POST_TYPE, array($this, 'save_track'), 10, 2);
+        add_action('add_meta_boxes', array($this, 'add_video_meta_boxes'));
+        add_action('save_post_' . self::VIDEO_POST_TYPE, array($this, 'save_video'), 10, 2);
         add_action('rest_api_init', array($this, 'register_routes'));
     }
 
@@ -106,11 +110,129 @@ final class Avaye_Kavir_Music_Library {
     }
 
     public function register_routes() {
+        register_rest_route('avaye-kavir/v1', '/videos', array(
+            'methods' => WP_REST_Server::READABLE,
+            'callback' => array($this, 'get_videos'),
+            'permission_callback' => '__return_true',
+        ));
+
         register_rest_route('avaye-kavir/v1', '/catalog', array(
             'methods' => WP_REST_Server::READABLE,
             'callback' => array($this, 'get_catalog'),
             'permission_callback' => '__return_true',
         ));
+    }
+
+
+    /**
+     * Register a separate video library in the WordPress admin.
+     */
+    public function register_video_post_type() {
+        $labels = array(
+            'name' => 'موزیک‌ویدئوها',
+            'singular_name' => 'موزیک‌ویدئو',
+            'add_new' => 'افزودن ویدئو',
+            'add_new_item' => 'افزودن موزیک‌ویدئوی جدید',
+            'edit_item' => 'ویرایش موزیک‌ویدئو',
+            'new_item' => 'موزیک‌ویدئوی جدید',
+            'search_items' => 'جستجوی ویدئوها',
+            'not_found' => 'ویدئویی پیدا نشد',
+            'menu_name' => 'موزیک‌ویدئوها',
+        );
+
+        register_post_type(self::VIDEO_POST_TYPE, array(
+            'labels' => $labels,
+            'public' => false,
+            'show_ui' => true,
+            'show_in_menu' => true,
+            'menu_icon' => 'dashicons-video-alt3',
+            'supports' => array('title', 'thumbnail'),
+            'has_archive' => false,
+            'show_in_rest' => false,
+        ));
+    }
+
+    public function add_video_meta_boxes() {
+        add_meta_box(
+            'avk_video_details',
+            'اطلاعات موزیک‌ویدئو',
+            array($this, 'render_video_meta_box'),
+            self::VIDEO_POST_TYPE,
+            'normal',
+            'high'
+        );
+    }
+
+    public function render_video_meta_box($post) {
+        wp_nonce_field('avk_save_video', 'avk_video_nonce');
+        $description = get_post_meta($post->ID, '_avk_video_description', true);
+        $duration = get_post_meta($post->ID, '_avk_video_duration', true);
+        $video_url = get_post_meta($post->ID, '_avk_video_url', true);
+        ?>
+        <p><label for="avk_video_description">توضیحات ویدئو</label><br>
+        <textarea class="widefat" rows="3" id="avk_video_description" name="avk_video_description"><?php echo esc_textarea($description); ?></textarea></p>
+        <p><label for="avk_video_duration">مدت ویدئو (مثلاً ۴:۳۵)</label><br>
+        <input class="widefat" id="avk_video_duration" name="avk_video_duration" type="text" value="<?php echo esc_attr($duration); ?>"></p>
+        <p><label for="avk_video_url">آدرس مستقیم فایل ویدئو (MP4)</label><br>
+        <input class="widefat" id="avk_video_url" name="avk_video_url" type="url" value="<?php echo esc_url($video_url); ?>" placeholder="https://example.com/video.mp4"></p>
+        <p class="description">ویدئو را از بخش رسانه وردپرس بارگذاری کنید و نشانی مستقیم فایل را اینجا قرار دهید. تصویر شاخص، تصویر روی کارت ویدئو خواهد بود. برای سازگاری بیشتر از MP4 با کدک H.264 استفاده کنید.</p>
+        <?php
+    }
+
+    public function save_video($post_id, $post) {
+        if (!isset($_POST['avk_video_nonce']) ||
+            !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['avk_video_nonce'])), 'avk_save_video')) {
+            return;
+        }
+        if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
+            return;
+        }
+        if (!current_user_can('edit_post', $post_id)) {
+            return;
+        }
+
+        $description = isset($_POST['avk_video_description'])
+            ? sanitize_textarea_field(wp_unslash($_POST['avk_video_description']))
+            : '';
+        $duration = isset($_POST['avk_video_duration'])
+            ? sanitize_text_field(wp_unslash($_POST['avk_video_duration']))
+            : '';
+        $video_url = isset($_POST['avk_video_url'])
+            ? esc_url_raw(wp_unslash($_POST['avk_video_url']), array('http', 'https'))
+            : '';
+
+        update_post_meta($post_id, '_avk_video_description', $description);
+        update_post_meta($post_id, '_avk_video_duration', $duration);
+        update_post_meta($post_id, '_avk_video_url', $video_url);
+    }
+
+    public function get_videos($request) {
+        $query = new WP_Query(array(
+            'post_type' => self::VIDEO_POST_TYPE,
+            'post_status' => 'publish',
+            'posts_per_page' => 100,
+            'orderby' => 'date',
+            'order' => 'DESC',
+            'no_found_rows' => true,
+        ));
+
+        $videos = array();
+        foreach ($query->posts as $post) {
+            $video_url = get_post_meta($post->ID, '_avk_video_url', true);
+            if (!$video_url) {
+                continue;
+            }
+            $videos[] = array(
+                'id' => (string) $post->ID,
+                'title' => get_the_title($post),
+                'description' => (string) get_post_meta($post->ID, '_avk_video_description', true),
+                'duration' => (string) get_post_meta($post->ID, '_avk_video_duration', true),
+                'video_url' => esc_url_raw($video_url),
+                'thumbnail_url' => get_the_post_thumbnail_url($post, 'large') ?: null,
+            );
+        }
+
+        return rest_ensure_response(array('videos' => $videos));
     }
 
     public function get_catalog($request) {
