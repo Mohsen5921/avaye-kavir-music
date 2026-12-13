@@ -252,7 +252,16 @@ class _MainScreenState extends State<MainScreen> {
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('اجرای تصویری آوای کویر', style: TextStyle(fontWeight: FontWeight.bold)),
                 SizedBox(height: 7),
-                Text('به‌زودی ویدئوهای گروه   Widget _songsPage() {
+                Text('به‌زودی ویدئوهای گروه در این بخش قرار می‌گیرند.', style: TextStyle(color: muted, fontSize: 12)),
+              ]),
+            )),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _songsPage() {
     final query = searchQuery.trim().toLowerCase();
     final filteredSongs = songs.where((song) {
       return song.title.toLowerCase().contains(query) ||
@@ -301,12 +310,6 @@ class _MainScreenState extends State<MainScreen> {
       ],
     );
   }
-
-.', style: TextStyle(color: muted))))
-      else
-        ...songs.toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
-    ],
-  );
 
   Widget _videosPage() => _simplePage(
     icon: Icons.video_library_outlined,
