@@ -1,0 +1,269 @@
+import 'package:flutter/material.dart';
+
+void main() => runApp(const AvayeKavirApp());
+
+const gold = Color(0xFFD6AD62);
+const background = Color(0xFF101010);
+const surface = Color(0xFF1B1B1B);
+const muted = Color(0xFF9A9A9A);
+
+class AvayeKavirApp extends StatelessWidget {
+  const AvayeKavirApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'آوای کویر',
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: background,
+        colorScheme: const ColorScheme.dark(
+          primary: gold,
+          secondary: gold,
+          surface: surface,
+        ),
+        fontFamily: 'Roboto',
+      ),
+      home: const MainScreen(),
+    );
+  }
+}
+
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
+
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  int selectedTab = 0;
+  bool isPlaying = false;
+  int selectedSong = 0;
+
+  final songs = const [
+    Song(title: 'آواز کویر', subtitle: 'آوای کویر', duration: '۴:۲۸'),
+    Song(title: 'شب‌های روشن', subtitle: 'آوای کویر', duration: '۳:۵۶'),
+    Song(title: 'راه باران', subtitle: 'آوای کویر', duration: '۵:۱۲'),
+    Song(title: 'دشت آرام', subtitle: 'آوای کویر', duration: '۴:۰۳'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      _homePage(),
+      _songsPage(),
+      _videosPage(),
+      _bookingPage(),
+      _profilePage(),
+    ];
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: SafeArea(
+          child: IndexedStack(index: selectedTab, children: pages),
+        ),
+        bottomNavigationBar: NavigationBar(
+          backgroundColor: const Color(0xFF171717),
+          indicatorColor: gold.withValues(alpha: .16),
+          selectedIndex: selectedTab,
+          onDestinationSelected: (index) => setState(() => selectedTab = index),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
+            NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'آهنگ‌ها'),
+            NavigationDestination(icon: Icon(Icons.video_library_outlined), selectedIcon: Icon(Icons.video_library), label: 'ویدئو'),
+            NavigationDestination(icon: Icon(Icons.event_available_outlined), selectedIcon: Icon(Icons.event_available), label: 'رزرو'),
+            NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'حساب'),
+          ],
+        ),
+        bottomSheet: isPlaying ? _miniPlayer() : null,
+      ),
+    );
+  }
+
+  Widget _homePage() => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
+    children: [
+      Row(
+        children: [
+          const Icon(Icons.graphic_eq, color: gold, size: 30),
+          const SizedBox(width: 9),
+          const Expanded(child: Text('آوای کویر', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold))),
+          IconButton(onPressed: () {}, icon: const Icon(Icons.search, color: gold)),
+        ],
+      ),
+      const SizedBox(height: 24),
+      Container(
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF45351F), Color(0xFF211B13), Color(0xFF191919)],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          border: Border.all(color: gold.withValues(alpha: .35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('صدای کویر،', style: TextStyle(color: gold, fontSize: 15)),
+            const SizedBox(height: 5),
+            const Text('همراه لحظه‌های شما', style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            const Text('موسیقی‌ها و اجراهای آوای کویر را یک‌جا دنبال کنید.', style: TextStyle(color: Colors.white70)),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black),
+              onPressed: () => setState(() => selectedTab = 1),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('رفتن به آهنگ‌ها'),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 28),
+      _sectionTitle('تازه‌ترین آهنگ‌ها', 'همه آهنگ‌ها', () => setState(() => selectedTab = 1)),
+      const SizedBox(height: 12),
+      ...songs.take(3).toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
+      const SizedBox(height: 20),
+      _sectionTitle('موزیک‌ویدئوها', 'مشاهده همه', () => setState(() => selectedTab = 2)),
+      const SizedBox(height: 12),
+      Container(
+        height: 130,
+        decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(18)),
+        child: const Row(
+          children: [
+            SizedBox(width: 130, child: Center(child: Icon(Icons.play_circle_outline, color: gold, size: 54))),
+            Expanded(child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('اجرای تصویری آوای کویر', style: TextStyle(fontWeight: FontWeight.bold)),
+                SizedBox(height: 7),
+                Text('به‌زودی ویدئوهای گروه در این بخش قرار می‌گیرند.', style: TextStyle(color: muted, fontSize: 12)),
+              ]),
+            )),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _songsPage() => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      const Text('کتابخانه موسیقی', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      const Text('آهنگ‌های آوای کویر', style: TextStyle(color: muted)),
+      const SizedBox(height: 20),
+      ...songs.toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
+    ],
+  );
+
+  Widget _videosPage() => _simplePage(
+    icon: Icons.video_library_outlined,
+    title: 'موزیک‌ویدئوها',
+    description: 'ویدئوهای رسمی و اجراهای تصویری آوای کویر در این بخش نمایش داده می‌شوند.',
+  );
+
+  Widget _bookingPage() => _simplePage(
+    icon: Icons.event_available_outlined,
+    title: 'رزرو مراسم',
+    description: 'درخواست اجرای آوای کویر را ثبت کنید. فرم رزرو و پیگیری درخواست در مرحله بعد متصل می‌شود.',
+    action: 'ثبت درخواست رزرو',
+  );
+
+  Widget _profilePage() => _simplePage(
+    icon: Icons.person_outline,
+    title: 'حساب کاربری',
+    description: 'ورود کاربران و دسترسی امن مدیر به پنل مدیریت در مرحله اتصال به سرور اضافه می‌شود.',
+  );
+
+  Widget _simplePage({required IconData icon, required String title, required String description, String? action}) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: gold, size: 58),
+          const SizedBox(height: 18),
+          Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          Text(description, textAlign: TextAlign.center, style: const TextStyle(color: muted, height: 1.8)),
+          if (action != null) ...[
+            const SizedBox(height: 20),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black),
+              onPressed: () {},
+              child: Text(action),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+
+  Widget _sectionTitle(String title, String action, VoidCallback onTap) => Row(
+    children: [
+      Expanded(child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+      TextButton(onPressed: onTap, child: Text(action, style: const TextStyle(color: gold, fontSize: 12))),
+    ],
+  );
+
+  Widget _songTile(Song song, int index) => Container(
+    margin: const EdgeInsets.only(bottom: 9),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(15)),
+    child: Row(
+      children: [
+        Container(
+          width: 48, height: 48,
+          decoration: BoxDecoration(color: const Color(0xFF3A2D1C), borderRadius: BorderRadius.circular(12)),
+          child: const Icon(Icons.music_note, color: gold),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(song.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(song.subtitle, style: const TextStyle(color: muted, fontSize: 12)),
+        ])),
+        Text(song.duration, style: const TextStyle(color: muted, fontSize: 11)),
+        IconButton(
+          onPressed: () => setState(() {
+            selectedSong = index;
+            isPlaying = !(isPlaying && selectedSong == index);
+          }),
+          icon: Icon(isPlaying && selectedSong == index ? Icons.pause_circle : Icons.play_circle, color: gold, size: 30),
+        ),
+      ],
+    ),
+  );
+
+  Widget _miniPlayer() => Container(
+    height: 72,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    decoration: const BoxDecoration(color: Color(0xFF242018), border: Border(top: BorderSide(color: gold, width: .5))),
+    child: Row(
+      children: [
+        const Icon(Icons.album, color: gold, size: 34),
+        const SizedBox(width: 12),
+        Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(songs[selectedSong].title, style: const TextStyle(fontWeight: FontWeight.bold)),
+          const Text('آوای کویر', style: TextStyle(color: muted, fontSize: 11)),
+        ])),
+        IconButton(onPressed: () => setState(() => isPlaying = !isPlaying), icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow, color: gold)),
+        IconButton(onPressed: () => setState(() => isPlaying = false), icon: const Icon(Icons.close, color: muted)),
+      ],
+    ),
+  );
+}
+
+class Song {
+  final String title;
+  final String subtitle;
+  final String duration;
+  const Song({required this.title, required this.subtitle, required this.duration});
+}
