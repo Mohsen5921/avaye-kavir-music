@@ -9,6 +9,13 @@ on:
       - 'pubspec.yaml'
       - 'wordpress-plugin/**'
       - '.github/workflows/build-android.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'pubspec.yaml'
+      - 'wordpress-plugin/**'
+      - '.github/workflows/build-android.yml'
 
 jobs:
   build:
