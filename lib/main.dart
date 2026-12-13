@@ -233,8 +233,9 @@ class _MainScreenState extends State<MainScreen> {
         Text(song.duration, style: const TextStyle(color: muted, fontSize: 11)),
         IconButton(
           onPressed: () => setState(() {
+            final wasPlayingThisSong = isPlaying && selectedSong == index;
             selectedSong = index;
-            isPlaying = !(isPlaying && selectedSong == index);
+            isPlaying = !wasPlayingThisSong;
           }),
           icon: Icon(isPlaying && selectedSong == index ? Icons.pause_circle : Icons.play_circle, color: gold, size: 30),
         ),
