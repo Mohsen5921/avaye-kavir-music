@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// Track data returned by the Avaye Kavir music catalog API.
+/// A song returned by the existing Avaye Kavir website API.
 class MusicTrack {
   final String id;
   final String title;
@@ -10,6 +10,7 @@ class MusicTrack {
   final String audioUrl;
   final String duration;
   final String? coverUrl;
+  final String? album;
 
   const MusicTrack({
     required this.id,
@@ -18,26 +19,27 @@ class MusicTrack {
     required this.audioUrl,
     required this.duration,
     this.coverUrl,
+    this.album,
   });
 
   factory MusicTrack.fromJson(Map<String, dynamic> json) {
     return MusicTrack(
-      id: json['id'].toString(),
+      id: (json['id'] ?? '').toString(),
       title: (json['title'] ?? '').toString(),
       artist: (json['artist'] ?? 'آوای کویر').toString(),
       audioUrl: (json['audio_url'] ?? '').toString(),
       duration: (json['duration'] ?? '').toString(),
-      coverUrl: json['cover_url']?.toString(),
+      coverUrl: (json['artwork_url'] ?? json['cover_url'])?.toString(),
+      album: json['album']?.toString(),
     );
   }
 }
 
-/// Reads the public catalog from the WordPress site.
-/// The endpoint will be provided by the Avaye Kavir WordPress plugin.
+/// Uses the site's existing API; no new WordPress endpoint is assumed.
 class MusicCatalogService {
   MusicCatalogService({
     http.Client? client,
-    this.endpoint = 'https://avakv.ir/wp-json/avaye-kavir/v1/catalog',
+    this.endpoint = 'https://avakv.ir/avaye-kavir-api/tracks.php',
   }) : _client = client ?? http.Client();
 
   final http.Client _client;
@@ -62,6 +64,8 @@ class MusicCatalogService {
       items = decoded;
     } else if (decoded is Map<String, dynamic> && decoded['tracks'] is List) {
       items = decoded['tracks'] as List<dynamic>;
+    } else if (decoded is Map<String, dynamic> && decoded['data'] is List) {
+      items = decoded['data'] as List<dynamic>;
     } else {
       throw const MusicCatalogException('ساختار پاسخ فهرست آهنگ‌ها معتبر نیست.');
     }
@@ -69,7 +73,10 @@ class MusicCatalogService {
     return items
         .whereType<Map<String, dynamic>>()
         .map(MusicTrack.fromJson)
-        .where((track) => track.id.isNotEmpty && track.title.isNotEmpty)
+        .where((track) =>
+            track.id.isNotEmpty &&
+            track.title.isNotEmpty &&
+            track.audioUrl.isNotEmpty)
         .toList(growable: false);
   }
 
