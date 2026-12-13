@@ -52,34 +52,17 @@ jobs:
           cp -R /tmp/avaye_kavir_scaffold/android ./android
           python3 - <<'PY'
           from pathlib import Path
-          import re
           candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
           gradle = next((path for path in candidates if path.exists()), None)
           if gradle is None:
               raise SystemExit("Android app Gradle file was not generated.")
           source = gradle.read_text()
-          updated = source
-          updated = updated.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
+          updated = source.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
           updated = updated.replace("compileSdk flutter.compileSdkVersion", "compileSdk 36")
           updated = updated.replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36")
-          updated = re.sub(
-              r"(?m)^(\\s*compileSdkVersion\\s+)(?:\\d+|flutter\\.compileSdkVersion)\\s*$",
-              r"\\g<1>36",
-              updated,
-          )
-          updated = re.sub(
-              r"(?m)^(\\s*compileSdk\\s*=\\s*)(?:\\d+|flutter\\.compileSdkVersion)\\s*$",
-              r"\\g<1>36",
-              updated,
-          )
-          updated = re.sub(
-              r"(?m)^(\\s*compileSdk\\s+)(?:\\d+|flutter\\.compileSdkVersion)\\s*$",
-              r"\\g<1>36",
-              updated,
-          )
           gradle.write_text(updated)
-          if not re.search(r"(?m)^\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?36\\s*$", updated):
-              raise SystemExit("compileSdk 36 verification failed in " + str(gradle) + "\\n" + updated)
+          if not any(line.strip() in ("compileSdk = 36", "compileSdk 36", "compileSdkVersion 36") for line in updated.splitlines()):
+              raise SystemExit("compileSdk 36 verification failed in " + str(gradle))
           print("Verified compileSdk 36 in", gradle)
           PY
           python3 - <<'PY'
