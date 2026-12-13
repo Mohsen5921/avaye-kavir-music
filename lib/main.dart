@@ -1,6 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 
-void main() => runApp(const AvayeKavirApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await JustAudioBackground.init(
+    androidNotificationChannelId: 'ir.avakv.music.audio',
+    androidNotificationChannelName: 'پخش موسیقی آوای کویر',
+    androidNotificationOngoing: true,
+  );
+  runApp(const AvayeKavirApp());
+}
 
 const gold = Color(0xFFD6AD62);
 const background = Color(0xFF101010);
@@ -9,6 +19,68 @@ const muted = Color(0xFF9A9A9A);
 
 class AvayeKavirApp extends StatelessWidget {
   const AvayeKavirApp({super.key});
+
+  @override
+  void initState() {
+    super.initState();
+    player = AudioPlayer();
+    playerStateSubscription = player.playerStateStream.listen((state) {
+      if (mounted) setState(() => isPlaying = state.playing);
+    });
+  }
+
+  @override
+  void dispose() {
+    playerStateSubscription.cancel();
+    player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleSong(int index) async {
+    final song = songs[index];
+    if (song.audioUrl == null || song.audioUrl!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('فایل این آهنگ هنوز به کتابخانه برنامه اضافه نشده است.')),
+      );
+      return;
+    }
+    try {
+      if (hasActiveSong && selectedSong == index) {
+        if (player.playing) {
+          await player.pause();
+        } else {
+          await player.play();
+        }
+        return;
+      }
+      await player.setAudioSource(AudioSource.uri(
+        Uri.parse(song.audioUrl!),
+        tag: MediaItem(id: 'avaye-kavir-$index', title: song.title, artist: song.subtitle),
+      ));
+      if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
+      await player.play();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('پخش آهنگ انجام نشد؛ اتصال فایل صوتی را بررسی می‌کنیم.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _togglePlayback() async {
+    if (!hasActiveSong) return;
+    if (player.playing) {
+      await player.pause();
+    } else {
+      await player.play();
+    }
+  }
+
+  Future<void> _closePlayer() async {
+    await player.stop();
+    if (mounted) setState(() { hasActiveSong = false; isPlaying = false; });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +113,10 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int selectedTab = 0;
   bool isPlaying = false;
+  bool hasActiveSong = false;
   int selectedSong = 0;
+  late final AudioPlayer player;
+  late final StreamSubscription<PlayerState> playerStateSubscription;
 
   final songs = const [
     Song(title: 'آواز کویر', subtitle: 'آوای کویر', duration: '۴:۲۸'),
@@ -79,7 +154,7 @@ class _MainScreenState extends State<MainScreen> {
             NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'حساب'),
           ],
         ),
-        bottomSheet: isPlaying ? _miniPlayer() : null,
+        bottomSheet: hasActiveSong ? _miniPlayer() : null,
       ),
     );
   }
@@ -232,11 +307,7 @@ class _MainScreenState extends State<MainScreen> {
         ])),
         Text(song.duration, style: const TextStyle(color: muted, fontSize: 11)),
         IconButton(
-          onPressed: () => setState(() {
-            final wasPlayingThisSong = isPlaying && selectedSong == index;
-            selectedSong = index;
-            isPlaying = !wasPlayingThisSong;
-          }),
+          onPressed: () => _toggleSong(index),
           icon: Icon(isPlaying && selectedSong == index ? Icons.pause_circle : Icons.play_circle, color: gold, size: 30),
         ),
       ],
@@ -255,8 +326,8 @@ class _MainScreenState extends State<MainScreen> {
           Text(songs[selectedSong].title, style: const TextStyle(fontWeight: FontWeight.bold)),
           const Text('آوای کویر', style: TextStyle(color: muted, fontSize: 11)),
         ])),
-        IconButton(onPressed: () => setState(() => isPlaying = !isPlaying), icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow, color: gold)),
-        IconButton(onPressed: () => setState(() => isPlaying = false), icon: const Icon(Icons.close, color: muted)),
+        IconButton(onPressed: _togglePlayback, icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow, color: gold)),
+        IconButton(onPressed: _closePlayer, icon: const Icon(Icons.close, color: muted)),
       ],
     ),
   );
@@ -266,5 +337,6 @@ class Song {
   final String title;
   final String subtitle;
   final String duration;
-  const Song({required this.title, required this.subtitle, required this.duration});
+  final String? audioUrl;
+  const Song({required this.title, required this.subtitle, required this.duration, this.audioUrl});
 }
