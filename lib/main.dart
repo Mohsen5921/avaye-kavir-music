@@ -95,7 +95,7 @@ class _MainScreenState extends State<MainScreen> {
       if (mounted) setState(() {
         songs = [];
         isLoadingCatalog = false;
-        catalogError = 'اتصال اینترنت برقرار نیست یا دریافت آهنگ‌ها از سرور ناموفق بود. اینترنت را بررسی و دوباره تلاش کنید.';
+        catalogError = 'اینترنت گوشی شما وصل نیست. لطفاً اینترنت را روشن کنید و دوباره تلاش کنید.';
       });
     }
   }
@@ -134,7 +134,7 @@ class _MainScreenState extends State<MainScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('پخش آهنگ انجام نشد. اتصال اینترنت یا دسترسی به سرور را بررسی کنید.')),
+          const SnackBar(content: Text('برای پخش آهنگ، اینترنت لازم است. لطفاً اینترنت گوشی را روشن کنید و دوباره تلاش کنید.')),
         );
       }
     }
