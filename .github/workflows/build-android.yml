@@ -123,7 +123,7 @@ jobs:
                   continue
               source = path.read_text()
               updated = re.sub(
-                  r'(?m)^(\\s*(?:compileSdkVersion|compileSdk)\\s*(?:=\\s*)?)\\d+(\\s*(?://.*)?$)',
+                  r'(?m)^(\s*(?:compileSdkVersion|compileSdk)\s*(?:=\s*)?)\d+(\s*(?://.*)?$)',
                   lambda match: match.group(1) + "36" + match.group(2),
                   source
               )
