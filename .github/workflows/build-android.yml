@@ -58,15 +58,28 @@ jobs:
           if gradle is None:
               raise SystemExit("Android app Gradle file was not generated.")
           source = gradle.read_text()
-          updated = source.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
+          updated = source
+          updated = updated.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
           updated = updated.replace("compileSdk flutter.compileSdkVersion", "compileSdk 36")
-          if updated == source:
-              updated, count = re.subn(r"(?m)^(\s*compileSdk\s*(?:=\s*)?)(\d+)", r"\g<1>36", source)
-              if count == 0:
-                  raise SystemExit("Could not safely set compileSdk 36 in " + str(gradle))
+          updated = updated.replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36")
+          updated = re.sub(
+              r"(?m)^(\\s*compileSdkVersion\\s+)(?:\\d+|flutter\\.compileSdkVersion)\\s*$",
+              r"\\g<1>36",
+              updated,
+          )
+          updated = re.sub(
+              r"(?m)^(\\s*compileSdk\\s*=\\s*)(?:\\d+|flutter\\.compileSdkVersion)\\s*$",
+              r"\\g<1>36",
+              updated,
+          )
+          updated = re.sub(
+              r"(?m)^(\\s*compileSdk\\s+)(?:\\d+|flutter\\.compileSdkVersion)\\s*$",
+              r"\\g<1>36",
+              updated,
+          )
           gradle.write_text(updated)
-          if not re.search(r"(?m)^\s*compileSdk\s*(?:=\s*)?36\s*$", updated):
-              raise SystemExit("compileSdk 36 verification failed in " + str(gradle))
+          if not re.search(r"(?m)^\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?36\\s*$", updated):
+              raise SystemExit("compileSdk 36 verification failed in " + str(gradle) + "\\n" + updated)
           print("Verified compileSdk 36 in", gradle)
           PY
           python3 - <<'PY'
