@@ -53,6 +53,7 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int selectedTab = 0;
+  String searchQuery = '';
   bool isPlaying = false;
   bool hasActiveSong = false;
   int selectedSong = 0;
@@ -191,7 +192,11 @@ class _MainScreenState extends State<MainScreen> {
           const Icon(Icons.graphic_eq, color: gold, size: 30),
           const SizedBox(width: 9),
           const Expanded(child: Text('آوای کویر', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold))),
-          IconButton(onPressed: () {}, icon: const Icon(Icons.search, color: gold)),
+          IconButton(
+            tooltip: 'جستجوی آهنگ‌ها',
+            onPressed: () => setState(() { selectedTab = 1; searchQuery = ''; }),
+            icon: const Icon(Icons.search, color: gold),
+          ),
         ],
       ),
       const SizedBox(height: 24),
@@ -247,35 +252,57 @@ class _MainScreenState extends State<MainScreen> {
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('اجرای تصویری آوای کویر', style: TextStyle(fontWeight: FontWeight.bold)),
                 SizedBox(height: 7),
-                Text('به‌زودی ویدئوهای گروه در این بخش قرار می‌گیرند.', style: TextStyle(color: muted, fontSize: 12)),
-              ]),
-            )),
-          ],
-        ),
-      ),
-    ],
-  );
+                Text('به‌زودی ویدئوهای گروه   Widget _songsPage() {
+    final query = searchQuery.trim().toLowerCase();
+    final filteredSongs = songs.where((song) {
+      return song.title.toLowerCase().contains(query) ||
+          song.subtitle.toLowerCase().contains(query);
+    }).toList(growable: false);
 
-  Widget _songsPage() => ListView(
-    padding: const EdgeInsets.all(20),
-    children: [
-      const Text('کتابخانه موسیقی', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
-      const Text('آهنگ‌های آوای کویر', style: TextStyle(color: muted)),
-      const SizedBox(height: 8),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: IconButton(
-          tooltip: 'بارگذاری دوباره',
-          onPressed: _loadCatalog,
-          icon: const Icon(Icons.refresh, color: gold),
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text('کتابخانه موسیقی', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text('آهنگ‌های آوای کویر', style: TextStyle(color: muted)),
+        const SizedBox(height: 16),
+        TextField(
+          textDirection: TextDirection.rtl,
+          onChanged: (value) => setState(() => searchQuery = value),
+          decoration: InputDecoration(
+            hintText: 'جستجو بر اساس نام آهنگ یا خواننده',
+            prefixIcon: const Icon(Icons.search, color: gold),
+            filled: true,
+            fillColor: surface,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
+          ),
         ),
-      ),
-      const SizedBox(height: 12),
-      if (isLoadingCatalog)
-        const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: gold)))
-      else if (songs.isEmpty)
-        const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('هنوز آهنگی در کتابخانه منتشر نشده است.', style: TextStyle(color: muted))))
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: IconButton(
+            tooltip: 'بارگذاری دوباره',
+            onPressed: _loadCatalog,
+            icon: const Icon(Icons.refresh, color: gold),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (isLoadingCatalog)
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: gold)))
+        else if (songs.isEmpty)
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('هنوز آهنگی در کتابخانه منتشر نشده است.', style: TextStyle(color: muted))))
+        else if (filteredSongs.isEmpty)
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('نتیجه‌ای برای جستجوی شما پیدا نشد.', style: TextStyle(color: muted))))
+        else
+          ...filteredSongs.map((song) => _songTile(song, songs.indexOf(song))),
+      ],
+    );
+  }
+
+  Widget _videosPage().', style: TextStyle(color: muted))))
       else
         ...songs.toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
     ],
