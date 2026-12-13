@@ -302,7 +302,7 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _videosPage().', style: TextStyle(color: muted))))
+.', style: TextStyle(color: muted))))
       else
         ...songs.toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
     ],
