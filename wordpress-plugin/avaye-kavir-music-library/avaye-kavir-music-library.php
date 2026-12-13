@@ -267,3 +267,5 @@ final class Avaye_Kavir_Music_Library {
 }
 
 new Avaye_Kavir_Music_Library();
+
+require_once __DIR__ . '/mobile-api.php';
