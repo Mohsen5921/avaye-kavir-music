@@ -52,6 +52,35 @@ jobs:
           cp -R /tmp/avaye_kavir_scaffold/android ./android
           python3 - <<'PY'
           from pathlib import Path
+          path = Path("android/build.gradle.kts")
+          if not path.exists():
+              raise SystemExit("Root Android Gradle Kotlin file was not generated.")
+          source = path.read_text()
+          override = """
+          // Keep every Android plugin module on the same required compile SDK.
+          subprojects {
+              afterEvaluate {
+                  val androidExtension = extensions.findByName("android")
+                  if (androidExtension != null) {
+                      val setter = androidExtension.javaClass.methods.firstOrNull {
+                          it.name == "setCompileSdkVersion" &&
+                          it.parameterCount == 1 &&
+                          it.parameterTypes[0] == Int::class.javaPrimitiveType
+                      }
+                      if (setter == null) {
+                          throw GradleException("Could not set compileSdk 36 for " + project.path)
+                      }
+                      setter.invoke(androidExtension, 36)
+                      println("Configured compileSdk 36 for " + project.path)
+                  }
+              }
+          }
+          """
+          if "Keep every Android plugin module on the same required compile SDK." not in source:
+              path.write_text(source + "\\n" + override)
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
           candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
           gradle = next((path for path in candidates if path.exists()), None)
           if gradle is None:
