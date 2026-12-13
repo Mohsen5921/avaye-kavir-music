@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+// Secure mobile login and direct MP3 publishing API client.
 class AccountService {
   AccountService({http.Client? client, FlutterSecureStorage? storage})
       : _client = client ?? http.Client(),
