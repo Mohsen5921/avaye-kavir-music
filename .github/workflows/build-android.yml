@@ -40,6 +40,21 @@ jobs:
         run: |
           flutter create --platforms=android --project-name=avaye_kavir --org=ir.avakv /tmp/avaye_kavir_scaffold
           cp -R /tmp/avaye_kavir_scaffold/android ./android
+          yes | sdkmanager "platforms;android-36"
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path("android/app/build.gradle.kts")
+          if gradle.exists():
+              source = gradle.read_text()
+              source = source.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
+              gradle.write_text(source)
+          gradle_groovy = Path("android/app/build.gradle")
+          if gradle_groovy.exists():
+              source = gradle_groovy.read_text()
+              source = source.replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36")
+              source = source.replace("compileSdk flutter.compileSdkVersion", "compileSdk 36")
+              gradle_groovy.write_text(source)
+          PY
           python3 - <<'PY'
           from pathlib import Path
           path = Path("android/app/src/main/AndroidManifest.xml")
