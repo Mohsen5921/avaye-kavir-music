@@ -39,7 +39,7 @@ class MusicTrack {
 class MusicCatalogService {
   MusicCatalogService({
     http.Client? client,
-    this.endpoint = 'https://avakv.ir/avaye-kavir-api/tracks.php',
+    this.endpoint = 'https://avakv.ir/wp-json/avaye-kavir/v1/catalog',
   }) : _client = client ?? http.Client();
 
   final http.Client _client;
