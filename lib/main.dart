@@ -58,6 +58,7 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
+  final GlobalKey<ScaffoldState> scaffoldKey = GlobalKey<ScaffoldState>();
   int selectedTab = 0;
   String searchQuery = '';
   bool isPlaying = false;
@@ -639,6 +640,7 @@ class _MainScreenState extends State<MainScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        key: scaffoldKey,
         drawer: _appDrawer(),
         body: SafeArea(
           child: IndexedStack(index: selectedTab, children: pages),
@@ -693,7 +695,7 @@ class _MainScreenState extends State<MainScreen> {
           ),
           IconButton(
             tooltip: 'منوی برنامه',
-            onPressed: () => Scaffold.of(context).openDrawer(),
+            onPressed: () => scaffoldKey.currentState?.openDrawer(),
             icon: const Icon(Icons.menu_rounded, color: gold),
           ),
           IconButton(
