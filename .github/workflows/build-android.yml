@@ -118,26 +118,23 @@ jobs:
           if not root.exists():
               raise SystemExit("Pub cache was not found: " + str(root))
           changed = []
-          patterns = [
-              re.compile(r'(?m)^(\\s*compileSdkVersion\\s+)\\d+(\\s*(?://.*)?$)'),
-              re.compile(r'(?m)^(\\s*compileSdk\\s*=\\s*)\\d+(\\s*(?://.*)?$)'),
-              re.compile(r'(?m)^(\\s*compileSdk\\s+)\\d+(\\s*(?://.*)?$)'),
-          ]
-          for path in root.glob("*/**/android/build.gradle*"):
+          for path in root.glob("*/android/build.gradle*"):
               if path.suffix not in (".gradle", ".kts"):
                   continue
               source = path.read_text()
-              updated = source
-              for pattern in patterns:
-                  updated = pattern.sub(lambda m: m.group(1) + "36" + m.group(2), updated)
+              updated = re.sub(
+                  r'(?m)^(\\s*(?:compileSdkVersion|compileSdk)\\s*(?:=\\s*)?)\\d+(\\s*(?://.*)?$)',
+                  lambda match: match.group(1) + "36" + match.group(2),
+                  source
+              )
               if updated != source:
                   path.write_text(updated)
                   changed.append(str(path))
           if not changed:
               raise SystemExit("No Android plugin compileSdk declarations were found to update.")
           print("Updated Android plugin compileSdk to 36 in:")
-          for path in changed:
-              print(path)
+          for item in changed:
+              print(item)
           PY
 
       - name: Build release APK
