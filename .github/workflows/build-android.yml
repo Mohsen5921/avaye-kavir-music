@@ -55,29 +55,7 @@ jobs:
           path = Path("android/build.gradle.kts")
           if not path.exists():
               raise SystemExit("Root Android Gradle Kotlin file was not generated.")
-          source = path.read_text()
-          override = """
-          // Configure Android library modules as soon as their plugin is applied.
-          // This runs before project evaluation and avoids afterEvaluate ordering errors.
-          subprojects {
-              plugins.withId("com.android.library") {
-                  val androidExtension = extensions.findByName("android")
-                      ?: throw GradleException("Android extension was not found for " + project.path)
-                  val setter = androidExtension.javaClass.methods.firstOrNull {
-                      it.name == "setCompileSdkVersion" &&
-                      it.parameterCount == 1 &&
-                      it.parameterTypes[0] == Int::class.javaPrimitiveType
-                  }
-                  if (setter == null) {
-                      throw GradleException("Could not set compileSdk 36 for " + project.path)
-                  }
-                  setter.invoke(androidExtension, 36)
-                  println("Configured compileSdk 36 for " + project.path)
-              }
-          }
-          """
-          if "Keep every Android plugin module on the same required compile SDK." not in source:
-              path.write_text(source + chr(10) + override)
+          # Root Gradle file stays unchanged; plugin compileSdk values are patched after pub get.
           PY
           python3 - <<'PY'
           from pathlib import Path
@@ -130,6 +108,37 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Set Android plugin compile SDK to 36
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          root = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
+          if not root.exists():
+              raise SystemExit("Pub cache was not found: " + str(root))
+          changed = []
+          patterns = [
+              re.compile(r'(?m)^(\\s*compileSdkVersion\\s+)\\d+(\\s*(?://.*)?$)'),
+              re.compile(r'(?m)^(\\s*compileSdk\\s*=\\s*)\\d+(\\s*(?://.*)?$)'),
+              re.compile(r'(?m)^(\\s*compileSdk\\s+)\\d+(\\s*(?://.*)?$)'),
+          ]
+          for path in root.glob("*/**/android/build.gradle*"):
+              if path.suffix not in (".gradle", ".kts"):
+                  continue
+              source = path.read_text()
+              updated = source
+              for pattern in patterns:
+                  updated = pattern.sub(lambda m: m.group(1) + "36" + m.group(2), updated)
+              if updated != source:
+                  path.write_text(updated)
+                  changed.append(str(path))
+          if not changed:
+              raise SystemExit("No Android plugin compileSdk declarations were found to update.")
+          print("Updated Android plugin compileSdk to 36 in:")
+          for path in changed:
+              print(path)
+          PY
 
       - name: Build release APK
         run: flutter build apk --release
