@@ -129,10 +129,19 @@ final class AVK_Mobile_Music_API {
             return new WP_Error('avk_missing_credentials', 'نام کاربری و رمز عبور را وارد کنید.', array('status' => 400));
         }
 
+        $remote = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : 'unknown';
+        $attempt_key = 'avk_login_' . md5(strtolower($username) . '|' . $remote);
+        $attempts = (int) get_transient($attempt_key);
+        if ($attempts >= 10) {
+            return new WP_Error('avk_login_limited', 'تعداد تلاش‌های ورود زیاد است؛ ۱۵ دقیقه دیگر دوباره تلاش کنید.', array('status' => 429));
+        }
+
         $user = get_user_by('login', $username);
         if (!$user || !wp_check_password($password, $user->user_pass, $user->ID)) {
+            set_transient($attempt_key, $attempts + 1, 15 * MINUTE_IN_SECONDS);
             return new WP_Error('avk_bad_credentials', 'نام کاربری یا رمز عبور اشتباه است.', array('status' => 401));
         }
+        delete_transient($attempt_key);
 
         $is_admin = user_can($user, 'manage_options');
         $can_upload = $is_admin || get_user_meta($user->ID, self::UPLOAD_META, true) === '1';
