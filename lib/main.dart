@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'data/music_catalog_service.dart';
+import 'screens/video_library_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -311,11 +312,7 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _videosPage() => _simplePage(
-    icon: Icons.video_library_outlined,
-    title: 'موزیک‌ویدئوها',
-    description: 'ویدئوهای رسمی و اجراهای تصویری آوای کویر در این بخش نمایش داده می‌شوند.',
-  );
+  Widget _videosPage() => const VideoLibraryScreen();
 
   Widget _bookingPage() => _simplePage(
     icon: Icons.event_available_outlined,
