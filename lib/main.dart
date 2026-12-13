@@ -23,6 +23,49 @@ class AvayeKavirApp extends StatelessWidget {
   const AvayeKavirApp({super.key});
 
   @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'آوای کویر',
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: background,
+        colorScheme: const ColorScheme.dark(
+          primary: gold,
+          secondary: gold,
+          surface: surface,
+        ),
+        fontFamily: 'Roboto',
+      ),
+      home: const MainScreen(),
+    );
+  }
+}
+
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
+
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  int selectedTab = 0;
+  bool isPlaying = false;
+  bool hasActiveSong = false;
+  int selectedSong = 0;
+  late final AudioPlayer player;
+  late final StreamSubscription<PlayerState> playerStateSubscription;
+
+  final songs = const [
+    Song(title: 'آواز کویر', subtitle: 'آوای کویر', duration: '۴:۲۸'),
+    Song(title: 'شب‌های روشن', subtitle: 'آوای کویر', duration: '۳:۵۶'),
+    Song(title: 'راه باران', subtitle: 'آوای کویر', duration: '۵:۱۲'),
+    Song(title: 'دشت آرام', subtitle: 'آوای کویر', duration: '۴:۰۳'),
+  ];
+
+  @override
   void initState() {
     super.initState();
     player = AudioPlayer();
@@ -83,49 +126,6 @@ class AvayeKavirApp extends StatelessWidget {
     await player.stop();
     if (mounted) setState(() { hasActiveSong = false; isPlaying = false; });
   }
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'آوای کویر',
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: background,
-        colorScheme: const ColorScheme.dark(
-          primary: gold,
-          secondary: gold,
-          surface: surface,
-        ),
-        fontFamily: 'Roboto',
-      ),
-      home: const MainScreen(),
-    );
-  }
-}
-
-class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
-
-  @override
-  State<MainScreen> createState() => _MainScreenState();
-}
-
-class _MainScreenState extends State<MainScreen> {
-  int selectedTab = 0;
-  bool isPlaying = false;
-  bool hasActiveSong = false;
-  int selectedSong = 0;
-  late final AudioPlayer player;
-  late final StreamSubscription<PlayerState> playerStateSubscription;
-
-  final songs = const [
-    Song(title: 'آواز کویر', subtitle: 'آوای کویر', duration: '۴:۲۸'),
-    Song(title: 'شب‌های روشن', subtitle: 'آوای کویر', duration: '۳:۵۶'),
-    Song(title: 'راه باران', subtitle: 'آوای کویر', duration: '۵:۱۲'),
-    Song(title: 'دشت آرام', subtitle: 'آوای کویر', duration: '۴:۰۳'),
-  ];
 
   @override
   Widget build(BuildContext context) {
