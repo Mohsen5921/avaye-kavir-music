@@ -1,8 +1,5 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-
 import '../data/music_video_service.dart';
 
 const _gold = Color(0xFFD6AD62);
@@ -11,7 +8,6 @@ const _muted = Color(0xFF9A9A9A);
 
 class VideoLibraryScreen extends StatefulWidget {
   const VideoLibraryScreen({super.key});
-
   @override
   State<VideoLibraryScreen> createState() => _VideoLibraryScreenState();
 }
@@ -20,59 +16,33 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
   final _service = MusicVideoService();
   List<MusicVideo> _videos = [];
   bool _loading = true;
-  final Set<String> _downloading = {};
+  String? _error;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  void initState() { super.initState(); _load(); }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
-    final items = await _service.fetchVideos();
-    if (!mounted) return;
-    setState(() {
-      _videos = items;
-      _loading = false;
-    });
-  }
-
-  Future<void> _download(MusicVideo video) async {
-    if (_downloading.contains(video.id)) return;
-    setState(() => _downloading.add(video.id));
+    if (mounted) setState(() { _loading = true; _error = null; });
     try {
-      final path = await _service.download(video);
+      final items = await _service.fetchVideos();
+      if (!mounted) return;
+      setState(() { _videos = items; _loading = false; });
+    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _videos = _videos.map((v) => v.id == video.id ? v.copyWith(localPath: path) : v).toList();
+        _videos = [];
+        _loading = false;
+        _error = 'اتصال اینترنت برقرار نیست یا دریافت ویدئوها از سرور ناموفق بود. اینترنت را بررسی و دوباره تلاش کنید.';
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ویدئو برای تماشای آفلاین ذخیره شد.')),
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('دانلود انجام نشد: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _downloading.remove(video.id));
     }
   }
 
-  Future<void> _play(MusicVideo video, {bool offline = false}) async {
-    final path = offline ? video.localPath : null;
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => _VideoPlayerPage(video: video, localPath: path),
-    ));
+  Future<void> _play(MusicVideo video) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _VideoPlayerPage(video: video)));
   }
 
   @override
-  void dispose() {
-    _service.close();
-    super.dispose();
-  }
+  void dispose() { _service.close(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -82,23 +52,25 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 22, 18, 110),
         children: [
-          const Text('موزیک‌ویدئوهای آوای کویر',
-              style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+          const Text('موزیک‌ویدئوهای آوای کویر', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
           const SizedBox(height: 7),
-          const Text('پخش آنلاین و ذخیره برای تماشای آفلاین',
-              style: TextStyle(color: _muted)),
+          const Text('پخش آنلاین موزیک‌ویدئوها', style: TextStyle(color: _muted)),
           const SizedBox(height: 18),
           if (_loading)
-            const Padding(
-              padding: EdgeInsets.all(35),
-              child: Center(child: CircularProgressIndicator(color: _gold)),
+            const Padding(padding: EdgeInsets.all(35), child: Center(child: CircularProgressIndicator(color: _gold)))
+          else if (_error != null)
+            Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(children: [
+                const Icon(Icons.wifi_off, color: _gold, size: 42),
+                const SizedBox(height: 12),
+                Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: _muted, height: 1.8)),
+                const SizedBox(height: 12),
+                TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('تلاش دوباره')),
+              ]),
             )
           else if (_videos.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(28),
-              child: Text('هنوز ویدئویی منتشر نشده است. برای تازه‌سازی صفحه را پایین بکشید.',
-                  textAlign: TextAlign.center, style: TextStyle(color: _muted, height: 1.8)),
-            )
+            const Padding(padding: EdgeInsets.all(28), child: Text('هنوز ویدئویی منتشر نشده است.', textAlign: TextAlign.center, style: TextStyle(color: _muted, height: 1.8)))
           else
             ..._videos.map(_videoCard),
         ],
@@ -106,96 +78,48 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
     );
   }
 
-  Widget _videoCard(MusicVideo video) {
-    final isLocal = video.localPath != null && File(video.localPath!).existsSync();
-    final isDownloading = _downloading.contains(video.id);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 15),
-      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(18)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
-                  Image.network(video.thumbnailUrl!, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _placeholder())
-                else
-                  _placeholder(),
-                Center(
-                  child: IconButton.filled(
-                    style: IconButton.styleFrom(
-                      backgroundColor: _gold,
-                      foregroundColor: Colors.black,
-                      fixedSize: const Size(58, 58),
-                    ),
-                    onPressed: () => _play(video),
-                    icon: const Icon(Icons.play_arrow, size: 34),
-                  ),
-                ),
-                if (isLocal)
-                  const Positioned(
-                    top: 10, right: 10,
-                    child: Chip(
-                      avatar: Icon(Icons.download_done, size: 16, color: Colors.black),
-                      label: Text('آفلاین', style: TextStyle(color: Colors.black, fontSize: 11)),
-                      backgroundColor: _gold,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(video.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              if (video.description.isNotEmpty) ...[
-                const SizedBox(height: 5),
-                Text(video.description, style: const TextStyle(color: _muted, height: 1.5)),
-              ],
-              const SizedBox(height: 10),
-              Row(children: [
-                if (video.duration.isNotEmpty)
-                  Text(video.duration, style: const TextStyle(color: _muted, fontSize: 12)),
-                const Spacer(),
-                if (isLocal)
-                  TextButton.icon(
-                    onPressed: () => _play(video, offline: true),
-                    icon: const Icon(Icons.play_circle_outline),
-                    label: const Text('تماشای آفلاین'),
-                  )
-                else
-                  TextButton.icon(
-                    onPressed: isDownloading ? null : () => _download(video),
-                    icon: isDownloading
-                        ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: _gold))
-                        : const Icon(Icons.download),
-                    label: Text(isDownloading ? 'در حال دانلود' : 'دانلود'),
-                  ),
-              ]),
-            ]),
-          ),
-        ],
+  Widget _videoCard(MusicVideo video) => Container(
+    margin: const EdgeInsets.only(bottom: 15),
+    decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(18)),
+    clipBehavior: Clip.antiAlias,
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Stack(fit: StackFit.expand, children: [
+          if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
+            Image.network(video.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _placeholder())
+          else
+            _placeholder(),
+          Center(child: IconButton.filled(
+            style: IconButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black, fixedSize: const Size(58, 58)),
+            onPressed: () => _play(video),
+            icon: const Icon(Icons.play_arrow, size: 34),
+          )),
+        ]),
       ),
-    );
-  }
-
-  Widget _placeholder() => Container(
-    color: const Color(0xFF30271B),
-    child: const Center(child: Icon(Icons.video_library_outlined, color: _gold, size: 55)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(video.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          if (video.description.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(video.description, style: const TextStyle(color: _muted, height: 1.5)),
+          ],
+          if (video.duration.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(video.duration, style: const TextStyle(color: _muted, fontSize: 12)),
+          ],
+        ]),
+      ),
+    ]),
   );
+
+  Widget _placeholder() => Container(color: const Color(0xFF30271B), child: const Center(child: Icon(Icons.video_library_outlined, color: _gold, size: 55)));
 }
 
 class _VideoPlayerPage extends StatefulWidget {
-  const _VideoPlayerPage({required this.video, this.localPath});
+  const _VideoPlayerPage({required this.video});
   final MusicVideo video;
-  final String? localPath;
-
   @override
   State<_VideoPlayerPage> createState() => _VideoPlayerPageState();
 }
@@ -207,59 +131,40 @@ class _VideoPlayerPageState extends State<_VideoPlayerPage> {
   @override
   void initState() {
     super.initState();
-    _controller = widget.localPath != null
-        ? VideoPlayerController.file(File(widget.localPath!))
-        : VideoPlayerController.networkUrl(Uri.parse(widget.video.videoUrl));
-    _initialize = _controller.initialize().then((_) {
-      _controller.setLooping(false);
-      _controller.play();
-    });
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.video.videoUrl));
+    _initialize = _controller.initialize().then((_) { _controller.setLooping(false); _controller.play(); });
   }
 
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  void dispose() { _controller.dispose(); super.dispose(); }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.video.title)),
-      backgroundColor: Colors.black,
-      body: Center(
-        child: FutureBuilder<void>(
-          future: _initialize,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              if (snapshot.hasError) return const Text('پخش ویدئو ممکن نیست.');
-              return const CircularProgressIndicator(color: _gold);
-            }
-            return AspectRatio(
-              aspectRatio: _controller.value.aspectRatio,
-              child: Stack(
-                alignment: Alignment.bottomCenter,
-                children: [
-                  VideoPlayer(_controller),
-                  VideoProgressIndicator(_controller, allowScrubbing: true,
-                      colors: const VideoProgressColors(playedColor: _gold)),
-                  Align(
-                    alignment: Alignment.center,
-                    child: IconButton(
-                      iconSize: 64,
-                      color: _gold,
-                      onPressed: () => setState(() {
-                        _controller.value.isPlaying ? _controller.pause() : _controller.play();
-                      }),
-                      icon: Icon(_controller.value.isPlaying ? Icons.pause_circle : Icons.play_circle),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(widget.video.title)),
+    backgroundColor: Colors.black,
+    body: Center(
+      child: FutureBuilder<void>(
+        future: _initialize,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('پخش ویدئو ممکن نیست. اتصال اینترنت یا آدرس فایل ویدئویی را بررسی کنید.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, height: 1.8)),
+          );
+          if (snapshot.connectionState != ConnectionState.done) return const CircularProgressIndicator(color: _gold);
+          return AspectRatio(
+            aspectRatio: _controller.value.aspectRatio,
+            child: Stack(alignment: Alignment.bottomCenter, children: [
+              VideoPlayer(_controller),
+              VideoProgressIndicator(_controller, allowScrubbing: true, colors: const VideoProgressColors(playedColor: _gold)),
+              Align(alignment: Alignment.center, child: IconButton(
+                iconSize: 64, color: _gold,
+                onPressed: () => setState(() { _controller.value.isPlaying ? _controller.pause() : _controller.play(); }),
+                icon: Icon(_controller.value.isPlaying ? Icons.pause_circle : Icons.play_circle),
+              )),
+            ]),
+          );
+        },
       ),
-    );
-  }
+    ),
+  );
 }
