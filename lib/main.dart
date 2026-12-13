@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'data/account_service.dart';
@@ -73,6 +76,8 @@ class _MainScreenState extends State<MainScreen> {
   bool accountBusy = false;
   String? accountError;
   List<Song> songs = [];
+  List<Song> downloadedSongs = [];
+  bool isDownloadingSong = false;
   bool isLoadingCatalog = true;
   String? catalogError;
 
@@ -84,6 +89,7 @@ class _MainScreenState extends State<MainScreen> {
       if (mounted) setState(() => isPlaying = state.playing);
     });
     _loadCatalog();
+    _loadDownloadedSongs();
     _restoreSession();
   }
 
@@ -325,6 +331,220 @@ class _MainScreenState extends State<MainScreen> {
     duration.dispose();
   }
 
+  Future<Directory> _downloadDirectory() async {
+    final root = await getApplicationDocumentsDirectory();
+    final directory = Directory('${root.path}/music_downloads');
+    if (!await directory.exists()) await directory.create(recursive: true);
+    return directory;
+  }
+
+  Future<void> _loadDownloadedSongs() async {
+    try {
+      final directory = await _downloadDirectory();
+      final files = directory.listSync().whereType<File>().where((file) => file.path.toLowerCase().endsWith('.mp3'));
+      final loaded = <Song>[];
+      for (final file in files) {
+        final name = file.uri.pathSegments.last.replaceAll('.mp3', '');
+        final parts = name.split('__');
+        loaded.add(Song(
+          title: parts.isNotEmpty ? Uri.decodeComponent(parts.first) : 'آهنگ دانلودشده',
+          subtitle: parts.length > 1 ? Uri.decodeComponent(parts[1]) : 'آوای کویر',
+          duration: '',
+          audioUrl: null,
+          localPath: file.path,
+        ));
+      }
+      if (mounted) setState(() => downloadedSongs = loaded);
+    } catch (_) {}
+  }
+
+  Future<void> _downloadSong(Song song) async {
+    final url = song.audioUrl;
+    if (url == null || url.isEmpty) return;
+    if (mounted) setState(() => isDownloadingSong = true);
+    try {
+      final response = await http.get(Uri.parse(url)).timeout(const Duration(minutes: 5));
+      if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+        throw Exception('دریافت فایل آهنگ ناموفق بود.');
+      }
+      final directory = await _downloadDirectory();
+      String safe(String value) => Uri.encodeComponent(value.trim()).replaceAll('/', '_').replaceAll('..', '_');
+      final file = File('${directory.path}/${safe(song.title)}__${safe(song.subtitle)}.mp3');
+      await file.writeAsBytes(response.bodyBytes, flush: true);
+      await _loadDownloadedSongs();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('آهنگ با موفقیت دانلود شد و در بخش دانلودشده‌ها قرار گرفت.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('دانلود انجام نشد: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isDownloadingSong = false);
+    }
+  }
+
+  Future<void> _playDownloadedSong(Song song, int index) async {
+    try {
+      await player.setAudioSource(AudioSource.file(
+        song.localPath!,
+        tag: MediaItem(id: 'avaye-kavir-downloaded-$index', title: song.title, artist: song.subtitle),
+      ));
+      if (mounted) setState(() { selectedSong = 0; hasActiveSong = true; });
+      await player.play();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('پخش فایل دانلودشده ممکن نیست.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _showDownloadedSongs() async {
+    await _loadDownloadedSongs();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: surface,
+      isScrollControlled: true,
+      builder: (sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .72,
+            child: Column(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(18),
+                  child: Text('آهنگ‌های دانلودشده', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                ),
+                Expanded(
+                  child: downloadedSongs.isEmpty
+                      ? const Center(child: Text('هنوز آهنگی دانلود نکرده‌اید.', style: TextStyle(color: muted)))
+                      : ListView.builder(
+                          itemCount: downloadedSongs.length,
+                          itemBuilder: (context, index) {
+                            final song = downloadedSongs[index];
+                            return ListTile(
+                              leading: const CircleAvatar(backgroundColor: Color(0xFF3A2D1C), child: Icon(Icons.music_note, color: gold)),
+                              title: Text(song.title),
+                              subtitle: Text(song.subtitle, style: const TextStyle(color: muted)),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.play_circle_fill, color: gold, size: 30),
+                                onPressed: () => _playDownloadedSong(song, index),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openDrawerItem(String item) {
+    Navigator.pop(context);
+    switch (item) {
+      case 'حساب کاربری':
+        setState(() => selectedTab = 4);
+        break;
+      case 'دانلودشده‌ها':
+        _showDownloadedSongs();
+        break;
+      case 'پلی‌لیست من':
+        _showInfoDialog('پلی‌لیست من', 'در نسخه بعدی امکان ساخت و مدیریت فهرست آهنگ‌های دلخواه اضافه می‌شود.', Icons.queue_music);
+        break;
+      case 'دسته‌بندی':
+        _showInfoDialog('دسته‌بندی آهنگ‌ها', 'آهنگ‌ها بر اساس آلبوم و سبک در این بخش دسته‌بندی خواهند شد.', Icons.category_outlined);
+        break;
+      case 'تنظیمات':
+        _showInfoDialog('تنظیمات', 'تنظیمات برنامه آوای کویر به‌زودی در این بخش قرار می‌گیرد.', Icons.settings_outlined);
+        break;
+      case 'نسخه نرم‌افزار':
+        _showInfoDialog('نسخه نرم‌افزار', 'آوای کویر - نسخه ۱.۰.۰', Icons.info_outline);
+        break;
+      case 'بروزرسانی نرم‌افزار':
+        _showInfoDialog('بروزرسانی نرم‌افزار', 'برای دریافت نسخه جدید، لطفاً صفحه انتشارهای برنامه را بررسی کنید.', Icons.system_update_alt);
+        break;
+      case 'درباره آوای کویر':
+        _showInfoDialog('درباره آوای کویر', 'اپلیکیشن رسمی موسیقی و اجراهای گروه آوای کویر.', Icons.graphic_eq);
+        break;
+      case 'پشتیبانی و ارتباط با ما':
+        _showInfoDialog('پشتیبانی', 'راه‌های ارتباطی گروه در این بخش قرار خواهد گرفت.', Icons.support_agent);
+        break;
+    }
+  }
+
+  Future<void> _showInfoDialog(String title, String message, IconData icon) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: surface,
+        icon: Icon(icon, color: gold, size: 34),
+        title: Text(title, textAlign: TextAlign.center),
+        content: Text(message, textAlign: TextAlign.center, style: const TextStyle(color: muted, height: 1.8)),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('باشه'))],
+      ),
+    );
+  }
+
+  Widget _appDrawer() => Drawer(
+    backgroundColor: const Color(0xFF171411),
+    child: SafeArea(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(colors: [Color(0xFF594326), Color(0xFF211A12)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.graphic_eq_rounded, color: gold, size: 42),
+                SizedBox(height: 10),
+                Text('آوای کویر', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+                SizedBox(height: 4),
+                Text('همراه صدای ماندگار کویر', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          _drawerTile(Icons.person_outline_rounded, 'حساب کاربری'),
+          _drawerTile(Icons.settings_outlined, 'تنظیمات'),
+          _drawerTile(Icons.download_done_rounded, 'دانلودشده‌ها'),
+          _drawerTile(Icons.queue_music_rounded, 'پلی‌لیست من'),
+          _drawerTile(Icons.category_outlined, 'دسته‌بندی'),
+          const Divider(color: Colors.white12, height: 24),
+          _drawerTile(Icons.info_outline_rounded, 'نسخه نرم‌افزار'),
+          _drawerTile(Icons.system_update_alt_rounded, 'بروزرسانی نرم‌افزار'),
+          _drawerTile(Icons.graphic_eq_rounded, 'درباره آوای کویر'),
+          _drawerTile(Icons.support_agent_rounded, 'پشتیبانی و ارتباط با ما'),
+          const Padding(
+            padding: EdgeInsets.all(18),
+            child: Text('طراحی‌شده با عشق به موسیقی', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _drawerTile(IconData icon, String title) => ListTile(
+    leading: Icon(icon, color: gold),
+    title: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+    trailing: const Icon(Icons.chevron_left, color: muted, size: 18),
+    onTap: () => _openDrawerItem(title),
+  );
+
   Future<void> _loadCatalog() async {
     if (mounted) setState(() => isLoadingCatalog = true);
     try {
@@ -377,10 +597,10 @@ class _MainScreenState extends State<MainScreen> {
         }
         return;
       }
-      await player.setAudioSource(AudioSource.uri(
-        Uri.parse(song.audioUrl!),
-        tag: MediaItem(id: 'avaye-kavir-$index', title: song.title, artist: song.subtitle),
-      ));
+      final source = song.localPath != null
+          ? AudioSource.file(song.localPath!, tag: MediaItem(id: 'avaye-kavir-local-$index', title: song.title, artist: song.subtitle))
+          : AudioSource.uri(Uri.parse(song.audioUrl!), tag: MediaItem(id: 'avaye-kavir-$index', title: song.title, artist: song.subtitle));
+      await player.setAudioSource(source);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
       await player.play();
     } catch (_) {
@@ -419,6 +639,7 @@ class _MainScreenState extends State<MainScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        drawer: _appDrawer(),
         body: SafeArea(
           child: IndexedStack(index: selectedTab, children: pages),
         ),
@@ -469,6 +690,11 @@ class _MainScreenState extends State<MainScreen> {
                 Text('موسیقی، خاطره، کویر', style: TextStyle(color: muted, fontSize: 11)),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'منوی برنامه',
+            onPressed: () => Scaffold.of(context).openDrawer(),
+            icon: const Icon(Icons.menu_rounded, color: gold),
           ),
           IconButton(
             tooltip: 'جستجوی آهنگ‌ها',
@@ -877,6 +1103,12 @@ class _MainScreenState extends State<MainScreen> {
           Text(song.subtitle, style: const TextStyle(color: muted, fontSize: 12)),
         ])),
         Text(song.duration, style: const TextStyle(color: muted, fontSize: 11)),
+        if (song.localPath == null && song.audioUrl != null)
+          IconButton(
+            tooltip: 'دانلود آهنگ',
+            onPressed: isDownloadingSong ? null : () => _downloadSong(song),
+            icon: const Icon(Icons.download_rounded, color: gold, size: 22),
+          ),
         IconButton(
           onPressed: () => _toggleSong(index),
           icon: Icon(isPlaying && selectedSong == index ? Icons.pause_circle : Icons.play_circle, color: gold, size: 30),
@@ -909,5 +1141,6 @@ class Song {
   final String subtitle;
   final String duration;
   final String? audioUrl;
-  const Song({required this.title, required this.subtitle, required this.duration, this.audioUrl});
+  final String? localPath;
+  const Song({required this.title, required this.subtitle, required this.duration, this.audioUrl, this.localPath});
 }
