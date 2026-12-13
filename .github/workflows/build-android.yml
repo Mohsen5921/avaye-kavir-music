@@ -52,6 +52,7 @@ jobs:
           cp -R /tmp/avaye_kavir_scaffold/android ./android
           python3 - <<'PY'
           from pathlib import Path
+          import re
           candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
           gradle = next((path for path in candidates if path.exists()), None)
           if gradle is None:
@@ -60,7 +61,6 @@ jobs:
           updated = source.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
           updated = updated.replace("compileSdk flutter.compileSdkVersion", "compileSdk 36")
           if updated == source:
-              import re
               updated, count = re.subn(r"(?m)^(\s*compileSdk\s*(?:=\s*)?)(\d+)", r"\g<1>36", source)
               if count == 0:
                   raise SystemExit("Could not safely set compileSdk 36 in " + str(gradle))
