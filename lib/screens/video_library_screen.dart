@@ -32,7 +32,7 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
       setState(() {
         _videos = [];
         _loading = false;
-        _error = 'اتصال اینترنت برقرار نیست یا دریافت ویدئوها از سرور ناموفق بود. اینترنت را بررسی و دوباره تلاش کنید.';
+        _error = 'اینترنت گوشی شما وصل نیست. لطفاً اینترنت را روشن کنید و دوباره تلاش کنید.';
       });
     }
   }
@@ -148,7 +148,7 @@ class _VideoPlayerPageState extends State<_VideoPlayerPage> {
         builder: (context, snapshot) {
           if (snapshot.hasError) return const Padding(
             padding: EdgeInsets.all(24),
-            child: Text('پخش ویدئو ممکن نیست. اتصال اینترنت یا آدرس فایل ویدئویی را بررسی کنید.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, height: 1.8)),
+            child: Text('برای پخش ویدئو، اینترنت لازم است. لطفاً اینترنت گوشی را روشن کنید و دوباره تلاش کنید.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, height: 1.8)),
           );
           if (snapshot.connectionState != ConnectionState.done) return const CircularProgressIndicator(color: _gold);
           return AspectRatio(
