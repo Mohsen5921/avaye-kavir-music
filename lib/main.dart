@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
+import 'data/music_catalog_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,12 +59,9 @@ class _MainScreenState extends State<MainScreen> {
   late final AudioPlayer player;
   late final StreamSubscription<PlayerState> playerStateSubscription;
 
-  final songs = const [
-    Song(title: 'آواز کویر', subtitle: 'آوای کویر', duration: '۴:۲۸'),
-    Song(title: 'شب‌های روشن', subtitle: 'آوای کویر', duration: '۳:۵۶'),
-    Song(title: 'راه باران', subtitle: 'آوای کویر', duration: '۵:۱۲'),
-    Song(title: 'دشت آرام', subtitle: 'آوای کویر', duration: '۴:۰۳'),
-  ];
+  final catalogService = MusicCatalogService();
+  List<Song> songs = [];
+  bool isLoadingCatalog = true;
 
   @override
   void initState() {
@@ -72,11 +70,35 @@ class _MainScreenState extends State<MainScreen> {
     playerStateSubscription = player.playerStateStream.listen((state) {
       if (mounted) setState(() => isPlaying = state.playing);
     });
+    _loadCatalog();
+  }
+
+  Future<void> _loadCatalog() async {
+    if (mounted) setState(() => isLoadingCatalog = true);
+    try {
+      final tracks = await catalogService.fetchTracks();
+      if (!mounted) return;
+      setState(() {
+        songs = tracks.map((track) => Song(
+          title: track.title,
+          subtitle: track.artist,
+          duration: track.duration,
+          audioUrl: track.audioUrl,
+        )).toList(growable: false);
+        isLoadingCatalog = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        songs = [];
+        isLoadingCatalog = false;
+      });
+    }
   }
 
   @override
   void dispose() {
     playerStateSubscription.cancel();
+    catalogService.close();
     player.dispose();
     super.dispose();
   }
@@ -205,7 +227,12 @@ class _MainScreenState extends State<MainScreen> {
       const SizedBox(height: 28),
       _sectionTitle('تازه‌ترین آهنگ‌ها', 'همه آهنگ‌ها', () => setState(() => selectedTab = 1)),
       const SizedBox(height: 12),
-      ...songs.take(3).toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
+      if (isLoadingCatalog)
+        const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: gold)))
+      else if (songs.isEmpty)
+        const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Text('هنوز آهنگی در کتابخانه منتشر نشده است.', style: TextStyle(color: muted)))
+      else
+        ...songs.take(3).toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
       const SizedBox(height: 20),
       _sectionTitle('موزیک‌ویدئوها', 'مشاهده همه', () => setState(() => selectedTab = 2)),
       const SizedBox(height: 12),
@@ -235,8 +262,22 @@ class _MainScreenState extends State<MainScreen> {
       const Text('کتابخانه موسیقی', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
       const Text('آهنگ‌های آوای کویر', style: TextStyle(color: muted)),
-      const SizedBox(height: 20),
-      ...songs.toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
+      const SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: IconButton(
+          tooltip: 'بارگذاری دوباره',
+          onPressed: _loadCatalog,
+          icon: const Icon(Icons.refresh, color: gold),
+        ),
+      ),
+      const SizedBox(height: 12),
+      if (isLoadingCatalog)
+        const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: gold)))
+      else if (songs.isEmpty)
+        const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('هنوز آهنگی در کتابخانه منتشر نشده است.', style: TextStyle(color: muted))))
+      else
+        ...songs.toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
     ],
   );
 
