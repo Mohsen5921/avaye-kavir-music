@@ -99,6 +99,28 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Force Android library compile SDK 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
+          changed = []
+          for path in root.glob("*/android/build.gradle*"):
+              content = path.read_text()
+              updated, count = re.subn(
+                  r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)(?:flutter\.compileSdkVersion|[0-9]+)',
+                  r'\g<1>36',
+                  content
+              )
+              if count:
+                  path.write_text(updated)
+                  changed.append(str(path))
+          print("Updated Android plugin compileSdk in:", changed)
+          if not changed:
+              raise SystemExit("No Android plugin compileSdk declarations were updated")
+          PY
+
       - name: Build release APK
         run: flutter build apk --release
 
