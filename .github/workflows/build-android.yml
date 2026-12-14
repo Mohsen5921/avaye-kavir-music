@@ -40,6 +40,29 @@ jobs:
         run: |
           flutter create --platforms=android --project-name=avaye_kavir --org=ir.avakv /tmp/avaye_kavir_scaffold
           cp -R /tmp/avaye_kavir_scaffold/android ./android
+          # The current file_picker Android lifecycle dependency requires API 36.
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path("android/app/build.gradle.kts")
+          if gradle.exists():
+              content = gradle.read_text()
+              content = content.replace(
+                  "compileSdk = flutter.compileSdkVersion",
+                  "compileSdk = 36"
+              )
+              gradle.write_text(content)
+          else:
+              gradle = Path("android/app/build.gradle")
+              content = gradle.read_text()
+              content = content.replace(
+                  "compileSdkVersion flutter.compileSdkVersion",
+                  "compileSdkVersion 36"
+              ).replace(
+                  "compileSdk flutter.compileSdkVersion",
+                  "compileSdk 36"
+              )
+              gradle.write_text(content)
+          PY
           python3 - <<'PY'
           from pathlib import Path
           path = Path("android/app/src/main/AndroidManifest.xml")
