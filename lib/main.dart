@@ -180,6 +180,131 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  String _formatPlayerTime(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = value.inHours;
+    return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
+  }
+
+  Future<void> _showFullPlayer() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => DraggableScrollableSheet(
+        initialChildSize: 0.88,
+        minChildSize: 0.65,
+        maxChildSize: 0.96,
+        expand: false,
+        builder: (context, scrollController) => Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFF15130F),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border(top: BorderSide(color: gold, width: 1)),
+          ),
+          child: StreamBuilder<Duration>(
+            stream: player.positionStream,
+            initialData: player.position,
+            builder: (context, positionSnapshot) {
+              final position = positionSnapshot.data ?? Duration.zero;
+              final duration = player.duration ?? Duration.zero;
+              final maxSeconds = duration.inSeconds > 0 ? duration.inSeconds.toDouble() : 1.0;
+              final currentSong = songs.isNotEmpty && selectedSong < songs.length
+                  ? songs[selectedSong]
+                  : null;
+              return ListView(
+                controller: scrollController,
+                padding: const EdgeInsets.fromLTRB(24, 14, 24, 30),
+                children: [
+                  Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(8)))),
+                  const SizedBox(height: 28),
+                  Container(
+                    height: 250,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(26),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF594326), Color(0xFF211A10), Color(0xFF29231A)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      border: Border.all(color: gold.withValues(alpha: .45)),
+                    ),
+                    child: const Center(child: Icon(Icons.graphic_eq, color: gold, size: 110)),
+                  ),
+                  const SizedBox(height: 28),
+                  Text(
+                    currentSong?.title ?? 'آوای کویر',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(currentSong?.subtitle ?? 'آوای کویر', textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 15)),
+                  const SizedBox(height: 28),
+                  Slider(
+                    value: position.inSeconds.toDouble().clamp(0.0, maxSeconds),
+                    max: maxSeconds,
+                    activeColor: gold,
+                    inactiveColor: Colors.white24,
+                    onChanged: duration == Duration.zero
+                        ? null
+                        : (value) => player.seek(Duration(seconds: value.round())),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(_formatPlayerTime(position), style: const TextStyle(color: muted, fontSize: 12)),
+                      Text(_formatPlayerTime(duration), style: const TextStyle(color: muted, fontSize: 12)),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        tooltip: '۱۰ ثانیه عقب',
+                        iconSize: 30,
+                        onPressed: () => player.seek(Duration(seconds: (position.inSeconds - 10).clamp(0, duration.inSeconds))),
+                        icon: const Icon(Icons.replay_10, color: gold),
+                      ),
+                      const SizedBox(width: 22),
+                      StreamBuilder<PlayerState>(
+                        stream: player.playerStateStream,
+                        initialData: player.playerState,
+                        builder: (context, snapshot) {
+                          final playing = snapshot.data?.playing ?? false;
+                          return IconButton(
+                            iconSize: 76,
+                            onPressed: _togglePlayback,
+                            icon: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill, color: gold),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 22),
+                      IconButton(
+                        tooltip: '۱۰ ثانیه جلو',
+                        iconSize: 30,
+                        onPressed: () => player.seek(position + const Duration(seconds: 10)),
+                        icon: const Icon(Icons.forward_10, color: gold),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    icon: const Icon(Icons.keyboard_arrow_down),
+                    label: const Text('بستن پخش‌کننده'),
+                    style: TextButton.styleFrom(foregroundColor: muted),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _togglePlayback() async {
     if (!hasActiveSong) return;
     if (player.playing) {
@@ -187,11 +312,6 @@ class _MainScreenState extends State<MainScreen> {
     } else {
       await player.play();
     }
-  }
-
-  Future<void> _closePlayer() async {
-    await player.stop();
-    if (mounted) setState(() { hasActiveSong = false; isPlaying = false; });
   }
 
   @override
@@ -223,7 +343,6 @@ class _MainScreenState extends State<MainScreen> {
             NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'حساب'),
           ],
         ),
-        bottomSheet: hasActiveSong ? _miniPlayer() : null,
       ),
     );
   }
@@ -401,11 +520,16 @@ class _MainScreenState extends State<MainScreen> {
     ],
   );
 
-  Widget _songTile(Song song, int index) => Container(
-    margin: const EdgeInsets.only(bottom: 9),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(15)),
-    child: Row(
+  Widget _songTile(Song song, int index) => GestureDetector(
+    onDoubleTap: _showFullPlayer,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(15),
+      onTap: () => _toggleSong(index),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(15)),
+        child: Row(
       children: [
         Container(
           width: 48, height: 48,
@@ -433,29 +557,14 @@ class _MainScreenState extends State<MainScreen> {
               color: downloadedSongIds.contains(song.id) ? gold : muted,
             ),
           ),
-        IconButton(
-          onPressed: () => _toggleSong(index),
-          icon: Icon(isPlaying && selectedSong == index ? Icons.pause_circle : Icons.play_circle, color: gold, size: 30),
+        Icon(
+          isPlaying && selectedSong == index ? Icons.pause_circle : Icons.play_circle,
+          color: gold,
+          size: 30,
         ),
-      ],
-    ),
-  );
-
-  Widget _miniPlayer() => Container(
-    height: 72,
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    decoration: const BoxDecoration(color: Color(0xFF242018), border: Border(top: BorderSide(color: gold, width: .5))),
-    child: Row(
-      children: [
-        const Icon(Icons.album, color: gold, size: 34),
-        const SizedBox(width: 12),
-        Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(songs[selectedSong].title, style: const TextStyle(fontWeight: FontWeight.bold)),
-          const Text('آوای کویر', style: TextStyle(color: muted, fontSize: 11)),
-        ])),
-        IconButton(onPressed: _togglePlayback, icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow, color: gold)),
-        IconButton(onPressed: _closePlayer, icon: const Icon(Icons.close, color: muted)),
-      ],
+        ],
+      ),
+      ),
     ),
   );
 }
