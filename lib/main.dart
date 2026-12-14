@@ -327,6 +327,70 @@ class _MainScreenState extends State<MainScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF171717),
+          foregroundColor: gold,
+          elevation: 0,
+          title: const Row(
+            children: [
+              Icon(Icons.graphic_eq, color: gold, size: 25),
+              SizedBox(width: 9),
+              Text('آوای کویر', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'جستجوی آهنگ‌ها',
+              onPressed: () => setState(() => selectedTab = 1),
+              icon: const Icon(Icons.search, color: gold),
+            ),
+          ],
+        ),
+        drawer: Drawer(
+          backgroundColor: const Color(0xFF171717),
+          child: SafeArea(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                Container(
+                  height: 155,
+                  padding: const EdgeInsets.all(22),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF594326), Color(0xFF211A10), Color(0xFF171717)],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Icon(Icons.graphic_eq, color: gold, size: 38),
+                      SizedBox(height: 10),
+                      Text('آوای کویر', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                      Text('موسیقی و اجراهای آوای کویر', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                _drawerItem(context, icon: Icons.home_outlined, title: 'خانه', index: 0),
+                _drawerItem(context, icon: Icons.library_music_outlined, title: 'آهنگ‌ها', index: 1),
+                _drawerItem(context, icon: Icons.video_library_outlined, title: 'موزیک‌ویدئوها', index: 2),
+                _drawerItem(context, icon: Icons.event_available_outlined, title: 'رزرو مراسم', index: 3),
+                _drawerItem(context, icon: Icons.person_outline, title: 'حساب کاربری', index: 4),
+                const Divider(color: Colors.white12, height: 24),
+                ListTile(
+                  leading: const Icon(Icons.refresh, color: gold),
+                  title: const Text('به‌روزرسانی فهرست آهنگ‌ها'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _loadCatalog();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
         body: SafeArea(
           child: IndexedStack(index: selectedTab, children: pages),
         ),
@@ -347,22 +411,21 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  Widget _drawerItem(BuildContext context, {required IconData icon, required String title, required int index}) => ListTile(
+    leading: Icon(icon, color: selectedTab == index ? gold : muted),
+    title: Text(title, style: TextStyle(color: selectedTab == index ? gold : Colors.white)),
+    selected: selectedTab == index,
+    selectedTileColor: gold.withValues(alpha: .10),
+    onTap: () {
+      Navigator.of(context).pop();
+      setState(() => selectedTab = index);
+    },
+  );
+
   Widget _homePage() => ListView(
     padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
     children: [
-      Row(
-        children: [
-          const Icon(Icons.graphic_eq, color: gold, size: 30),
-          const SizedBox(width: 9),
-          const Expanded(child: Text('آوای کویر', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold))),
-          IconButton(
-            tooltip: 'جستجوی آهنگ‌ها',
-            onPressed: () => setState(() { selectedTab = 1; searchQuery = ''; }),
-            icon: const Icon(Icons.search, color: gold),
-          ),
-        ],
-      ),
-      const SizedBox(height: 24),
+      const SizedBox(height: 8),
       Container(
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
