@@ -180,6 +180,69 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     finally { if(mounted) setState(() => _busy = false); }
   }
 
+  Future<void> _editTrack(Map<String, dynamic> item) async {
+    final title = TextEditingController(text: (item['title'] ?? '').toString());
+    final artist = TextEditingController(text: (item['artist'] ?? '').toString());
+    final album = TextEditingController(text: (item['album'] ?? '').toString());
+    final duration = TextEditingController(text: (item['duration'] ?? '').toString());
+    final audio = TextEditingController(text: (item['audio_url'] ?? '').toString());
+    final form = GlobalKey<FormState>();
+    int? coverId;
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      backgroundColor: _managerPanel, title: const Text('ویرایش آهنگ'),
+      content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _input(title, 'نام آهنگ', required: true), _input(artist, 'نام خواننده'),
+        _input(album, 'نام آلبوم'), _input(duration, 'مدت آهنگ'), _input(audio, 'آدرس فایل صوتی', required: true),
+        OutlinedButton.icon(onPressed: () async {
+          try { final file = await _upload(['jpg','jpeg','png','webp']); if (file != null) coverId = int.tryParse(file['id'].toString()); }
+          catch(e) { if(mounted) _message(e.toString()); }
+        }, icon: const Icon(Icons.image), label: const Text('تغییر کاور آهنگ')),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره تغییرات')),
+      ],
+    ));
+    if (ok == true) {
+      if (form.currentState!.validate()) {
+        await _perform(() => _api.saveTrack(id: item['id'].toString(), title: title.text, artist: artist.text,
+          album: album.text, duration: duration.text, audioUrl: audio.text, coverMediaId: coverId));
+      }
+    }
+    title.dispose(); artist.dispose(); album.dispose(); duration.dispose(); audio.dispose();
+  }
+
+  Future<void> _editVideo(Map<String, dynamic> item) async {
+    final title = TextEditingController(text: (item['title'] ?? '').toString());
+    final description = TextEditingController(text: (item['description'] ?? '').toString());
+    final duration = TextEditingController(text: (item['duration'] ?? '').toString());
+    final video = TextEditingController(text: (item['video_url'] ?? '').toString());
+    final form = GlobalKey<FormState>();
+    int? coverId;
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      backgroundColor: _managerPanel, title: const Text('ویرایش موزیک‌ویدئو'),
+      content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _input(title, 'عنوان ویدئو', required: true), _input(description, 'توضیحات'),
+        _input(duration, 'مدت ویدئو'), _input(video, 'آدرس فایل ویدئو', required: true),
+        OutlinedButton.icon(onPressed: () async {
+          try { final file = await _upload(['jpg','jpeg','png','webp']); if (file != null) coverId = int.tryParse(file['id'].toString()); }
+          catch(e) { if(mounted) _message(e.toString()); }
+        }, icon: const Icon(Icons.image), label: const Text('تغییر تصویر کاور')),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره تغییرات')),
+      ],
+    ));
+    if (ok == true) {
+      if (form.currentState!.validate()) {
+        await _perform(() => _api.saveVideo(id: item['id'].toString(), title: title.text,
+          description: description.text, duration: duration.text, videoUrl: video.text, coverMediaId: coverId));
+      }
+    }
+    title.dispose(); description.dispose(); duration.dispose(); video.dispose();
+  }
+
   Future<void> _delete(String kind, Map<String, dynamic> item) async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       backgroundColor: _managerPanel, title: const Text('حذف مورد'),
@@ -249,6 +312,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
         Text((item['title'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
         Text((item['artist'] ?? item['status'] ?? '').toString(), style: const TextStyle(color: _managerMuted, fontSize: 12)),
       ])),
+      IconButton(onPressed: () => kind == 'track' ? _editTrack(item) : _editVideo(item), icon: const Icon(Icons.edit_outlined, color: _managerGold)),
       IconButton(onPressed: () => _delete(kind, item), icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
     ]),
   );
