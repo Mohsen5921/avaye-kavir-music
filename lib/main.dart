@@ -159,6 +159,17 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  Future<void> _openSong(int index) async {
+    if (hasActiveSong && selectedSong == index) {
+      await _showFullPlayer();
+      return;
+    }
+    await _toggleSong(index);
+    if (mounted && hasActiveSong && selectedSong == index) {
+      await _showFullPlayer();
+    }
+  }
+
   Future<void> _downloadSong(Song song) async {
     if (song.audioUrl == null || song.audioUrl!.isEmpty) return;
     if (downloadedSongIds.contains(song.id) || downloadingSongIds.contains(song.id)) return;
@@ -703,11 +714,9 @@ class _MainScreenState extends State<MainScreen> {
     ],
   );
 
-  Widget _songTile(Song song, int index) => GestureDetector(
-    onDoubleTap: _showFullPlayer,
-    child: InkWell(
+  Widget _songTile(Song song, int index) => InkWell(
       borderRadius: BorderRadius.circular(15),
-      onTap: () => _toggleSong(index),
+      onTap: () => _openSong(index),
       child: Container(
         margin: const EdgeInsets.only(bottom: 9),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -748,8 +757,8 @@ class _MainScreenState extends State<MainScreen> {
         ],
       ),
       ),
-    ),
-  );
+    );
+
 }
 
 class Song {
