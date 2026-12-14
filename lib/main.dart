@@ -309,7 +309,7 @@ class _MainScreenState extends State<MainScreen> {
                     child: currentSong?.coverUrl != null && currentSong!.coverUrl!.isNotEmpty
                       ? ClipRRect(
                           borderRadius: BorderRadius.circular(26),
-                          child: Image.network(currentSong.coverUrl!, fit: BoxFit.cover,
+                          child: Image.network(currentSong!.coverUrl!, fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.graphic_eq, color: gold, size: 110))),
                         )
                       : const Center(child: Icon(Icons.graphic_eq, color: gold, size: 110)),
