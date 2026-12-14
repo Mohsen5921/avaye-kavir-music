@@ -397,6 +397,7 @@ class _MainScreenState extends State<MainScreen> {
       ));
       if (mounted) setState(() { selectedSong = 0; activeSong = song; hasActiveSong = true; });
       await player.play();
+      if (mounted) await _showFullPlayer();
     } catch (_) {      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('پخش فایل دانلودشده ممکن نیست.')),
@@ -434,6 +435,7 @@ class _MainScreenState extends State<MainScreen> {
                               leading: const CircleAvatar(backgroundColor: Color(0xFF3A2D1C), child: Icon(Icons.music_note, color: gold)),
                               title: Text(song.title),
                               subtitle: Text(song.subtitle, style: const TextStyle(color: muted)),
+                              onTap: () => _playDownloadedSong(song, index),
                               trailing: IconButton(
                                 icon: const Icon(Icons.play_circle_fill, color: gold, size: 30),
                                 onPressed: () => _playDownloadedSong(song, index),
@@ -595,6 +597,7 @@ class _MainScreenState extends State<MainScreen> {
         } else {
           await player.play();
         }
+        if (mounted) await _showFullPlayer();
         return;
       }
       final source = song.localPath != null
@@ -603,6 +606,7 @@ class _MainScreenState extends State<MainScreen> {
       await player.setAudioSource(source);
       if (mounted) setState(() { selectedSong = index; activeSong = song; hasActiveSong = true; });
       await player.play();
+      if (mounted) await _showFullPlayer();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -661,7 +665,6 @@ class _MainScreenState extends State<MainScreen> {
             NavigationDestination(icon: Icon(Icons.person_outline_rounded, size: 23), selectedIcon: Icon(Icons.person_rounded, color: gold, size: 24), label: 'حساب'),
           ],
         ),
-        bottomSheet: hasActiveSong ? _miniPlayer() : null,
       ),
     );
   }
@@ -1084,7 +1087,10 @@ class _MainScreenState extends State<MainScreen> {
     ],
   );
 
-  Widget _songTile(Song song, int index) => Container(
+  Widget _songTile(Song song, int index) => InkWell(
+    onTap: () => _toggleSong(index),
+    borderRadius: BorderRadius.circular(15),
+    child: Container(
     margin: const EdgeInsets.only(bottom: 9),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(15)),
@@ -1108,13 +1114,10 @@ class _MainScreenState extends State<MainScreen> {
             onPressed: isDownloadingSong ? null : () => _downloadSong(song),
             icon: const Icon(Icons.download_rounded, color: gold, size: 22),
           ),
-        IconButton(
-          onPressed: () => _toggleSong(index),
-          icon: Icon(isPlaying && selectedSong == index ? Icons.pause_circle : Icons.play_circle, color: gold, size: 30),
-        ),
+        Icon(isPlaying && selectedSong == index ? Icons.pause_circle : Icons.play_circle, color: gold, size: 30),
       ],
     ),
-  );
+  ));
 
   String _formatPlayerTime(Duration value) {
     final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -1272,26 +1275,7 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _miniPlayer() => InkWell(
-    onTap: _showFullPlayer,
-    child: Container(
-      height: 72,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: const BoxDecoration(color: Color(0xFF242018), border: Border(top: BorderSide(color: gold, width: .5))),
-      child: Row(
-        children: [
-        const Icon(Icons.album, color: gold, size: 34),
-        const SizedBox(width: 12),
-        Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(activeSong?.title ?? 'آوای کویر', style: const TextStyle(fontWeight: FontWeight.bold)),
-          const Text('آوای کویر', style: TextStyle(color: muted, fontSize: 11)),
-        ])),
-        IconButton(onPressed: _togglePlayback, icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow, color: gold)),
-          IconButton(onPressed: _closePlayer, icon: const Icon(Icons.close, color: muted)),
-        ],
-      ),
-    ),
-  );
+
 }
 
 class Song {
