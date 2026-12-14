@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   just_audio: ^0.10.6
   shared_preferences: ^2.5.3
+  flutter_secure_storage: ^9.2.4
+  file_picker: ^8.1.7
   http: ^1.2.2
   just_audio_background: ^0.0.1-beta.17
   video_player: ^2.9.2
