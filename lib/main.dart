@@ -7,6 +7,8 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'data/music_catalog_service.dart';
 import 'data/song_download_service.dart';
 import 'screens/video_library_screen.dart';
+import 'screens/booking_screen.dart';
+import 'screens/account_manager_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -70,6 +72,7 @@ class _MainScreenState extends State<MainScreen> {
   bool showFavoritesOnly = false;
   final Set<String> downloadingSongIds = {};
   List<Song> songs = [];
+  List<Song> popularSongs = [];
   bool isLoadingCatalog = true;
 
   @override
@@ -114,6 +117,12 @@ class _MainScreenState extends State<MainScreen> {
     if (mounted) setState(() => isLoadingCatalog = true);
     try {
       final tracks = await catalogService.fetchTracks();
+      List<MusicTrack> popularTracks = tracks.where((track) => track.playCount > 0).toList()
+        ..sort((a, b) => b.playCount.compareTo(a.playCount));
+      try {
+        final remotePopular = await catalogService.fetchPopular();
+        if (remotePopular.isNotEmpty) popularTracks = remotePopular;
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         songs = tracks.map((track) => Song(
@@ -122,6 +131,17 @@ class _MainScreenState extends State<MainScreen> {
           subtitle: track.artist,
           duration: track.duration,
           audioUrl: track.audioUrl,
+          coverUrl: track.coverUrl,
+          playCount: track.playCount,
+        )).toList(growable: false);
+        popularSongs = popularTracks.map((track) => Song(
+          id: track.id,
+          title: track.title,
+          subtitle: track.artist,
+          duration: track.duration,
+          audioUrl: track.audioUrl,
+          coverUrl: track.coverUrl,
+          playCount: track.playCount,
         )).toList(growable: false);
         isLoadingCatalog = false;
       });
@@ -138,9 +158,24 @@ class _MainScreenState extends State<MainScreen> {
     } catch (_) {
       if (mounted) setState(() {
         songs = [];
+        popularSongs = [];
         isLoadingCatalog = false;
       });
     }
+  }
+
+  Future<void> _refreshPopular() async {
+    try {
+      final tracks = await catalogService.fetchPopular();
+      if (!mounted || tracks.isEmpty) return;
+      setState(() {
+        popularSongs = tracks.map((track) => Song(
+          id: track.id, title: track.title, subtitle: track.artist,
+          duration: track.duration, audioUrl: track.audioUrl,
+          coverUrl: track.coverUrl, playCount: track.playCount,
+        )).toList(growable: false);
+      });
+    } catch (_) {}
   }
 
   @override
@@ -170,7 +205,7 @@ class _MainScreenState extends State<MainScreen> {
         return;
       }
       final offlineFile = await downloadService.downloadedFile(song.id, song.audioUrl!);
-      final mediaTag = MediaItem(id: 'avaye-kavir-${song.id}', title: song.title, artist: song.subtitle);
+      final mediaTag = MediaItem(id: 'avaye-kavir-${song.id}', title: song.title, artist: song.subtitle, artUri: song.coverUrl == null ? null : Uri.tryParse(song.coverUrl!));
       if (offlineFile != null) {
         await player.setAudioSource(AudioSource.file(offlineFile.path, tag: mediaTag));
       } else {
@@ -180,6 +215,7 @@ class _MainScreenState extends State<MainScreen> {
         ));
       }
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
+      unawaited(catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}));
       await player.play();
     } catch (_) {
       if (mounted) {
@@ -270,7 +306,13 @@ class _MainScreenState extends State<MainScreen> {
                       ),
                       border: Border.all(color: gold.withValues(alpha: .45)),
                     ),
-                    child: const Center(child: Icon(Icons.graphic_eq, color: gold, size: 110)),
+                    child: currentSong?.coverUrl != null && currentSong!.coverUrl!.isNotEmpty
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(26),
+                          child: Image.network(currentSong.coverUrl!, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.graphic_eq, color: gold, size: 110))),
+                        )
+                      : const Center(child: Icon(Icons.graphic_eq, color: gold, size: 110)),
                   ),
                   const SizedBox(height: 32),
                   Text(
@@ -590,6 +632,17 @@ class _MainScreenState extends State<MainScreen> {
         )
       else
         ...songs.take(5).toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
+      if (popularSongs.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            const Expanded(child: Text('محبوب‌ترین آهنگ‌ها', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+            const Icon(Icons.trending_up, color: gold),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ...popularSongs.take(5).map((song) => _songTile(song, songs.indexWhere((item) => item.id == song.id))),
+      ],
       const SizedBox(height: 12),
       Container(
         padding: const EdgeInsets.all(17),
@@ -729,18 +782,9 @@ class _MainScreenState extends State<MainScreen> {
 
   Widget _videosPage() => const VideoLibraryScreen();
 
-  Widget _bookingPage() => _simplePage(
-    icon: Icons.event_available_outlined,
-    title: 'رزرو مراسم',
-    description: 'درخواست اجرای آوای کویر را ثبت کنید. فرم رزرو و پیگیری درخواست در مرحله بعد متصل می‌شود.',
-    action: 'ثبت درخواست رزرو',
-  );
+  Widget _bookingPage() => const BookingScreen();
 
-  Widget _profilePage() => _simplePage(
-    icon: Icons.person_outline,
-    title: 'حساب کاربری',
-    description: 'ورود کاربران و دسترسی امن مدیر به پنل مدیریت در مرحله اتصال به سرور اضافه می‌شود.',
-  );
+  Widget _profilePage() => const AccountManagerScreen();
 
   Widget _simplePage({required IconData icon, required String title, required String description, String? action}) => Center(
     child: Padding(
@@ -785,7 +829,13 @@ class _MainScreenState extends State<MainScreen> {
         Container(
           width: 48, height: 48,
           decoration: BoxDecoration(color: const Color(0xFF3A2D1C), borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.music_note, color: gold),
+          child: song.coverUrl != null && song.coverUrl!.isNotEmpty
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(song.coverUrl!, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.music_note, color: gold)),
+              )
+            : const Icon(Icons.music_note, color: gold),
         ),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -835,5 +885,7 @@ class Song {
   final String subtitle;
   final String duration;
   final String? audioUrl;
-  const Song({required this.id, required this.title, required this.subtitle, required this.duration, this.audioUrl});
+  final String? coverUrl;
+  final int playCount;
+  const Song({required this.id, required this.title, required this.subtitle, required this.duration, this.audioUrl, this.coverUrl, this.playCount = 0});
 }
