@@ -322,7 +322,7 @@ class _MainScreenState extends State<MainScreen> {
           backgroundColor: const Color(0xFF171717),
           foregroundColor: gold,
           elevation: 0,
-          title: const Row(
+          title: Row(
             children: [
               Image.asset('assets/images/avaye_kavir_logo.jpg', width: 42, height: 42, fit: BoxFit.contain),
               SizedBox(width: 9),
