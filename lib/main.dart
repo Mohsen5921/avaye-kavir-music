@@ -324,7 +324,7 @@ class _MainScreenState extends State<MainScreen> {
           elevation: 0,
           title: const Row(
             children: [
-              Icon(Icons.graphic_eq, color: gold, size: 25),
+              Image.asset('assets/images/avaye_kavir_logo.jpg', width: 42, height: 42, fit: BoxFit.contain),
               SizedBox(width: 9),
               Text('آوای کویر', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             ],
@@ -414,39 +414,96 @@ class _MainScreenState extends State<MainScreen> {
   );
 
   Widget _homePage() => ListView(
-    padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
+    padding: const EdgeInsets.fromLTRB(18, 14, 18, 112),
     children: [
-      const SizedBox(height: 8),
+      Row(
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('خوش آمدید', style: TextStyle(color: muted, fontSize: 13)),
+                SizedBox(height: 4),
+                Text('به دنیای آوای کویر', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: gold.withValues(alpha: .35)),
+            ),
+            child: Image.asset('assets/images/avaye_kavir_logo.jpg', width: 62, height: 62, fit: BoxFit.contain),
+          ),
+        ],
+      ),
+      const SizedBox(height: 18),
       Container(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(26),
           gradient: const LinearGradient(
-            colors: [Color(0xFF45351F), Color(0xFF211B13), Color(0xFF191919)],
+            colors: [Color(0xFF60451F), Color(0xFF302313), Color(0xFF171512)],
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
           ),
-          border: Border.all(color: gold.withValues(alpha: .35)),
+          border: Border.all(color: gold.withValues(alpha: .55)),
+          boxShadow: [
+            BoxShadow(color: gold.withValues(alpha: .10), blurRadius: 24, offset: const Offset(0, 10)),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('صدای کویر،', style: TextStyle(color: gold, fontSize: 15)),
-            const SizedBox(height: 5),
-            const Text('همراه لحظه‌های شما', style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            const Text('موسیقی‌ها و اجراهای آوای کویر را یک‌جا دنبال کنید.', style: TextStyle(color: Colors.white70)),
+            Row(
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('آوای کویر', style: TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.w700)),
+                      SizedBox(height: 8),
+                      Text('موسیقی،\\nبرای لحظه‌های ماندگار', style: TextStyle(fontSize: 25, height: 1.35, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+                Image.asset('assets/images/avaye_kavir_logo.jpg', width: 112, height: 112, fit: BoxFit.contain),
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Text('آهنگ‌ها و اجراهای گروه را با کیفیت بالا بشنوید و همراه خود داشته باشید.', style: TextStyle(color: Colors.white70, height: 1.7, fontSize: 13)),
             const SizedBox(height: 18),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black),
-              onPressed: () => setState(() => selectedTab = 1),
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('رفتن به آهنگ‌ها'),
+            Row(
+              children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black),
+                  onPressed: () => setState(() => selectedTab = 1),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('شنیدن آهنگ‌ها'),
+                ),
+                const SizedBox(width: 10),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(foregroundColor: gold, side: BorderSide(color: gold.withValues(alpha: .65))),
+                  onPressed: () => setState(() => selectedTab = 3),
+                  icon: const Icon(Icons.event_available_outlined, size: 18),
+                  label: const Text('رزرو اجرا'),
+                ),
+              ],
             ),
           ],
         ),
       ),
-      const SizedBox(height: 28),
+      const SizedBox(height: 24),
+      Row(
+        children: [
+          Expanded(child: _homeQuickCard(Icons.library_music_outlined, 'کتابخانه آهنگ', 'پخش و دانلود', () => setState(() => selectedTab = 1))),
+          const SizedBox(width: 10),
+          Expanded(child: _homeQuickCard(Icons.video_library_outlined, 'موزیک‌ویدئو', 'تماشای اجراها', () => setState(() => selectedTab = 2))),
+        ],
+      ),
+      const SizedBox(height: 26),
       _sectionTitle('تازه‌ترین آهنگ‌ها', 'همه آهنگ‌ها', () => setState(() => selectedTab = 1)),
       const SizedBox(height: 12),
       if (isLoadingCatalog)
@@ -454,28 +511,58 @@ class _MainScreenState extends State<MainScreen> {
       else if (songs.isEmpty)
         const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Text('هنوز آهنگی در کتابخانه منتشر نشده است.', style: TextStyle(color: muted)))
       else
-        ...songs.take(3).toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
+        ...songs.take(4).toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
       const SizedBox(height: 20),
-      _sectionTitle('موزیک‌ویدئوها', 'مشاهده همه', () => setState(() => selectedTab = 2)),
-      const SizedBox(height: 12),
       Container(
-        height: 130,
-        decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(18)),
-        child: const Row(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: gold.withValues(alpha: .20)),
+        ),
+        child: Row(
           children: [
-            SizedBox(width: 130, child: Center(child: Icon(Icons.play_circle_outline, color: gold, size: 54))),
-            Expanded(child: Padding(
-              padding: EdgeInsets.all(14),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('اجرای تصویری آوای کویر', style: TextStyle(fontWeight: FontWeight.bold)),
-                SizedBox(height: 7),
-                Text('به‌زودی ویدئوهای گروه در این بخش قرار می‌گیرند.', style: TextStyle(color: muted, fontSize: 12)),
-              ]),
-            )),
+            const Icon(Icons.headphones_rounded, color: gold, size: 34),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('همیشه همراه شما', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  SizedBox(height: 5),
+                  Text('آهنگ‌های دلخواهتان را دانلود کنید و آفلاین گوش دهید.', style: TextStyle(color: muted, fontSize: 12, height: 1.5)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     ],
+  );
+
+  Widget _homeQuickCard(IconData icon, String title, String subtitle, VoidCallback onTap) => Expanded(
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: gold.withValues(alpha: .22)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: gold, size: 27),
+            const SizedBox(height: 12),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 4),
+            Text(subtitle, style: const TextStyle(color: muted, fontSize: 11)),
+          ],
+        ),
+      ),
+    ),
   );
 
   Widget _songsPage() {
