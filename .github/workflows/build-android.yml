@@ -144,7 +144,7 @@ jobs:
               }
           """
           if "signingConfigs {" not in content:
-              content = content.replace("    buildTypes {", signing + "\\n    buildTypes {", 1)
+              content = content.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
           content = content.replace(
               'signingConfig = signingConfigs.getByName("debug")',
               'signingConfig = signingConfigs.getByName("release")'
