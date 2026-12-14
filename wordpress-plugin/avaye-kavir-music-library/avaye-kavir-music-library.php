@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Avaye Kavir Music Library
  * Description: Song and music-video libraries with read-only APIs for the Avaye Kavir Android app.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Author: Avaye Kavir
  * Text Domain: avaye-kavir
  */
@@ -267,3 +267,5 @@ final class Avaye_Kavir_Music_Library {
 }
 
 new Avaye_Kavir_Music_Library();
+
+require_once __DIR__ . '/mobile-api.php';
