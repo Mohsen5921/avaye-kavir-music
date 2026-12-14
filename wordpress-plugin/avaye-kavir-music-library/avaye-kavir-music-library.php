@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Avaye Kavir Music Library
- * Description: Song and music-video libraries with read-only APIs for the Avaye Kavir Android app.
- * Version: 1.1.0
+ * Description: Music, video, booking and manager APIs for the Avaye Kavir Android app.
+ * Version: 1.2.0
  * Author: Avaye Kavir
  * Text Domain: avaye-kavir
  */
@@ -14,12 +14,14 @@ if (!defined('ABSPATH')) {
 final class Avaye_Kavir_Music_Library {
     const POST_TYPE = 'avk_track';
     const VIDEO_POST_TYPE = 'avk_video';
+    const BOOKING_POST_TYPE = 'avk_booking';
     const NONCE_ACTION = 'avk_save_track';
     const NONCE_NAME = 'avk_track_nonce';
 
     public function __construct() {
         add_action('init', array($this, 'register_post_type'));
         add_action('init', array($this, 'register_video_post_type'));
+        add_action('init', array($this, 'register_booking_post_type'));
         add_action('add_meta_boxes', array($this, 'add_meta_boxes'));
         add_action('save_post_' . self::POST_TYPE, array($this, 'save_track'), 10, 2);
         add_action('add_meta_boxes', array($this, 'add_video_meta_boxes'));
@@ -110,6 +112,52 @@ final class Avaye_Kavir_Music_Library {
     }
 
     public function register_routes() {
+        register_rest_route('avaye-kavir/v1', '/tracks/(?P<id>\\d+)/play', array(
+            'methods' => 'POST',
+            'callback' => array($this, 'record_play'),
+            'permission_callback' => '__return_true',
+        ));
+        register_rest_route('avaye-kavir/v1', '/popular', array(
+            'methods' => WP_REST_Server::READABLE,
+            'callback' => array($this, 'get_popular'),
+            'permission_callback' => '__return_true',
+        ));
+        register_rest_route('avaye-kavir/v1', '/bookings', array(
+            'methods' => 'POST',
+            'callback' => array($this, 'create_booking'),
+            'permission_callback' => '__return_true',
+        ));
+        register_rest_route('avaye-kavir/v1', '/admin/me', array(
+            'methods' => WP_REST_Server::READABLE,
+            'callback' => array($this, 'admin_me'),
+            'permission_callback' => array($this, 'admin_permission'),
+        ));
+        register_rest_route('avaye-kavir/v1', '/admin/tracks', array(
+            array('methods' => WP_REST_Server::READABLE, 'callback' => array($this, 'admin_list_tracks'), 'permission_callback' => array($this, 'admin_permission')),
+            array('methods' => 'POST', 'callback' => array($this, 'admin_save_track'), 'permission_callback' => array($this, 'admin_permission')),
+        ));
+        register_rest_route('avaye-kavir/v1', '/admin/tracks/(?P<id>\\d+)', array(
+            array('methods' => 'POST, PUT, PATCH', 'callback' => array($this, 'admin_save_track'), 'permission_callback' => array($this, 'admin_permission')),
+            array('methods' => 'DELETE', 'callback' => array($this, 'admin_delete_track'), 'permission_callback' => array($this, 'admin_permission')),
+        ));
+        register_rest_route('avaye-kavir/v1', '/admin/videos', array(
+            array('methods' => WP_REST_Server::READABLE, 'callback' => array($this, 'admin_list_videos'), 'permission_callback' => array($this, 'admin_permission')),
+            array('methods' => 'POST', 'callback' => array($this, 'admin_save_video'), 'permission_callback' => array($this, 'admin_permission')),
+        ));
+        register_rest_route('avaye-kavir/v1', '/admin/videos/(?P<id>\\d+)', array(
+            array('methods' => 'POST, PUT, PATCH', 'callback' => array($this, 'admin_save_video'), 'permission_callback' => array($this, 'admin_permission')),
+            array('methods' => 'DELETE', 'callback' => array($this, 'admin_delete_video'), 'permission_callback' => array($this, 'admin_permission')),
+        ));
+        register_rest_route('avaye-kavir/v1', '/admin/bookings', array(
+            'methods' => WP_REST_Server::READABLE,
+            'callback' => array($this, 'admin_list_bookings'),
+            'permission_callback' => array($this, 'admin_permission'),
+        ));
+        register_rest_route('avaye-kavir/v1', '/admin/bookings/(?P<id>\\d+)', array(
+            'methods' => 'POST, PUT, PATCH',
+            'callback' => array($this, 'admin_update_booking'),
+            'permission_callback' => array($this, 'admin_permission'),
+        ));
         register_rest_route('avaye-kavir/v1', '/videos', array(
             'methods' => WP_REST_Server::READABLE,
             'callback' => array($this, 'get_videos'),
@@ -235,6 +283,167 @@ final class Avaye_Kavir_Music_Library {
         return rest_ensure_response(array('videos' => $videos));
     }
 
+
+    public function register_booking_post_type() {
+        register_post_type(self::BOOKING_POST_TYPE, array(
+            'labels' => array('name' => 'درخواست‌های رزرو', 'singular_name' => 'درخواست رزرو', 'menu_name' => 'درخواست‌های رزرو'),
+            'public' => false, 'show_ui' => true, 'show_in_menu' => true,
+            'menu_icon' => 'dashicons-calendar-alt', 'supports' => array('title'),
+            'has_archive' => false, 'show_in_rest' => false,
+        ));
+    }
+
+    public function admin_permission() {
+        return current_user_can('manage_options');
+    }
+
+    public function admin_me($request) {
+        $user = wp_get_current_user();
+        return rest_ensure_response(array(
+            'id' => (int) $user->ID,
+            'name' => $user->display_name,
+            'username' => $user->user_login,
+            'is_admin' => current_user_can('manage_options'),
+        ));
+    }
+
+    private function admin_post_list($post_type) {
+        $query = new WP_Query(array('post_type' => $post_type, 'post_status' => array('publish', 'draft', 'private'), 'posts_per_page' => 100, 'orderby' => 'date', 'order' => 'DESC'));
+        $items = array();
+        foreach ($query->posts as $post) {
+            $item = array('id' => (int) $post->ID, 'title' => get_the_title($post), 'status' => $post->post_status, 'cover_url' => get_the_post_thumbnail_url($post, 'large') ?: null);
+            if ($post_type === self::POST_TYPE) {
+                $item += array('artist' => get_post_meta($post->ID, '_avk_artist', true), 'album' => get_post_meta($post->ID, '_avk_album', true), 'duration' => get_post_meta($post->ID, '_avk_duration', true), 'audio_url' => get_post_meta($post->ID, '_avk_audio_url', true));
+            } else {
+                $item += array('description' => get_post_meta($post->ID, '_avk_video_description', true), 'duration' => get_post_meta($post->ID, '_avk_video_duration', true), 'video_url' => get_post_meta($post->ID, '_avk_video_url', true));
+            }
+            $items[] = $item;
+        }
+        return rest_ensure_response(array('items' => $items));
+    }
+
+    public function admin_list_tracks($request) { return $this->admin_post_list(self::POST_TYPE); }
+    public function admin_list_videos($request) { return $this->admin_post_list(self::VIDEO_POST_TYPE); }
+
+    public function admin_save_track($request) {
+        $id = (int) $request->get_param('id');
+        $title = sanitize_text_field((string) $request->get_param('title'));
+        if ($title === '') return new WP_Error('avk_title_required', 'عنوان آهنگ الزامی است.', array('status' => 400));
+        $post_data = array('post_type' => self::POST_TYPE, 'post_title' => $title, 'post_status' => $request->get_param('status') === 'draft' ? 'draft' : 'publish');
+        if ($id) $post_data['ID'] = $id;
+        $saved = $id ? wp_update_post($post_data, true) : wp_insert_post($post_data, true);
+        if (is_wp_error($saved)) return $saved;
+        update_post_meta($saved, '_avk_artist', sanitize_text_field((string) $request->get_param('artist')));
+        update_post_meta($saved, '_avk_album', sanitize_text_field((string) $request->get_param('album')));
+        update_post_meta($saved, '_avk_duration', sanitize_text_field((string) $request->get_param('duration')));
+        update_post_meta($saved, '_avk_audio_url', esc_url_raw((string) $request->get_param('audio_url'), array('http', 'https')));
+        $featured = absint($request->get_param('featured_media'));
+        if ($featured) set_post_thumbnail($saved, $featured);
+        return rest_ensure_response(array('id' => (int) $saved, 'message' => 'آهنگ ذخیره شد.'));
+    }
+
+    public function admin_delete_track($request) {
+        $deleted = wp_delete_post((int) $request['id'], true);
+        if (!$deleted) return new WP_Error('avk_not_found', 'آهنگ پیدا نشد.', array('status' => 404));
+        return rest_ensure_response(array('deleted' => true));
+    }
+
+    public function admin_save_video($request) {
+        $id = (int) $request->get_param('id');
+        $title = sanitize_text_field((string) $request->get_param('title'));
+        if ($title === '') return new WP_Error('avk_title_required', 'عنوان ویدئو الزامی است.', array('status' => 400));
+        $post_data = array('post_type' => self::VIDEO_POST_TYPE, 'post_title' => $title, 'post_status' => $request->get_param('status') === 'draft' ? 'draft' : 'publish');
+        if ($id) $post_data['ID'] = $id;
+        $saved = $id ? wp_update_post($post_data, true) : wp_insert_post($post_data, true);
+        if (is_wp_error($saved)) return $saved;
+        update_post_meta($saved, '_avk_video_description', sanitize_textarea_field((string) $request->get_param('description')));
+        update_post_meta($saved, '_avk_video_duration', sanitize_text_field((string) $request->get_param('duration')));
+        update_post_meta($saved, '_avk_video_url', esc_url_raw((string) $request->get_param('video_url'), array('http', 'https')));
+        $featured = absint($request->get_param('featured_media'));
+        if ($featured) set_post_thumbnail($saved, $featured);
+        return rest_ensure_response(array('id' => (int) $saved, 'message' => 'ویدئو ذخیره شد.'));
+    }
+
+    public function admin_delete_video($request) {
+        $deleted = wp_delete_post((int) $request['id'], true);
+        if (!$deleted) return new WP_Error('avk_not_found', 'ویدئو پیدا نشد.', array('status' => 404));
+        return rest_ensure_response(array('deleted' => true));
+    }
+
+    public function create_booking($request) {
+        $name = sanitize_text_field((string) $request->get_param('name'));
+        $phone = sanitize_text_field((string) $request->get_param('phone'));
+        $date = sanitize_text_field((string) $request->get_param('date'));
+        if ($name === '' || $phone === '' || $date === '') return new WP_Error('avk_booking_required', 'نام، شماره تماس و تاریخ مراسم الزامی است.', array('status' => 400));
+        $id = wp_insert_post(array('post_type' => self::BOOKING_POST_TYPE, 'post_status' => 'private', 'post_title' => $name . ' - ' . $date), true);
+        if (is_wp_error($id)) return $id;
+        update_post_meta($id, '_avk_booking_name', $name);
+        update_post_meta($id, '_avk_booking_phone', $phone);
+        update_post_meta($id, '_avk_booking_date', $date);
+        update_post_meta($id, '_avk_booking_city', sanitize_text_field((string) $request->get_param('city')));
+        update_post_meta($id, '_avk_booking_type', sanitize_text_field((string) $request->get_param('event_type')));
+        update_post_meta($id, '_avk_booking_notes', sanitize_textarea_field((string) $request->get_param('notes')));
+        update_post_meta($id, '_avk_booking_status', 'pending');
+        return new WP_REST_Response(array('id' => (int) $id, 'status' => 'pending', 'message' => 'درخواست رزرو ثبت شد.'), 201);
+    }
+
+    public function admin_list_bookings($request) {
+        $query = new WP_Query(array('post_type' => self::BOOKING_POST_TYPE, 'post_status' => array('private', 'publish'), 'posts_per_page' => 100, 'orderby' => 'date', 'order' => 'DESC'));
+        $items = array();
+        foreach ($query->posts as $post) {
+            $items[] = array(
+                'id' => (int) $post->ID,
+                'name' => get_post_meta($post->ID, '_avk_booking_name', true),
+                'phone' => get_post_meta($post->ID, '_avk_booking_phone', true),
+                'date' => get_post_meta($post->ID, '_avk_booking_date', true),
+                'city' => get_post_meta($post->ID, '_avk_booking_city', true),
+                'event_type' => get_post_meta($post->ID, '_avk_booking_type', true),
+                'notes' => get_post_meta($post->ID, '_avk_booking_notes', true),
+                'status' => get_post_meta($post->ID, '_avk_booking_status', true) ?: 'pending',
+            );
+        }
+        return rest_ensure_response(array('items' => $items));
+    }
+
+    public function admin_update_booking($request) {
+        $id = absint($request['id']);
+        if (get_post_type($id) !== self::BOOKING_POST_TYPE) return new WP_Error('avk_not_found', 'درخواست رزرو پیدا نشد.', array('status' => 404));
+        $status = sanitize_key((string) $request->get_param('status'));
+        if (!in_array($status, array('pending', 'confirmed', 'rejected'), true)) return new WP_Error('avk_invalid_status', 'وضعیت درخواست معتبر نیست.', array('status' => 400));
+        update_post_meta($id, '_avk_booking_status', $status);
+        return rest_ensure_response(array('id' => $id, 'status' => $status));
+    }
+
+    public function record_play($request) {
+        $id = absint($request['id']);
+        if (get_post_type($id) !== self::POST_TYPE || get_post_status($id) !== 'publish') return new WP_Error('avk_not_found', 'آهنگ پیدا نشد.', array('status' => 404));
+        $count = (int) get_post_meta($id, '_avk_play_count', true);
+        update_post_meta($id, '_avk_play_count', $count + 1);
+        return rest_ensure_response(array('id' => $id, 'play_count' => $count + 1));
+    }
+
+    public function get_popular($request) {
+        $query = new WP_Query(array(
+            'post_type' => self::POST_TYPE, 'post_status' => 'publish', 'posts_per_page' => 20,
+            'meta_key' => '_avk_play_count', 'orderby' => 'meta_value_num', 'order' => 'DESC', 'no_found_rows' => true,
+        ));
+        $tracks = array();
+        foreach ($query->posts as $post) {
+            $audio_url = get_post_meta($post->ID, '_avk_audio_url', true);
+            if (!$audio_url) continue;
+            $tracks[] = array(
+                'id' => (string) $post->ID, 'title' => get_the_title($post),
+                'artist' => (string) get_post_meta($post->ID, '_avk_artist', true),
+                'album' => (string) get_post_meta($post->ID, '_avk_album', true),
+                'duration' => (string) get_post_meta($post->ID, '_avk_duration', true),
+                'audio_url' => esc_url_raw($audio_url),
+                'cover_url' => get_the_post_thumbnail_url($post, 'large') ?: null,
+                'play_count' => (int) get_post_meta($post->ID, '_avk_play_count', true),
+            );
+        }
+        return rest_ensure_response(array('tracks' => $tracks));
+    }
+
     public function get_catalog($request) {
         $query = new WP_Query(array(
             'post_type' => self::POST_TYPE,
@@ -259,6 +468,7 @@ final class Avaye_Kavir_Music_Library {
                 'duration' => (string) get_post_meta($post->ID, '_avk_duration', true),
                 'audio_url' => esc_url_raw($audio_url),
                 'cover_url' => get_the_post_thumbnail_url($post, 'large') ?: null,
+                'play_count' => (int) get_post_meta($post->ID, '_avk_play_count', true),
             );
         }
 
