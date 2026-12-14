@@ -11,6 +11,8 @@ class MusicTrack {
   final String duration;
   final String? coverUrl;
   final String? album;
+  final String? coverUrl;
+  final int playCount;
 
   const MusicTrack({
     required this.id,
@@ -20,6 +22,7 @@ class MusicTrack {
     required this.duration,
     this.coverUrl,
     this.album,
+    this.playCount = 0,
   });
 
   factory MusicTrack.fromJson(Map<String, dynamic> json) {
@@ -31,6 +34,7 @@ class MusicTrack {
       duration: (json['duration'] ?? '').toString(),
       coverUrl: (json['artwork_url'] ?? json['cover_url'])?.toString(),
       album: json['album']?.toString(),
+      playCount: int.tryParse((json['play_count'] ?? 0).toString()) ?? 0,
     );
   }
 }
@@ -45,9 +49,23 @@ class MusicCatalogService {
   final http.Client _client;
   final String endpoint;
 
-  Future<List<MusicTrack>> fetchTracks() async {
+  Future<List<MusicTrack>> fetchTracks() => _fetchFrom(Uri.parse(endpoint));
+
+  Future<List<MusicTrack>> fetchPopular() => _fetchFrom(
+    Uri.parse(endpoint.replaceFirst('/catalog', '/popular')),
+  );
+
+  Future<void> recordPlay(String id) async {
+    final uri = Uri.parse(endpoint.replaceFirst('/catalog', '/tracks/' + id + '/play'));
+    final response = await _client.post(uri).timeout(const Duration(seconds: 12));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw MusicCatalogException('ثبت پخش آهنگ ناموفق بود.');
+    }
+  }
+
+  Future<List<MusicTrack>> _fetchFrom(Uri uri) async {
     final response = await _client.get(
-      Uri.parse(endpoint),
+      uri,
       headers: const {'Accept': 'application/json'},
     ).timeout(const Duration(seconds: 15));
 
