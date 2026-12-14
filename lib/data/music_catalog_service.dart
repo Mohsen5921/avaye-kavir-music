@@ -11,7 +11,6 @@ class MusicTrack {
   final String duration;
   final String? coverUrl;
   final String? album;
-  final String? coverUrl;
   final int playCount;
 
   const MusicTrack({
