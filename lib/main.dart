@@ -216,7 +216,7 @@ class _MainScreenState extends State<MainScreen> {
       }
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
       unawaited(catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}));
-      await player.play();
+      unawaited(player.play());
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
