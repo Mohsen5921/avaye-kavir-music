@@ -1,0 +1,287 @@
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import '../data/wordpress_api_service.dart';
+
+const _managerGold = Color(0xFFD6AD62);
+const _managerPanel = Color(0xFF1B1B1B);
+const _managerMuted = Color(0xFF9A9A9A);
+
+class AccountManagerScreen extends StatefulWidget {
+  const AccountManagerScreen({super.key});
+  @override
+  State<AccountManagerScreen> createState() => _AccountManagerScreenState();
+}
+
+class _AccountManagerScreenState extends State<AccountManagerScreen> {
+  final _api = WordPressApiService.instance;
+  final _username = TextEditingController();
+  final _password = TextEditingController();
+  bool _busy = false;
+  String _managerName = 'مدیر آوای کویر';
+  int _section = 0;
+  List<Map<String, dynamic>> _tracks = [];
+  List<Map<String, dynamic>> _videos = [];
+  List<Map<String, dynamic>> _bookings = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _restore();
+  }
+
+  @override
+  void dispose() { _username.dispose(); _password.dispose(); super.dispose(); }
+
+  Future<void> _restore() async {
+    await _api.restoreSession();
+    if (_api.isLoggedIn) await _refresh();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _login() async {
+    setState(() => _busy = true);
+    try {
+      final result = await _api.login(_username.text.trim(), _password.text.trim());
+      _managerName = (result['name'] ?? 'مدیر آوای کویر').toString();
+      await _refresh();
+    } catch (e) {
+      if (mounted) _message('ورود انجام نشد: ' + e.toString());
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _refresh() async {
+    if (mounted) setState(() => _busy = true);
+    try {
+      final results = await Future.wait([_api.adminTracks(), _api.adminVideos(), _api.adminBookings()]);
+      if (!mounted) return;
+      setState(() {
+        _tracks = results[0]; _videos = results[1]; _bookings = results[2];
+      });
+    } catch (e) {
+      if (mounted) _message('دریافت اطلاعات ناموفق بود: ' + e.toString());
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  void _message(String value) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  Future<Map<String, dynamic>?> _upload(List<String> extensions) async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: extensions, withData: true);
+    if (result == null || result.files.isEmpty) return null;
+    final file = result.files.single;
+    final Uint8List? bytes = file.bytes;
+    if (bytes == null) throw Exception('خواندن فایل انتخاب‌شده ممکن نشد.');
+    return _api.uploadMedia(bytes: bytes, fileName: file.name);
+  }
+
+  Future<void> _addTrack() async {
+    final title = TextEditingController();
+    final artist = TextEditingController(text: 'آوای کویر');
+    final album = TextEditingController();
+    final duration = TextEditingController();
+    String? audioUrl; int? coverId; bool uploading = false;
+    final form = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      backgroundColor: _managerPanel, title: const Text('افزودن آهنگ'),
+      content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _input(title, 'نام آهنگ', required: true),
+        _input(artist, 'نام خواننده'),
+        _input(album, 'نام آلبوم'),
+        _input(duration, 'مدت آهنگ'),
+        OutlinedButton.icon(
+          onPressed: uploading ? null : () async {
+            refresh(() => uploading = true);
+            try { final file = await _upload(['mp3','m4a','aac','wav']); if (file != null) refresh(() => audioUrl = (file['source_url'] ?? '').toString()); }
+            catch(e) { if(mounted) _message(e.toString()); }
+            finally { refresh(() => uploading = false); }
+          },
+          icon: const Icon(Icons.audio_file), label: Text(audioUrl == null ? 'بارگذاری فایل آهنگ' : 'فایل صوتی انتخاب شد'),
+        ),
+        OutlinedButton.icon(
+          onPressed: uploading ? null : () async {
+            try { final file = await _upload(['jpg','jpeg','png','webp']); if (file != null) refresh(() => coverId = int.tryParse(file['id'].toString())); }
+            catch(e) { if(mounted) _message(e.toString()); }
+          },
+          icon: const Icon(Icons.image), label: Text(coverId == null ? 'بارگذاری کاور آهنگ' : 'کاور انتخاب شد'),
+        ),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
+      ],
+    )));
+    if (ok == true) {
+      if (!form.currentState!.validate() || audioUrl == null || audioUrl!.isEmpty) {
+        _message('نام آهنگ و فایل صوتی را انتخاب کنید.');
+      } else {
+        await _perform(() => _api.saveTrack(title: title.text, artist: artist.text, album: album.text, duration: duration.text, audioUrl: audioUrl!, coverMediaId: coverId));
+      }
+    }
+    title.dispose(); artist.dispose(); album.dispose(); duration.dispose();
+  }
+
+  Future<void> _addVideo() async {
+    final title = TextEditingController();
+    final description = TextEditingController();
+    final duration = TextEditingController();
+    String? videoUrl; int? coverId; bool uploading = false;
+    final form = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      backgroundColor: _managerPanel, title: const Text('افزودن موزیک‌ویدئو'),
+      content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _input(title, 'عنوان ویدئو', required: true),
+        _input(description, 'توضیحات'),
+        _input(duration, 'مدت ویدئو'),
+        OutlinedButton.icon(
+          onPressed: uploading ? null : () async {
+            refresh(() => uploading = true);
+            try { final file = await _upload(['mp4','m4v','mov']); if (file != null) refresh(() => videoUrl = (file['source_url'] ?? '').toString()); }
+            catch(e) { if(mounted) _message(e.toString()); }
+            finally { refresh(() => uploading = false); }
+          },
+          icon: const Icon(Icons.video_file), label: Text(videoUrl == null ? 'بارگذاری فایل ویدئو' : 'ویدئو انتخاب شد'),
+        ),
+        OutlinedButton.icon(
+          onPressed: uploading ? null : () async {
+            try { final file = await _upload(['jpg','jpeg','png','webp']); if (file != null) refresh(() => coverId = int.tryParse(file['id'].toString())); }
+            catch(e) { if(mounted) _message(e.toString()); }
+          },
+          icon: const Icon(Icons.image), label: Text(coverId == null ? 'بارگذاری تصویر کاور' : 'کاور انتخاب شد'),
+        ),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
+      ],
+    )));
+    if (ok == true) {
+      if (!form.currentState!.validate() || videoUrl == null || videoUrl!.isEmpty) {
+        _message('عنوان و فایل ویدئو را انتخاب کنید.');
+      } else {
+        await _perform(() => _api.saveVideo(title: title.text, description: description.text, duration: duration.text, videoUrl: videoUrl!, coverMediaId: coverId));
+      }
+    }
+    title.dispose(); description.dispose(); duration.dispose();
+  }
+
+  Widget _input(TextEditingController controller, String label, {bool required = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 9),
+    child: TextFormField(controller: controller,
+      validator: required ? (v) => (v == null || v.trim().isEmpty) ? 'این فیلد الزامی است.' : null : null,
+      decoration: InputDecoration(labelText: label, filled: true, fillColor: Colors.black26, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+  );
+
+  Future<void> _perform(Future<void> Function() task) async {
+    setState(() => _busy = true);
+    try { await task(); await _refresh(); }
+    catch(e) { if(mounted) _message('عملیات انجام نشد: ' + e.toString()); }
+    finally { if(mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _delete(String kind, Map<String, dynamic> item) async {
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      backgroundColor: _managerPanel, title: const Text('حذف مورد'),
+      content: Text('آیا «' + (item['title'] ?? '').toString() + '» حذف شود؟'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
+      ],
+    ));
+    if (yes != true) return;
+    await _perform(() async {
+      if (kind == 'track') { await _api.deleteTrack(item['id'].toString()); }
+      else { await _api.deleteVideo(item['id'].toString()); }
+    });
+  }
+
+  Future<void> _bookingStatus(Map<String, dynamic> item, String status) async {
+    await _perform(() => _api.updateBooking(item['id'].toString(), status));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_api.isLoggedIn) return _loginPage();
+    return RefreshIndicator(
+      color: _managerGold, onRefresh: _refresh,
+      child: ListView(padding: const EdgeInsets.fromLTRB(18, 22, 18, 110), children: [
+        Row(children: [
+          const Expanded(child: Text('مدیریت آوای کویر', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold))),
+          IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh, color: _managerGold)),
+          IconButton(onPressed: () async { await _api.logout(); if(mounted) setState(() {}); }, icon: const Icon(Icons.logout, color: _managerMuted)),
+        ]),
+        Text('خوش آمدید، ' + _managerName, style: const TextStyle(color: _managerMuted)),
+        const SizedBox(height: 18),
+        Wrap(spacing: 8, children: [
+          _chip('آهنگ‌ها', 0), _chip('ویدئوها', 1), _chip('رزروها', 2),
+        ]),
+        const SizedBox(height: 16),
+        if (_busy) const LinearProgressIndicator(color: _managerGold),
+        if (_section == 0) ...[
+          FilledButton.icon(onPressed: _busy ? null : _addTrack, icon: const Icon(Icons.add), label: const Text('افزودن آهنگ')),
+          const SizedBox(height: 10),
+          ..._tracks.map((item) => _contentItem(item, 'track')),
+        ] else if (_section == 1) ...[
+          FilledButton.icon(onPressed: _busy ? null : _addVideo, icon: const Icon(Icons.add), label: const Text('افزودن موزیک‌ویدئو')),
+          const SizedBox(height: 10),
+          ..._videos.map((item) => _contentItem(item, 'video')),
+        ] else ...[
+          if (_bookings.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('درخواستی ثبت نشده است.', style: TextStyle(color: _managerMuted))),
+          ..._bookings.map(_bookingItem),
+        ],
+      ]),
+    );
+  }
+
+  Widget _chip(String title, int value) => ChoiceChip(
+    label: Text(title), selected: _section == value,
+    selectedColor: _managerGold.withValues(alpha: .25),
+    onSelected: (_) => setState(() => _section = value),
+  );
+
+  Widget _contentItem(Map<String, dynamic> item, String kind) => Container(
+    margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: _managerPanel, borderRadius: BorderRadius.circular(14)),
+    child: Row(children: [
+      const Icon(Icons.library_music, color: _managerGold), const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text((item['title'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text((item['artist'] ?? item['status'] ?? '').toString(), style: const TextStyle(color: _managerMuted, fontSize: 12)),
+      ])),
+      IconButton(onPressed: () => _delete(kind, item), icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
+    ]),
+  );
+
+  Widget _bookingItem(Map<String, dynamic> item) => Container(
+    margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: _managerPanel, borderRadius: BorderRadius.circular(15)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text((item['name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 5),
+      Text((item['phone'] ?? '').toString() + ' • ' + (item['date'] ?? '').toString(), style: const TextStyle(color: _managerMuted)),
+      Text((item['city'] ?? '').toString() + ' • ' + (item['event_type'] ?? '').toString(), style: const TextStyle(color: _managerMuted, fontSize: 12)),
+      if ((item['notes'] ?? '').toString().isNotEmpty) Text(item['notes'].toString(), style: const TextStyle(color: _managerMuted)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, children: [
+        TextButton(onPressed: () => _bookingStatus(item, 'confirmed'), child: const Text('تأیید')),
+        TextButton(onPressed: () => _bookingStatus(item, 'rejected'), child: const Text('رد درخواست')),
+        Text('وضعیت: ' + (item['status'] ?? 'pending').toString(), style: const TextStyle(color: _managerGold)),
+      ]),
+    ]),
+  );
+
+  Widget _loginPage() => ListView(padding: const EdgeInsets.fromLTRB(22, 40, 22, 110), children: [
+    const Icon(Icons.admin_panel_settings_outlined, color: _managerGold, size: 70),
+    const SizedBox(height: 20),
+    const Text('ورود مدیر آوای کویر', textAlign: TextAlign.center, style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+    const SizedBox(height: 10),
+    const Text('با نام کاربری وردپرس و رمز اختصاصی برنامه (Application Password) وارد شوید.', textAlign: TextAlign.center, style: TextStyle(color: _managerMuted, height: 1.7)),
+    const SizedBox(height: 22),
+    TextField(controller: _username, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'نام کاربری وردپرس', filled: true, border: OutlineInputBorder())),
+    const SizedBox(height: 12),
+    TextField(controller: _password, obscureText: true, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'رمز اختصاصی برنامه', filled: true, border: OutlineInputBorder())),
+    const SizedBox(height: 18),
+    FilledButton(onPressed: _busy ? null : _login, child: Text(_busy ? 'در حال ورود...' : 'ورود امن مدیر')),
+  ]);
+}
