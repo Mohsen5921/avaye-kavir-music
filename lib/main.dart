@@ -1162,8 +1162,8 @@ class _MainScreenState extends State<MainScreen> {
                     ),
                     const Spacer(),
                     Container(
-                      width:  min(270, MediaQuery.of(sheetContext).size.width * .72),
-                      height: min(270, MediaQuery.of(sheetContext).size.width * .72),
+                      width: 250,
+                      height: 250,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(30),
                         border: Border.all(color: gold.withValues(alpha: .55), width: 1.5),
@@ -1203,7 +1203,7 @@ class _MainScreenState extends State<MainScreen> {
                         final duration = player.duration ?? Duration.zero;
                         final maxMs = duration.inMilliseconds.toDouble();
                         final sliderMax = maxMs > 0 ? maxMs : 1.0;
-                        final value = position.inMilliseconds.toDouble().clamp(0.0, sliderMax);
+                        final value = position.inMilliseconds.toDouble().clamp(0.0, sliderMax).toDouble();
                         return Column(
                           children: [
                             Slider(
