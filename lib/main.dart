@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'data/music_catalog_service.dart';
 import 'data/song_download_service.dart';
@@ -65,6 +66,8 @@ class _MainScreenState extends State<MainScreen> {
   final catalogService = MusicCatalogService();
   final downloadService = SongDownloadService();
   final Set<String> downloadedSongIds = {};
+  final Set<String> favoriteSongIds = {};
+  bool showFavoritesOnly = false;
   final Set<String> downloadingSongIds = {};
   List<Song> songs = [];
   bool isLoadingCatalog = true;
@@ -77,6 +80,34 @@ class _MainScreenState extends State<MainScreen> {
       if (mounted) setState(() => isPlaying = state.playing);
     });
     _loadCatalog();
+    _loadFavorites();
+  }
+
+  Future<void> _loadFavorites() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      favoriteSongIds
+        ..clear()
+        ..addAll(prefs.getStringList('favorite_song_ids') ?? const <String>[]);
+    });
+  }
+
+  Future<void> _toggleFavorite(Song song) async {
+    final wasFavorite = favoriteSongIds.contains(song.id);
+    setState(() {
+      if (wasFavorite) {
+        favoriteSongIds.remove(song.id);
+      } else {
+        favoriteSongIds.add(song.id);
+      }
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('favorite_song_ids', favoriteSongIds.toList());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(wasFavorite ? 'از علاقه‌مندی‌ها حذف شد.' : 'به علاقه‌مندی‌ها اضافه شد.')),
+    );
   }
 
   Future<void> _loadCatalog() async {
@@ -621,8 +652,10 @@ class _MainScreenState extends State<MainScreen> {
   Widget _songsPage() {
     final query = searchQuery.trim().toLowerCase();
     final filteredSongs = songs.where((song) {
-      return song.title.toLowerCase().contains(query) ||
+      final matchesQuery = song.title.toLowerCase().contains(query) ||
           song.subtitle.toLowerCase().contains(query);
+      final matchesFavorite = !showFavoritesOnly || favoriteSongIds.contains(song.id);
+      return matchesQuery && matchesFavorite;
     }).toList(growable: false);
 
     return ListView(
@@ -631,7 +664,26 @@ class _MainScreenState extends State<MainScreen> {
         const Text('کتابخانه موسیقی', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         const Text('آهنگ‌های آوای کویر', style: TextStyle(color: muted)),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('همه آهنگ‌ها'),
+              selected: !showFavoritesOnly,
+              selectedColor: gold.withValues(alpha: .22),
+              onSelected: (_) => setState(() => showFavoritesOnly = false),
+            ),
+            ChoiceChip(
+              avatar: const Icon(Icons.favorite, size: 16),
+              label: const Text('علاقه‌مندی‌ها'),
+              selected: showFavoritesOnly,
+              selectedColor: gold.withValues(alpha: .22),
+              onSelected: (_) => setState(() => showFavoritesOnly = true),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
         TextField(
           textDirection: TextDirection.rtl,
           onChanged: (value) => setState(() => searchQuery = value),
@@ -661,7 +713,14 @@ class _MainScreenState extends State<MainScreen> {
         else if (songs.isEmpty)
           const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('هنوز آهنگی در کتابخانه منتشر نشده است.', style: TextStyle(color: muted))))
         else if (filteredSongs.isEmpty)
-          const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('نتیجه‌ای برای جستجوی شما پیدا نشد.', style: TextStyle(color: muted))))
+          Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              showFavoritesOnly ? 'هنوز آهنگی به علاقه‌مندی‌ها اضافه نکرده‌اید.' : 'نتیجه‌ای برای جستجوی شما پیدا نشد.',
+              style: const TextStyle(color: muted),
+              textAlign: TextAlign.center,
+            ),
+          ))
         else
           ...filteredSongs.map((song) => _songTile(song, songs.indexOf(song))),
       ],
@@ -734,6 +793,15 @@ class _MainScreenState extends State<MainScreen> {
           const SizedBox(height: 4),
           Text(song.subtitle, style: const TextStyle(color: muted, fontSize: 12)),
         ])),
+        IconButton(
+          tooltip: favoriteSongIds.contains(song.id) ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها',
+          onPressed: () => _toggleFavorite(song),
+          icon: Icon(
+            favoriteSongIds.contains(song.id) ? Icons.favorite : Icons.favorite_border,
+            color: favoriteSongIds.contains(song.id) ? gold : muted,
+            size: 21,
+          ),
+        ),
         Text(song.duration, style: const TextStyle(color: muted, fontSize: 11)),
         if (downloadingSongIds.contains(song.id))
           const Padding(
