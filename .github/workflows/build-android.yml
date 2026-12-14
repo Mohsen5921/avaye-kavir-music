@@ -158,12 +158,16 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -e
           test -s android/app/upload-keystore.jks
+          echo "Checking keystore password and available aliases..."
+          keytool -list -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD"
+          echo "Checking private-key alias and key password..."
           keytool -certreq -alias "$ANDROID_KEY_ALIAS" \
             -keystore android/app/upload-keystore.jks \
             -storepass "$ANDROID_KEYSTORE_PASSWORD" \
             -keypass "$ANDROID_KEY_PASSWORD" \
-            -file /tmp/avaye-kavir-key-check.csr >/dev/null
+            -file /tmp/avaye-kavir-key-check.csr
           echo "Release signing key and passwords validated."
 
       - name: Build release APK
