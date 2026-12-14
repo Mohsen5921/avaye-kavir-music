@@ -64,6 +64,7 @@ class _MainScreenState extends State<MainScreen> {
   bool isPlaying = false;
   bool hasActiveSong = false;
   int selectedSong = 0;
+  Song? activeSong;
   late final AudioPlayer player;
   late final StreamSubscription<PlayerState> playerStateSubscription;
 
@@ -395,10 +396,9 @@ class _MainScreenState extends State<MainScreen> {
         song.localPath!,
         tag: MediaItem(id: 'avaye-kavir-downloaded-$index', title: song.title, artist: song.subtitle),
       ));
-      if (mounted) setState(() { selectedSong = 0; hasActiveSong = true; });
+      if (mounted) setState(() { selectedSong = 0; activeSong = song; hasActiveSong = true; });
       await player.play();
-    } catch (_) {
-      if (mounted) {
+    } catch (_) {      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('پخش فایل دانلودشده ممکن نیست.')),
         );
@@ -602,7 +602,7 @@ class _MainScreenState extends State<MainScreen> {
           ? AudioSource.file(song.localPath!, tag: MediaItem(id: 'avaye-kavir-local-$index', title: song.title, artist: song.subtitle))
           : AudioSource.uri(Uri.parse(song.audioUrl!), tag: MediaItem(id: 'avaye-kavir-$index', title: song.title, artist: song.subtitle));
       await player.setAudioSource(source);
-      if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
+      if (mounted) setState(() { selectedSong = index; activeSong = song; hasActiveSong = true; });
       await player.play();
     } catch (_) {
       if (mounted) {
@@ -797,8 +797,7 @@ class _MainScreenState extends State<MainScreen> {
       _sectionTitle('تازه‌ترین آهنگ‌ها', 'همه آهنگ‌ها', () => setState(() => selectedTab = 1)),
       const SizedBox(height: 12),
       if (isLoadingCatalog)
-        const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: gold)))
-      else if (songs.isEmpty)
+        const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: gold)))      else if (songs.isEmpty)
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(18)),
@@ -1128,7 +1127,7 @@ class _MainScreenState extends State<MainScreen> {
         const Icon(Icons.album, color: gold, size: 34),
         const SizedBox(width: 12),
         Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(songs[selectedSong].title, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text(activeSong?.title ?? 'آوای کویر', style: const TextStyle(fontWeight: FontWeight.bold)),
           const Text('آوای کویر', style: TextStyle(color: muted, fontSize: 11)),
         ])),
         IconButton(onPressed: _togglePlayback, icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow, color: gold)),
