@@ -188,21 +188,13 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _showFullPlayer() async {
-    await showModalBottomSheet<void>(
+    if (!hasActiveSong || songs.isEmpty) return;
+    await showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => DraggableScrollableSheet(
-        initialChildSize: 0.88,
-        minChildSize: 0.65,
-        maxChildSize: 0.96,
-        expand: false,
-        builder: (context, scrollController) => Container(
-          decoration: const BoxDecoration(
-            color: Color(0xFF15130F),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border(top: BorderSide(color: gold, width: 1)),
-          ),
+      barrierDismissible: false,
+      builder: (dialogContext) => Dialog.fullscreen(
+        backgroundColor: const Color(0xFF15130F),
+        child: SafeArea(
           child: StreamBuilder<Duration>(
             stream: player.positionStream,
             initialData: player.position,
@@ -214,13 +206,19 @@ class _MainScreenState extends State<MainScreen> {
                   ? songs[selectedSong]
                   : null;
               return ListView(
-                controller: scrollController,
-                padding: const EdgeInsets.fromLTRB(24, 14, 24, 30),
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
                 children: [
-                  Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(8)))),
-                  const SizedBox(height: 28),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      tooltip: 'بستن پخش‌کننده',
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      icon: const Icon(Icons.close, color: gold, size: 28),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Container(
-                    height: 250,
+                    height: 280,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(26),
                       gradient: const LinearGradient(
@@ -232,7 +230,7 @@ class _MainScreenState extends State<MainScreen> {
                     ),
                     child: const Center(child: Icon(Icons.graphic_eq, color: gold, size: 110)),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 32),
                   Text(
                     currentSong?.title ?? 'آوای کویر',
                     textAlign: TextAlign.center,
@@ -240,7 +238,7 @@ class _MainScreenState extends State<MainScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(currentSong?.subtitle ?? 'آوای کویر', textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 15)),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 32),
                   Slider(
                     value: position.inSeconds.toDouble().clamp(0.0, maxSeconds),
                     max: maxSeconds,
@@ -257,7 +255,7 @@ class _MainScreenState extends State<MainScreen> {
                       Text(_formatPlayerTime(duration), style: const TextStyle(color: muted, fontSize: 12)),
                     ],
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 30),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -288,13 +286,6 @@ class _MainScreenState extends State<MainScreen> {
                         icon: const Icon(Icons.forward_10, color: gold),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 14),
-                  TextButton.icon(
-                    onPressed: () => Navigator.of(sheetContext).pop(),
-                    icon: const Icon(Icons.keyboard_arrow_down),
-                    label: const Text('بستن پخش‌کننده'),
-                    style: TextButton.styleFrom(foregroundColor: muted),
                   ),
                 ],
               );
