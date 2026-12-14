@@ -173,7 +173,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
       decoration: InputDecoration(labelText: label, filled: true, fillColor: Colors.black26, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
   );
 
-  Future<void> _perform(Future<void> Function() task) async {
+  Future<void> _perform(Future<dynamic> Function() task) async {
     setState(() => _busy = true);
     try { await task(); await _refresh(); }
     catch(e) { if(mounted) _message('عملیات انجام نشد: ' + e.toString()); }
