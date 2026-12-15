@@ -57,16 +57,19 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
   Future<void> _refresh() async {
     if (mounted) setState(() => _busy = true);
     try {
-      final results = await Future.wait([
-        _api.adminTracks(), _api.adminVideos(), _api.adminBookings(), _api.adminHomeConfig(),
-      ]);
+      final tracks = await _api.adminTracks();
+      final videos = await _api.adminVideos();
+      final bookings = await _api.adminBookings();
+      final homeConfig = await _api.adminHomeConfig();
       if (!mounted) return;
       setState(() {
-        _tracks = results[0]; _videos = results[1]; _bookings = results[2];
-        _bannerTitle = (results[3]['banner_title'] ?? 'آوای کویر').toString();
-        _bannerSubtitle = (results[3]['banner_subtitle'] ?? 'موسیقی برای لحظه‌های ماندگار').toString();
-        _bannerImage = (results[3]['banner_image'] ?? '').toString();
-        _categories = List<Map<String, dynamic>>.from(results[3]['categories'] ?? const []);
+        _tracks = tracks;
+        _videos = videos;
+        _bookings = bookings;
+        _bannerTitle = (homeConfig['banner_title'] ?? 'آوای کویر').toString();
+        _bannerSubtitle = (homeConfig['banner_subtitle'] ?? 'موسیقی برای لحظه‌های ماندگار').toString();
+        _bannerImage = (homeConfig['banner_image'] ?? '').toString();
+        _categories = List<Map<String, dynamic>>.from(homeConfig['categories'] ?? const []);
       });
     } catch (e) {
       if (mounted) _message('دریافت اطلاعات ناموفق بود: ' + e.toString());
