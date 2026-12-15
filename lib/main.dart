@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -516,21 +517,17 @@ class _MainScreenState extends State<MainScreen> {
     },
   );
 
-  Widget _homePage() => Container(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        stops: [0.0, 0.38, 0.72, 1.0],
-        colors: [
-          Color(0xFF654923),
-          Color(0xFF49331F),
-          Color(0xFF302317),
-          Color(0xFF211A12),
-        ],
+  Widget _homePage() => Stack(
+    fit: StackFit.expand,
+    children: [
+      Positioned.fill(
+        child: SvgPicture.asset(
+          'assets/images/avaye_kavir_bronze_gold_background.svg',
+          fit: BoxFit.cover,
+        ),
       ),
-    ),
-    child: ListView(
+      Container(color: Colors.black.withValues(alpha: .10)),
+      ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
       children: [
         Row(
@@ -673,7 +670,8 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ],
       ],
-    ),
+      ),
+    ],
   );
 
   Widget _homeSongCard(Song song) {
