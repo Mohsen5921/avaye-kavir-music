@@ -800,7 +800,9 @@ class _MainScreenState extends State<MainScreen> {
         ],
           ],
         ),
-
+      ),
+    ],
+  );
 
   Widget _homeSongCard(Song song) {
     final songIndex = songs.indexWhere((item) => item.id == song.id);
