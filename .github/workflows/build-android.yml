@@ -169,6 +169,8 @@ jobs:
             -keypass "$ANDROID_KEY_PASSWORD" \
             -file /tmp/avaye-kavir-key-check.csr
           echo "Release signing key and passwords validated."
+          echo "Release certificate SHA-1 fingerprint:"
+          keytool -list -v -alias "$ANDROID_KEY_ALIAS" -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA-1:"
 
       - name: Build release APK
         env:
