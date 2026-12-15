@@ -9,6 +9,7 @@ import 'data/song_download_service.dart';
 import 'screens/video_library_screen.dart';
 import 'screens/booking_screen.dart';
 import 'screens/account_manager_screen.dart';
+import 'data/wordpress_api_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -74,6 +75,10 @@ class _MainScreenState extends State<MainScreen> {
   List<Song> songs = [];
   List<Song> popularSongs = [];
   bool isLoadingCatalog = true;
+  String homeBannerTitle = 'آوای کویر';
+  String homeBannerSubtitle = 'موسیقی برای لحظه‌های ماندگار';
+  String homeBannerImage = '';
+  List<Map<String, dynamic>> homeCategories = [];
 
   @override
   void initState() {
@@ -84,6 +89,20 @@ class _MainScreenState extends State<MainScreen> {
     });
     _loadCatalog();
     _loadFavorites();
+    _loadHomeConfig();
+  }
+
+  Future<void> _loadHomeConfig() async {
+    try {
+      final config = await WordPressApiService.instance.publicHomeConfig();
+      if (!mounted) return;
+      setState(() {
+        homeBannerTitle = (config['banner_title'] ?? 'آوای کویر').toString();
+        homeBannerSubtitle = (config['banner_subtitle'] ?? 'موسیقی برای لحظه‌های ماندگار').toString();
+        homeBannerImage = (config['banner_image'] ?? '').toString();
+        homeCategories = List<Map<String, dynamic>>.from(config['categories'] ?? const []);
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadFavorites() async {
@@ -497,201 +516,186 @@ class _MainScreenState extends State<MainScreen> {
     },
   );
 
-  Widget _homePage() => ListView(
-    padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
-    children: [
-      Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('خوش آمدید', style: TextStyle(color: muted, fontSize: 13)),
-                const SizedBox(height: 5),
-                const Text('به دنیای آوای کویر', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 5),
-                Text('همراه لحظه‌های ناب موسیقی', style: TextStyle(color: gold.withValues(alpha: .85), fontSize: 12)),
-              ],
-            ),
-          ),
-          Container(
-            width: 66,
-            height: 66,
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: gold.withValues(alpha: .48)),
-              boxShadow: [BoxShadow(color: gold.withValues(alpha: .08), blurRadius: 16)],
-            ),
-            child: Image.asset('assets/images/avaye_kavir_logo.jpg', fit: BoxFit.contain),
-          ),
-        ],
+  Widget _homePage() => Container(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+        colors: [Color(0xFF211A10), Color(0xFF111111), Color(0xFF090909)],
       ),
-      const SizedBox(height: 22),
-      Container(
-        clipBehavior: Clip.antiAlias,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF705027), Color(0xFF392918), Color(0xFF191713)],
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-          ),
-          border: Border.all(color: gold.withValues(alpha: .58)),
-          boxShadow: [BoxShadow(color: gold.withValues(alpha: .10), blurRadius: 25, offset: const Offset(0, 9))],
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              left: -28,
-              top: -25,
-              child: Icon(Icons.graphic_eq_rounded, size: 150, color: Colors.white.withValues(alpha: .055)),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: .20), borderRadius: BorderRadius.circular(30)),
-                      child: const Text('آوای کویر', style: TextStyle(color: gold, fontWeight: FontWeight.w700, fontSize: 13)),
-                    ),
-                    const Spacer(),
-                    const Icon(Icons.equalizer_rounded, color: gold, size: 25),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'موسیقی برای\nلحظه‌های ماندگار',
-                  style: TextStyle(fontSize: 27, height: 1.45, fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'صدای خاطره‌ها را بشنوید؛ آهنگ‌ها و اجراهای آوای کویر همیشه همراه شماست.',
-                  style: TextStyle(color: Colors.white70, height: 1.8, fontSize: 13),
-                ),
-                const SizedBox(height: 20),
-                Wrap(
-                  spacing: 9,
-                  runSpacing: 9,
-                  children: [
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12)),
-                      onPressed: () => setState(() => selectedTab = 1),
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: const Text('شنیدن آهنگ‌ها'),
-                    ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(foregroundColor: gold, side: BorderSide(color: gold.withValues(alpha: .7)), padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12)),
-                      onPressed: () => setState(() => selectedTab = 3),
-                      icon: const Icon(Icons.event_available_outlined, size: 18),
-                      label: const Text('رزرو اجرا'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 16),
-      Row(
-        children: [
-          Expanded(child: _homeQuickCard(Icons.library_music_rounded, 'کتابخانه آهنگ', 'پخش و دانلود', () => setState(() => selectedTab = 1))),
-          const SizedBox(width: 11),
-          Expanded(child: _homeQuickCard(Icons.video_library_rounded, 'موزیک‌ویدئو', 'تماشای اجراها', () => setState(() => selectedTab = 2))),
-        ],
-      ),
-      const SizedBox(height: 26),
-      Row(
-        children: [
-          const Expanded(child: Text('تازه‌ترین آهنگ‌ها', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
-          TextButton(
-            onPressed: () => setState(() => selectedTab = 1),
-            child: const Text('مشاهده همه', style: TextStyle(color: gold, fontSize: 12)),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      if (isLoadingCatalog)
-        const Padding(padding: EdgeInsets.all(22), child: Center(child: CircularProgressIndicator(color: gold)))
-      else if (songs.isEmpty)
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white10)),
-          child: const Row(
-            children: [
-              Icon(Icons.music_off_rounded, color: gold, size: 28),
-              SizedBox(width: 12),
-              Expanded(child: Text('هنوز آهنگی منتشر نشده است.', style: TextStyle(color: muted))),
-            ],
-          ),
-        )
-      else
-        SizedBox(
-          height: 205,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: songs.length < 8 ? songs.length : 8,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) => _homeSongCard(songs[index]),
-          ),
-        ),
-      if (popularSongs.isNotEmpty) ...[
-        const SizedBox(height: 24),
+    ),
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
+      children: [
         Row(
           children: [
-            const Expanded(child: Text('محبوب‌ترین آهنگ‌ها', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
-            const Icon(Icons.trending_up, color: gold),
-          ],
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 205,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: popularSongs.length < 8 ? popularSongs.length : 8,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) => _homeSongCard(popularSongs[index]),
-          ),
-        ),
-      ],
-      const SizedBox(height: 12),
-      Container(
-        padding: const EdgeInsets.all(17),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1D1A15),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: gold.withValues(alpha: .22)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(color: gold.withValues(alpha: .13), borderRadius: BorderRadius.circular(15)),
-              child: const Icon(Icons.headphones_rounded, color: gold, size: 27),
-            ),
-            const SizedBox(width: 13),
             const Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('موسیقی، هرجا که هستید', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  Text('خوش آمدید', style: TextStyle(color: muted, fontSize: 13)),
                   SizedBox(height: 5),
-                  Text('آهنگ‌های دلخواهتان را دانلود کنید و آفلاین گوش دهید.', style: TextStyle(color: muted, fontSize: 11, height: 1.6)),
+                  Text('به دنیای آوای کویر', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_back_ios_new_rounded, color: gold, size: 15),
+            Container(
+              width: 54, height: 54, padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(17),
+                border: Border.all(color: gold.withValues(alpha: .42))),
+              child: Image.asset('assets/images/avaye_kavir_logo.jpg', fit: BoxFit.contain),
+            ),
           ],
         ),
-      ),
-      const SizedBox(height: 18),
-    ],
+        const SizedBox(height: 17),
+        Container(
+          height: 142,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(21),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF76552D), Color(0xFF382817), Color(0xFF1B1711)],
+              begin: Alignment.topRight, end: Alignment.bottomLeft,
+            ),
+            border: Border.all(color: gold.withValues(alpha: .55)),
+            boxShadow: [BoxShadow(color: gold.withValues(alpha: .10), blurRadius: 20, offset: const Offset(0, 7))],
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (homeBannerImage.isNotEmpty)
+                Image.network(homeBannerImage, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              Container(color: Colors.black.withValues(alpha: homeBannerImage.isEmpty ? .10 : .48)),
+              Positioned(left: -12, top: -25,
+                child: Icon(Icons.graphic_eq_rounded, size: 130, color: Colors.white.withValues(alpha: .10))),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+                child: Row(children: [
+                  Expanded(child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(homeBannerTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 13)),
+                      const SizedBox(height: 8),
+                      Text(homeBannerSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, height: 1.4)),
+                      const SizedBox(height: 10),
+                      InkWell(
+                        onTap: () => setState(() => selectedTab = 1),
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text('شنیدن آهنگ‌ها', style: TextStyle(color: gold, fontWeight: FontWeight.w600)),
+                          SizedBox(width: 5), Icon(Icons.arrow_back, color: gold, size: 17),
+                        ]),
+                      ),
+                    ],
+                  )),
+                  const Icon(Icons.equalizer_rounded, color: gold, size: 45),
+                ]),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 23),
+        Row(children: [
+          const Expanded(child: Text('دسته‌بندی موسیقی', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+          TextButton(onPressed: () => setState(() => selectedTab = 1),
+            child: const Text('همه آهنگ‌ها', style: TextStyle(color: gold, fontSize: 12))),
+        ]),
+        const SizedBox(height: 9),
+        if (homeCategories.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white10)),
+            child: const Text('دسته‌بندی‌ها به‌زودی اضافه می‌شوند.', style: TextStyle(color: muted)),
+          )
+        else
+          SizedBox(
+            height: 92,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: homeCategories.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final category = homeCategories[index];
+                final image = (category['image_url'] ?? '').toString();
+                return InkWell(
+                  onTap: () => setState(() => selectedTab = 1),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    width: 116,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      gradient: const LinearGradient(colors: [Color(0xFF45321D), Color(0xFF201A12)]),
+                      border: Border.all(color: gold.withValues(alpha: .30)),
+                    ),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      if (image.isNotEmpty)
+                        ClipRRect(borderRadius: BorderRadius.circular(9),
+                          child: Image.network(image, width: 34, height: 34, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(Icons.music_note, color: gold, size: 30)))
+                      else
+                        const Icon(Icons.music_note_rounded, color: gold, size: 30),
+                      const SizedBox(height: 6),
+                      Text((category['name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
+                );
+              },
+            ),
+          ),
+        const SizedBox(height: 23),
+        Row(
+          children: [
+            const Expanded(child: Text('تازه‌ترین آهنگ‌ها', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+            TextButton(onPressed: () => setState(() => selectedTab = 1),
+              child: const Text('مشاهده همه', style: TextStyle(color: gold, fontSize: 12))),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (isLoadingCatalog)
+          const Padding(padding: EdgeInsets.all(22), child: Center(child: CircularProgressIndicator(color: gold)))
+        else if (songs.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white10)),
+            child: const Row(children: [
+              Icon(Icons.music_off_rounded, color: gold, size: 28), SizedBox(width: 12),
+              Expanded(child: Text('هنوز آهنگی منتشر نشده است.', style: TextStyle(color: muted))),
+            ]),
+          )
+        else
+          SizedBox(
+            height: 205,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: songs.length < 8 ? songs.length : 8,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) => _homeSongCard(songs[index]),
+            ),
+          ),
+        if (popularSongs.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Row(children: [
+            const Expanded(child: Text('محبوب‌ترین آهنگ‌ها', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+            const Icon(Icons.trending_up, color: gold),
+          ]),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 205,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: popularSongs.length < 8 ? popularSongs.length : 8,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) => _homeSongCard(popularSongs[index]),
+            ),
+          ),
+        ],
+      ],
+    ),
   );
 
   Widget _homeSongCard(Song song) {
