@@ -470,7 +470,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
                   maxLines: 2, overflow: TextOverflow.ellipsis,
                 ),
                 isThreeLine: true,
-                trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+                trailing: Wrap(children: [
                   IconButton(onPressed: _busy ? null : () => _editBanner(item),
                     icon: const Icon(Icons.edit, color: _managerGold)),
                   IconButton(onPressed: _busy ? null : () => _deleteBanner(item),
