@@ -26,6 +26,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
   String _bannerTitle = 'آوای کویر';
   String _bannerSubtitle = 'موسیقی برای لحظه‌های ماندگار';
   String _bannerImage = '';
+  List<Map<String, dynamic>> _banners = [];
   List<Map<String, dynamic>> _categories = [];
 
   @override
@@ -69,6 +70,10 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
         _bannerTitle = (homeConfig['banner_title'] ?? 'آوای کویر').toString();
         _bannerSubtitle = (homeConfig['banner_subtitle'] ?? 'موسیقی برای لحظه‌های ماندگار').toString();
         _bannerImage = (homeConfig['banner_image'] ?? '').toString();
+        _banners = List<Map<String, dynamic>>.from(homeConfig['banners'] ?? const []);
+        if (_banners.isEmpty && _bannerImage.isNotEmpty) {
+          _banners = [{'id': 'legacy-banner', 'image_url': _bannerImage, 'link_url': '', 'interval_seconds': 5}];
+        }
         _categories = List<Map<String, dynamic>>.from(homeConfig['categories'] ?? const []);
       });
     } catch (e) {
@@ -281,9 +286,87 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
       bannerTitle: _bannerTitle,
       bannerSubtitle: _bannerSubtitle,
       bannerImage: _bannerImage,
+      banners: _banners,
       categories: _categories,
     ));
     if (mounted) _message('تنظیمات صفحه اصلی ذخیره شد.');
+  }
+
+  Future<void> _editBanner([Map<String, dynamic>? existing]) async {
+    final image = TextEditingController(text: (existing?['image_url'] ?? '').toString());
+    final link = TextEditingController(text: (existing?['link_url'] ?? '').toString());
+    final seconds = TextEditingController(text: (existing?['interval_seconds'] ?? 5).toString());
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refreshDialog) => AlertDialog(
+        backgroundColor: _managerPanel,
+        title: Text(existing == null ? 'افزودن بنر' : 'ویرایش بنر'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextFormField(controller: image, decoration: const InputDecoration(labelText: 'آدرس تصویر بنر', border: OutlineInputBorder())),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () async {
+              try {
+                final file = await _upload(['jpg','jpeg','png','webp']);
+                if (file != null) refreshDialog(() => image.text = (file['source_url'] ?? '').toString());
+              } catch (e) { if (mounted) _message(e.toString()); }
+            },
+            icon: const Icon(Icons.image), label: const Text('انتخاب و بارگذاری تصویر'),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(controller: link, keyboardType: TextInputType.url,
+            decoration: const InputDecoration(labelText: 'لینک با لمس بنر (اختیاری)', border: OutlineInputBorder())),
+          const SizedBox(height: 8),
+          TextFormField(controller: seconds, keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'مدت نمایش به ثانیه (۲ تا ۶۰)', border: OutlineInputBorder())),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
+        ],
+      )),
+    );
+    if (ok == true) {
+      final imageUrl = image.text.trim();
+      final parsedSeconds = int.tryParse(seconds.text.trim()) ?? 5;
+      if (imageUrl.isEmpty) {
+        _message('ابتدا تصویر بنر را انتخاب یا آدرس آن را وارد کن.');
+      } else {
+        final banner = {
+          'id': (existing?['id'] ?? DateTime.now().microsecondsSinceEpoch.toString()).toString(),
+          'image_url': imageUrl,
+          'link_url': link.text.trim(),
+          'interval_seconds': parsedSeconds.clamp(2, 60),
+        };
+        setState(() {
+          if (existing == null) {
+            _banners.add(banner);
+          } else {
+            final index = _banners.indexWhere((item) => item['id'] == existing['id']);
+            if (index >= 0) _banners[index] = banner;
+          }
+        });
+        await _saveHomepage();
+      }
+    }
+    image.dispose();
+    link.dispose();
+    seconds.dispose();
+  }
+
+  Future<void> _deleteBanner(Map<String, dynamic> item) async {
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      backgroundColor: _managerPanel,
+      title: const Text('حذف بنر'),
+      content: const Text('این بنر از اسلایدر حذف شود؟'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
+      ],
+    ));
+    if (yes != true) return;
+    setState(() => _banners.removeWhere((value) => value['id'] == item['id']));
+    await _saveHomepage();
   }
 
   Future<void> _editCategory([Map<String, dynamic>? existing]) async {
@@ -361,28 +444,43 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           if (_bookings.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('درخواستی ثبت نشده است.', style: TextStyle(color: _managerMuted))),
           ..._bookings.map(_bookingItem),
         ] else ...[
-          const Text('بنر صفحه اصلی', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 10),
-          TextFormField(initialValue: _bannerTitle, decoration: const InputDecoration(labelText: 'عنوان بنر', border: OutlineInputBorder()),
-            onChanged: (value) => _bannerTitle = value),
-          const SizedBox(height: 10),
-          TextFormField(initialValue: _bannerSubtitle, decoration: const InputDecoration(labelText: 'متن بنر', border: OutlineInputBorder()),
-            onChanged: (value) => _bannerSubtitle = value),
-          const SizedBox(height: 10),
-          TextFormField(initialValue: _bannerImage, decoration: const InputDecoration(labelText: 'آدرس تصویر بنر', border: OutlineInputBorder()),
-            onChanged: (value) => _bannerImage = value),
+          const Text('اسلایدر بنرهای صفحه اصلی', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : () async {
-              try {
-                final file = await _upload(['jpg','jpeg','png','webp']);
-                if (file != null && mounted) setState(() => _bannerImage = (file['source_url'] ?? '').toString());
-              } catch (e) { if (mounted) _message(e.toString()); }
-            },
-            icon: const Icon(Icons.image), label: const Text('بارگذاری تصویر بنر'),
+          const Text('برای هر بنر تصویر، لینک دلخواه و مدت نمایش جداگانه تعیین کن.',
+            style: TextStyle(color: _managerMuted)),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _busy ? null : () => _editBanner(),
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            label: const Text('افزودن بنر جدید'),
           ),
           const SizedBox(height: 8),
-          FilledButton.icon(onPressed: _busy ? null : _saveHomepage, icon: const Icon(Icons.save), label: const Text('ذخیره بنر')),
+          if (_banners.isEmpty)
+            const Padding(padding: EdgeInsets.all(12), child: Text('هنوز بنری ثبت نشده است.', style: TextStyle(color: _managerMuted))),
+          ..._banners.asMap().entries.map((entry) {
+            final item = entry.value;
+            final linkText = (item['link_url'] ?? '').toString();
+            return Card(
+              color: _managerPanel,
+              child: ListTile(
+                leading: const Icon(Icons.image_outlined, color: _managerGold),
+                title: Text('بنر ${entry.key + 1}'),
+                subtitle: Text(
+                  'مدت نمایش: ${item['interval_seconds'] ?? 5} ثانیه\\n${linkText.isEmpty ? 'بدون لینک' : linkText}',
+                  maxLines: 2, overflow: TextOverflow.ellipsis,
+                ),
+                isThreeLine: true,
+                trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(onPressed: _busy ? null : () => _editBanner(item),
+                    icon: const Icon(Icons.edit, color: _managerGold)),
+                  IconButton(onPressed: _busy ? null : () => _deleteBanner(item),
+                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
+                ]),
+              ),
+            );
+          }),
+          const SizedBox(height: 8),
+          FilledButton.icon(onPressed: _busy ? null : _saveHomepage, icon: const Icon(Icons.save), label: const Text('ذخیره تنظیمات بنرها')),
           const Divider(height: 30, color: Colors.white24),
           Row(children: [
             const Expanded(child: Text('دسته‌بندی‌ها', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
