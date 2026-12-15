@@ -702,56 +702,42 @@ class _MainScreenState extends State<MainScreen> {
             ],
           ),
         const SizedBox(height: 23),
-        Row(children: [
-          const Expanded(child: Text('دسته‌بندی موسیقی', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
-          TextButton(onPressed: () => setState(() => selectedTab = 1),
-            child: const Text('همه آهنگ‌ها', style: TextStyle(color: gold, fontSize: 12))),
-        ]),
-        const SizedBox(height: 9),
-        if (homeCategories.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white10)),
-            child: const Text('دسته‌بندی‌ها به‌زودی اضافه می‌شوند.', style: TextStyle(color: muted)),
-          )
-        else
-          SizedBox(
-            height: 92,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: homeCategories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final category = homeCategories[index];
-                final image = (category['image_url'] ?? '').toString();
-                return InkWell(
-                  onTap: () => setState(() => selectedTab = 1),
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    width: 116,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      gradient: const LinearGradient(colors: [Color(0xFF45321D), Color(0xFF201A12)]),
-                      border: Border.all(color: gold.withValues(alpha: .30)),
-                    ),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      if (image.isNotEmpty)
-                        ClipRRect(borderRadius: BorderRadius.circular(9),
-                          child: Image.network(image, width: 34, height: 34, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Icon(Icons.music_note, color: gold, size: 30)))
-                      else
-                        const Icon(Icons.music_note_rounded, color: gold, size: 30),
-                      const SizedBox(height: 6),
-                      Text((category['name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    ]),
-                  ),
-                );
-              },
-            ),
-          ),
-        const SizedBox(height: 23),
+        const SizedBox(height: 22),
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 1.05,
+          children: [
+            _homeMenuTile(Icons.music_note_rounded, 'آهنگ‌ها', () {
+              setState(() { selectedTab = 1; showFavoritesOnly = false; });
+            }),
+            _homeMenuTile(Icons.play_box_rounded, 'ویدئوها', () {
+              setState(() => selectedTab = 2);
+            }),
+            _homeMenuTile(Icons.album_rounded, 'آلبوم‌ها', () {
+              setState(() { selectedTab = 1; showFavoritesOnly = false; });
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('نمایش آلبوم‌ها در حال آماده‌سازی است.')),
+              );
+            }),
+            _homeMenuTile(Icons.queue_music_rounded, 'پلی‌لیست من', () {
+              setState(() { selectedTab = 1; showFavoritesOnly = true; });
+            }),
+            _homeMenuTile(Icons.favorite_rounded, 'علاقه‌مندی‌ها', () {
+              setState(() { selectedTab = 1; showFavoritesOnly = true; });
+            }),
+            _homeMenuTile(Icons.download_rounded, 'دانلودشده‌ها', () {
+              setState(() => selectedTab = 1);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('فهرست دانلودها از بخش آهنگ‌ها قابل مشاهده است.')),
+              );
+            }),
+          ],
+        ),
+        const SizedBox(height: 24),
         Row(
           children: [
             const Expanded(child: Text('تازه‌ترین آهنگ‌ها', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
@@ -850,6 +836,35 @@ class _MainScreenState extends State<MainScreen> {
     color: const Color(0xFF3A2D1C),
     child: const Center(child: Icon(Icons.music_note_rounded, color: gold, size: 42)),
   );
+
+  Widget _homeMenuTile(IconData icon, String title, VoidCallback onTap) =>
+      InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF1B1B1B),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: gold.withValues(alpha: .30), width: 1),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: .24), blurRadius: 10, offset: const Offset(0, 4)),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: gold, size: 34),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(title, textAlign: TextAlign.center, maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+        ),
+      );
 
   Widget _homeQuickCard(IconData icon, String title, String subtitle, VoidCallback onTap) =>
       InkWell(
