@@ -707,9 +707,9 @@ class _MainScreenState extends State<MainScreen> {
           crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.15,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          childAspectRatio: 1.65,
           children: [
             _homeMenuTile(Icons.music_note_rounded, 'آهنگ‌ها', () {
               setState(() { selectedTab = 1; showFavoritesOnly = false; });
@@ -840,11 +840,11 @@ class _MainScreenState extends State<MainScreen> {
   Widget _homeMenuTile(IconData icon, String title, VoidCallback onTap) =>
       InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(17),
         child: Container(
           decoration: BoxDecoration(
             color: const Color(0xFF1B1B1B),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(17),
             border: Border.all(color: gold.withValues(alpha: .30), width: 1),
             boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: .24), blurRadius: 10, offset: const Offset(0, 4)),
@@ -853,13 +853,13 @@ class _MainScreenState extends State<MainScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: gold, size: 34),
-              const SizedBox(height: 12),
+              Icon(icon, color: gold, size: 29),
+              const SizedBox(height: 7),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(title, textAlign: TextAlign.center, maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
