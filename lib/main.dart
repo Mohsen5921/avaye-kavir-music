@@ -483,45 +483,91 @@ class _MainScreenState extends State<MainScreen> {
           ],
         ),
         drawer: Drawer(
-          backgroundColor: const Color(0xFF171717),
+          width: 318,
+          backgroundColor: const Color(0xFF101010),
           child: SafeArea(
-            child: ListView(
-              padding: EdgeInsets.zero,
+            child: Column(
               children: [
                 Container(
-                  height: 155,
-                  padding: const EdgeInsets.all(22),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF594326), Color(0xFF211A10), Color(0xFF171717)],
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF5A411F), Color(0xFF241B10), Color(0xFF101010)],
                       begin: Alignment.topRight,
                       end: Alignment.bottomLeft,
                     ),
+                    border: Border(bottom: BorderSide(color: gold.withValues(alpha: .55))),
                   ),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  child: Column(
                     children: [
-                      Icon(Icons.graphic_eq, color: gold, size: 38),
-                      SizedBox(height: 10),
-                      Text('آوای کویر', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-                      Text('موسیقی و اجراهای آوای کویر', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      Container(
+                        width: 86,
+                        height: 86,
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.black,
+                          border: Border.all(color: gold, width: 1.5),
+                          boxShadow: [BoxShadow(color: gold.withValues(alpha: .20), blurRadius: 18)],
+                        ),
+                        child: ClipOval(
+                          child: Image.asset(
+                            'assets/images/avaye_kavir_logo.jpg',
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(Icons.graphic_eq, color: gold, size: 48),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text('آوای کویر', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 5),
+                      const Text('موسیقی، هنر و لحظه‌های ماندگار', style: TextStyle(color: Colors.white70, fontSize: 12)),
                     ],
                   ),
                 ),
-                _drawerItem(context, icon: Icons.home_outlined, title: 'خانه', index: 0),
-                _drawerItem(context, icon: Icons.library_music_outlined, title: 'آهنگ‌ها', index: 1),
-                _drawerItem(context, icon: Icons.video_library_outlined, title: 'موزیک‌ویدئوها', index: 2),
-                _drawerItem(context, icon: Icons.event_available_outlined, title: 'رزرو مراسم', index: 3),
-                _drawerItem(context, icon: Icons.person_outline, title: 'حساب کاربری', index: 4),
-                const Divider(color: Colors.white12, height: 24),
-                ListTile(
-                  leading: const Icon(Icons.refresh, color: gold),
-                  title: const Text('به‌روزرسانی فهرست آهنگ‌ها'),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    _loadCatalog();
-                  },
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(10, 0, 10, 10),
+                        child: Text('منوی اصلی', style: TextStyle(color: gold, fontSize: 13, fontWeight: FontWeight.bold)),
+                      ),
+                      _drawerItem(context, icon: Icons.home_rounded, title: 'صفحه اصلی', index: 0),
+                      _drawerItem(context, icon: Icons.library_music_rounded, title: 'آهنگ‌ها', index: 1),
+                      _drawerItem(context, icon: Icons.video_library_rounded, title: 'موزیک‌ویدئوها', index: 2),
+                      _drawerItem(context, icon: Icons.event_available_rounded, title: 'رزرو مراسم', index: 3),
+                      _drawerItem(context, icon: Icons.person_rounded, title: 'حساب کاربری', index: 4),
+                      const SizedBox(height: 14),
+                      const Divider(color: Colors.white12),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(10, 12, 10, 8),
+                        child: Text('امکانات', style: TextStyle(color: gold, fontSize: 13, fontWeight: FontWeight.bold)),
+                      ),
+                      ListTile(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                        leading: const Icon(Icons.refresh_rounded, color: gold),
+                        title: const Text('به‌روزرسانی فهرست آهنگ‌ها', style: TextStyle(color: Colors.white, fontSize: 13)),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          _refreshHome();
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.music_note, color: gold, size: 17),
+                      const SizedBox(width: 7),
+                      Text('آوای کویر', style: TextStyle(color: Colors.white.withValues(alpha: .55), fontSize: 11)),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -547,15 +593,37 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _drawerItem(BuildContext context, {required IconData icon, required String title, required int index}) => ListTile(
-    leading: Icon(icon, color: selectedTab == index ? gold : muted),
-    title: Text(title, style: TextStyle(color: selectedTab == index ? gold : Colors.white)),
-    selected: selectedTab == index,
-    selectedTileColor: gold.withValues(alpha: .10),
-    onTap: () {
-      Navigator.of(context).pop();
-      setState(() => selectedTab = index);
-    },
+  Widget _drawerItem(BuildContext context, {required IconData icon, required String title, required int index}) => Container(
+    margin: const EdgeInsets.only(bottom: 7),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(14),
+      gradient: selectedTab == index
+          ? const LinearGradient(colors: [Color(0xFF594326), Color(0xFF302214)])
+          : null,
+      color: selectedTab == index ? null : const Color(0xFF191919),
+      border: Border.all(
+        color: selectedTab == index ? gold.withValues(alpha: .65) : Colors.white.withValues(alpha: .07),
+      ),
+    ),
+    child: ListTile(
+      dense: true,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 4),
+      leading: Icon(icon, color: selectedTab == index ? gold : muted, size: 23),
+      title: Text(
+        title,
+        style: TextStyle(
+          color: selectedTab == index ? gold : Colors.white,
+          fontSize: 14,
+          fontWeight: selectedTab == index ? FontWeight.bold : FontWeight.normal,
+        ),
+      ),
+      trailing: Icon(Icons.chevron_left_rounded, color: selectedTab == index ? gold : Colors.white30, size: 20),
+      onTap: () {
+        Navigator.of(context).pop();
+        setState(() => selectedTab = index);
+      },
+    ),
   );
 
   Widget _homePage() => Stack(
@@ -580,7 +648,7 @@ class _MainScreenState extends State<MainScreen> {
           Column(
             children: [
               Container(
-                height: 142,
+                height: 178,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(21),
