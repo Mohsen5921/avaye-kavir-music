@@ -129,11 +129,13 @@ class WordPressApiService {
     required String bannerSubtitle,
     required String bannerImage,
     required List<Map<String, dynamic>> categories,
+    required List<Map<String, dynamic>> banners,
   }) async {
     await _post('admin/home-config', {
       'banner_title': bannerTitle,
       'banner_subtitle': bannerSubtitle,
       'banner_image': bannerImage,
+      'banners': banners,
       'categories': categories,
     });
   }
