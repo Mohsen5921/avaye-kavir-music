@@ -631,17 +631,33 @@ class _MainScreenState extends State<MainScreen> {
           ),
         )
       else
-        ...songs.take(5).toList().asMap().entries.map((entry) => _songTile(entry.value, entry.key)),
+        SizedBox(
+          height: 205,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: songs.length < 8 ? songs.length : 8,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) => _homeSongCard(songs[index]),
+          ),
+        ),
       if (popularSongs.isNotEmpty) ...[
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         Row(
           children: [
             const Expanded(child: Text('محبوب‌ترین آهنگ‌ها', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
             const Icon(Icons.trending_up, color: gold),
           ],
         ),
-        const SizedBox(height: 8),
-        ...popularSongs.take(5).map((song) => _songTile(song, songs.indexWhere((item) => item.id == song.id))),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 205,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: popularSongs.length < 8 ? popularSongs.length : 8,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) => _homeSongCard(popularSongs[index]),
+          ),
+        ),
       ],
       const SizedBox(height: 12),
       Container(
@@ -676,6 +692,53 @@ class _MainScreenState extends State<MainScreen> {
       ),
       const SizedBox(height: 18),
     ],
+  );
+
+  Widget _homeSongCard(Song song) {
+    final songIndex = songs.indexWhere((item) => item.id == song.id);
+    return InkWell(
+      onTap: songIndex < 0 ? null : () => _openSong(songIndex),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        width: 148,
+        padding: const EdgeInsets.all(9),
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: gold.withValues(alpha: .20)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(13),
+              child: SizedBox(
+                width: double.infinity,
+                height: 126,
+                child: song.coverUrl != null && song.coverUrl!.isNotEmpty
+                    ? Image.network(
+                        song.coverUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => _homeSongPlaceholder(),
+                      )
+                    : _homeSongPlaceholder(),
+              ),
+            ),
+            const SizedBox(height: 9),
+            Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 3),
+            Text(song.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: muted, fontSize: 11)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _homeSongPlaceholder() => Container(
+    color: const Color(0xFF3A2D1C),
+    child: const Center(child: Icon(Icons.music_note_rounded, color: gold, size: 42)),
   );
 
   Widget _homeQuickCard(IconData icon, String title, String subtitle, VoidCallback onTap) =>
