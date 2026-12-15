@@ -530,27 +530,6 @@ class _MainScreenState extends State<MainScreen> {
       ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('خوش آمدید', style: TextStyle(color: muted, fontSize: 13)),
-                  SizedBox(height: 5),
-                  Text('به دنیای آوای کویر', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                ],
-              ),
-            ),
-            Container(
-              width: 54, height: 54, padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(17),
-                border: Border.all(color: gold.withValues(alpha: .42))),
-              child: Image.asset('assets/images/avaye_kavir_logo.jpg', fit: BoxFit.contain),
-            ),
-          ],
-        ),
-        const SizedBox(height: 17),
         Container(
           height: 142,
           clipBehavior: Clip.antiAlias,
