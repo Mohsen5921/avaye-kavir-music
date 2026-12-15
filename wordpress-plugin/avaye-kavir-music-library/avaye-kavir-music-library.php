@@ -169,6 +169,16 @@ final class Avaye_Kavir_Music_Library {
             'callback' => array($this, 'get_catalog'),
             'permission_callback' => '__return_true',
         ));
+
+        register_rest_route('avaye-kavir/v1', '/home-config', array(
+            'methods' => WP_REST_Server::READABLE,
+            'callback' => array($this, 'get_home_config'),
+            'permission_callback' => '__return_true',
+        ));
+        register_rest_route('avaye-kavir/v1', '/admin/home-config', array(
+            array('methods' => WP_REST_Server::READABLE, 'callback' => array($this, 'admin_get_home_config'), 'permission_callback' => array($this, 'admin_permission')),
+            array('methods' => 'POST', 'callback' => array($this, 'admin_save_home_config'), 'permission_callback' => array($this, 'admin_permission')),
+        ));
     }
 
 
@@ -412,6 +422,58 @@ final class Avaye_Kavir_Music_Library {
         if (!in_array($status, array('pending', 'confirmed', 'rejected'), true)) return new WP_Error('avk_invalid_status', 'وضعیت درخواست معتبر نیست.', array('status' => 400));
         update_post_meta($id, '_avk_booking_status', $status);
         return rest_ensure_response(array('id' => $id, 'status' => $status));
+    }
+
+    private function home_config_data() {
+        $config = get_option('avk_home_config', array());
+        if (!is_array($config)) $config = array();
+        $categories = isset($config['categories']) && is_array($config['categories']) ? $config['categories'] : array();
+        return array(
+            'banner_title' => isset($config['banner_title']) ? (string) $config['banner_title'] : 'آوای کویر',
+            'banner_subtitle' => isset($config['banner_subtitle']) ? (string) $config['banner_subtitle'] : 'موسیقی برای لحظه‌های ماندگار',
+            'banner_image' => isset($config['banner_image']) ? esc_url_raw($config['banner_image']) : '',
+            'categories' => array_values(array_filter(array_map(function($item) {
+                if (!is_array($item)) return null;
+                return array(
+                    'id' => sanitize_text_field((string) ($item['id'] ?? '')),
+                    'name' => sanitize_text_field((string) ($item['name'] ?? '')),
+                    'image_url' => esc_url_raw((string) ($item['image_url'] ?? '')),
+                );
+            }, $categories), function($item) { return is_array($item) && $item['id'] !== '' && $item['name'] !== ''; })),
+        );
+    }
+
+    public function get_home_config($request) {
+        return rest_ensure_response($this->home_config_data());
+    }
+
+    public function admin_get_home_config($request) {
+        return rest_ensure_response($this->home_config_data());
+    }
+
+    public function admin_save_home_config($request) {
+        $categories = $request->get_param('categories');
+        if (!is_array($categories)) {
+            return new WP_Error('avk_categories_invalid', 'فهرست دسته‌بندی‌ها معتبر نیست.', array('status' => 400));
+        }
+        $config = array(
+            'banner_title' => sanitize_text_field((string) $request->get_param('banner_title')),
+            'banner_subtitle' => sanitize_text_field((string) $request->get_param('banner_subtitle')),
+            'banner_image' => esc_url_raw((string) $request->get_param('banner_image'), array('http', 'https')),
+            'categories' => array(),
+        );
+        foreach ($categories as $item) {
+            if (!is_array($item)) continue;
+            $name = sanitize_text_field((string) ($item['name'] ?? ''));
+            if ($name === '') continue;
+            $config['categories'][] = array(
+                'id' => sanitize_text_field((string) ($item['id'] ?? wp_generate_uuid4())),
+                'name' => $name,
+                'image_url' => esc_url_raw((string) ($item['image_url'] ?? ''), array('http', 'https')),
+            );
+        }
+        update_option('avk_home_config', $config, false);
+        return rest_ensure_response(array('saved' => true, 'config' => $this->home_config_data()));
     }
 
     public function record_play($request) {
