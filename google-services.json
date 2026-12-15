@@ -12,7 +12,20 @@
           "package_name": "ir.avakv.avaye_kavir"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "339628277068-oq7c5o13t7vujg1mm48cifioi295pb42.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ir.avakv.avaye_kavir",
+            "certificate_hash": "2ccf567bc949afbd5c21e6bb45e09f000c95d8f2"
+          }
+        },
+        {
+          "client_id": "339628277068-e53nvcd3fs6eqiv1hfho90ofalqh1gd2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCS6aRJyCjHNHbiESUPsA_fm_ZcwYWLbB8"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "339628277068-e53nvcd3fs6eqiv1hfho90ofalqh1gd2.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
