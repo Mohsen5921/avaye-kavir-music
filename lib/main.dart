@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -79,6 +80,10 @@ class _MainScreenState extends State<MainScreen> {
   String homeBannerTitle = 'آوای کویر';
   String homeBannerSubtitle = 'موسیقی برای لحظه‌های ماندگار';
   String homeBannerImage = '';
+  List<Map<String, dynamic>> homeBanners = [];
+  int currentBannerIndex = 0;
+  final PageController bannerPageController = PageController();
+  Timer? bannerTimer;
   List<Map<String, dynamic>> homeCategories = [];
 
   @override
@@ -101,9 +106,35 @@ class _MainScreenState extends State<MainScreen> {
         homeBannerTitle = (config['banner_title'] ?? 'آوای کویر').toString();
         homeBannerSubtitle = (config['banner_subtitle'] ?? 'موسیقی برای لحظه‌های ماندگار').toString();
         homeBannerImage = (config['banner_image'] ?? '').toString();
+        homeBanners = List<Map<String, dynamic>>.from(config['banners'] ?? const []);
+        if (homeBanners.isEmpty && homeBannerImage.isNotEmpty) {
+          homeBanners = [{'id': 'legacy-banner', 'image_url': homeBannerImage, 'link_url': '', 'interval_seconds': 5}];
+        }
+        currentBannerIndex = 0;
         homeCategories = List<Map<String, dynamic>>.from(config['categories'] ?? const []);
       });
+      _scheduleNextBanner();
     } catch (_) {}
+  }
+
+  void _scheduleNextBanner() {
+    bannerTimer?.cancel();
+    if (!mounted || homeBanners.length < 2) return;
+    final rawSeconds = homeBanners[currentBannerIndex]['interval_seconds'];
+    final seconds = (rawSeconds is num ? rawSeconds.toInt() : int.tryParse('$rawSeconds') ?? 5).clamp(2, 60);
+    bannerTimer = Timer(Duration(seconds: seconds), () {
+      if (!mounted || !bannerPageController.hasClients || homeBanners.length < 2) return;
+      final next = (currentBannerIndex + 1) % homeBanners.length;
+      bannerPageController.animateToPage(next, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
+    });
+  }
+
+  Future<void> _openBannerLink(Map<String, dynamic> banner) async {
+    final value = (banner['link_url'] ?? '').toString().trim();
+    if (value.isEmpty) return;
+    final uri = Uri.tryParse(value);
+    if (uri == null || !['http', 'https'].contains(uri.scheme)) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _loadFavorites() async {
@@ -530,27 +561,63 @@ class _MainScreenState extends State<MainScreen> {
       ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
       children: [
-        Container(
-          height: 142,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(21),
-            gradient: const LinearGradient(
-              colors: [Color(0xFF76552D), Color(0xFF382817), Color(0xFF1B1711)],
-              begin: Alignment.topRight, end: Alignment.bottomLeft,
-            ),
-            border: Border.all(color: gold.withValues(alpha: .55)),
-            boxShadow: [BoxShadow(color: gold.withValues(alpha: .10), blurRadius: 20, offset: const Offset(0, 7))],
-          ),
-          child: Stack(
-            fit: StackFit.expand,
+        if (homeBanners.isNotEmpty)
+          Column(
             children: [
-              if (homeBannerImage.isNotEmpty)
-                Image.network(homeBannerImage, fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              Container(
+                height: 142,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(21),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF76552D), Color(0xFF382817), Color(0xFF1B1711)],
+                    begin: Alignment.topRight, end: Alignment.bottomLeft,
+                  ),
+                  border: Border.all(color: gold.withValues(alpha: .55)),
+                  boxShadow: [BoxShadow(color: gold.withValues(alpha: .10), blurRadius: 20, offset: const Offset(0, 7))],
+                ),
+                child: PageView.builder(
+                  controller: bannerPageController,
+                  itemCount: homeBanners.length,
+                  onPageChanged: (index) {
+                    setState(() => currentBannerIndex = index);
+                    _scheduleNextBanner();
+                  },
+                  itemBuilder: (context, index) {
+                    final banner = homeBanners[index];
+                    final imageUrl = (banner['image_url'] ?? '').toString();
+                    return InkWell(
+                      onTap: () => _openBannerLink(banner),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (imageUrl.isNotEmpty)
+                            Image.network(imageUrl, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              if (homeBanners.length > 1) ...[
+                const SizedBox(height: 9),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(homeBanners.length, (index) => AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    width: currentBannerIndex == index ? 18 : 6,
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      color: currentBannerIndex == index ? gold : gold.withValues(alpha: .35),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  )),
+                ),
+              ],
             ],
           ),
-        ),
         const SizedBox(height: 23),
         Row(children: [
           const Expanded(child: Text('دسته‌بندی موسیقی', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
