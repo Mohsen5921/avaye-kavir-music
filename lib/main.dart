@@ -566,34 +566,6 @@ class _MainScreenState extends State<MainScreen> {
               if (homeBannerImage.isNotEmpty)
                 Image.network(homeBannerImage, fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-              Container(color: Colors.black.withValues(alpha: homeBannerImage.isEmpty ? .10 : .48)),
-              Positioned(left: -12, top: -25,
-                child: Icon(Icons.graphic_eq_rounded, size: 130, color: Colors.white.withValues(alpha: .10))),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-                child: Row(children: [
-                  Expanded(child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(homeBannerTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 13)),
-                      const SizedBox(height: 8),
-                      Text(homeBannerSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, height: 1.4)),
-                      const SizedBox(height: 10),
-                      InkWell(
-                        onTap: () => setState(() => selectedTab = 1),
-                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                          Text('شنیدن آهنگ‌ها', style: TextStyle(color: gold, fontWeight: FontWeight.w600)),
-                          SizedBox(width: 5), Icon(Icons.arrow_back, color: gold, size: 17),
-                        ]),
-                      ),
-                    ],
-                  )),
-                  const Icon(Icons.equalizer_rounded, color: gold, size: 45),
-                ]),
-              ),
             ],
           ),
         ),
