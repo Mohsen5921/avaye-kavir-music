@@ -116,6 +116,28 @@ class WordPressApiService {
   Future<List<Map<String, dynamic>>> adminBookings() async =>
     List<Map<String, dynamic>>.from((await _get('admin/bookings'))['items'] ?? const []);
 
+  Future<Map<String, dynamic>> adminHomeConfig() async => _get('admin/home-config');
+
+  Future<Map<String, dynamic>> publicHomeConfig() async {
+    final response = await _client.get(_uri('home-config'),
+      headers: const {'Accept': 'application/json'}).timeout(const Duration(seconds: 15));
+    return _decode(response);
+  }
+
+  Future<void> saveHomeConfig({
+    required String bannerTitle,
+    required String bannerSubtitle,
+    required String bannerImage,
+    required List<Map<String, dynamic>> categories,
+  }) async {
+    await _post('admin/home-config', {
+      'banner_title': bannerTitle,
+      'banner_subtitle': bannerSubtitle,
+      'banner_image': bannerImage,
+      'categories': categories,
+    });
+  }
+
   Future<void> updateBooking(String id, String status) async {
     await _post('admin/bookings/' + id, {'status': status});
   }
