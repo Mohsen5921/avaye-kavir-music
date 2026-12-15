@@ -428,10 +428,31 @@ final class Avaye_Kavir_Music_Library {
         $config = get_option('avk_home_config', array());
         if (!is_array($config)) $config = array();
         $categories = isset($config['categories']) && is_array($config['categories']) ? $config['categories'] : array();
+        $banners = isset($config['banners']) && is_array($config['banners']) ? $config['banners'] : array();
+        $banners = array_values(array_filter(array_map(function($item) {
+            if (!is_array($item)) return null;
+            $image_url = esc_url_raw((string) ($item['image_url'] ?? ''), array('http', 'https'));
+            if ($image_url === '') return null;
+            return array(
+                'id' => sanitize_text_field((string) ($item['id'] ?? wp_generate_uuid4())),
+                'image_url' => $image_url,
+                'link_url' => esc_url_raw((string) ($item['link_url'] ?? ''), array('http', 'https')),
+                'interval_seconds' => max(2, min(60, absint($item['interval_seconds'] ?? 5))),
+            );
+        }, $banners), function($item) { return is_array($item); }));
+        if (empty($banners) && !empty($config['banner_image'])) {
+            $banners[] = array(
+                'id' => 'legacy-banner',
+                'image_url' => esc_url_raw($config['banner_image']),
+                'link_url' => '',
+                'interval_seconds' => 5,
+            );
+        }
         return array(
             'banner_title' => isset($config['banner_title']) ? (string) $config['banner_title'] : 'آوای کویر',
             'banner_subtitle' => isset($config['banner_subtitle']) ? (string) $config['banner_subtitle'] : 'موسیقی برای لحظه‌های ماندگار',
             'banner_image' => isset($config['banner_image']) ? esc_url_raw($config['banner_image']) : '',
+            'banners' => $banners,
             'categories' => array_values(array_filter(array_map(function($item) {
                 if (!is_array($item)) return null;
                 return array(
@@ -456,12 +477,29 @@ final class Avaye_Kavir_Music_Library {
         if (!is_array($categories)) {
             return new WP_Error('avk_categories_invalid', 'فهرست دسته‌بندی‌ها معتبر نیست.', array('status' => 400));
         }
-        $config = array(
+        $existing = get_option('avk_home_config', array());
+        if (!is_array($existing)) $existing = array();
+        $config = array_merge($existing, array(
             'banner_title' => sanitize_text_field((string) $request->get_param('banner_title')),
             'banner_subtitle' => sanitize_text_field((string) $request->get_param('banner_subtitle')),
             'banner_image' => esc_url_raw((string) $request->get_param('banner_image'), array('http', 'https')),
             'categories' => array(),
-        );
+        ));
+        $banners = $request->get_param('banners');
+        if (is_array($banners)) {
+            $config['banners'] = array();
+            foreach ($banners as $item) {
+                if (!is_array($item)) continue;
+                $image_url = esc_url_raw((string) ($item['image_url'] ?? ''), array('http', 'https'));
+                if ($image_url === '') continue;
+                $config['banners'][] = array(
+                    'id' => sanitize_text_field((string) ($item['id'] ?? wp_generate_uuid4())),
+                    'image_url' => $image_url,
+                    'link_url' => esc_url_raw((string) ($item['link_url'] ?? ''), array('http', 'https')),
+                    'interval_seconds' => max(2, min(60, absint($item['interval_seconds'] ?? 5))),
+                );
+            }
+        }
         foreach ($categories as $item) {
             if (!is_array($item)) continue;
             $name = sanitize_text_field((string) ($item['name'] ?? ''));
