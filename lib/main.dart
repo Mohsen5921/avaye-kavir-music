@@ -521,7 +521,13 @@ class _MainScreenState extends State<MainScreen> {
       gradient: LinearGradient(
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
-        colors: [Color(0xFF211A10), Color(0xFF111111), Color(0xFF090909)],
+        stops: [0.0, 0.38, 0.72, 1.0],
+        colors: [
+          Color(0xFF654923),
+          Color(0xFF49331F),
+          Color(0xFF302317),
+          Color(0xFF211A12),
+        ],
       ),
     ),
     child: ListView(
