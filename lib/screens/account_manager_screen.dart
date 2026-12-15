@@ -23,6 +23,10 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
   List<Map<String, dynamic>> _tracks = [];
   List<Map<String, dynamic>> _videos = [];
   List<Map<String, dynamic>> _bookings = [];
+  String _bannerTitle = 'آوای کویر';
+  String _bannerSubtitle = 'موسیقی برای لحظه‌های ماندگار';
+  String _bannerImage = '';
+  List<Map<String, dynamic>> _categories = [];
 
   @override
   void initState() {
@@ -53,10 +57,16 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
   Future<void> _refresh() async {
     if (mounted) setState(() => _busy = true);
     try {
-      final results = await Future.wait([_api.adminTracks(), _api.adminVideos(), _api.adminBookings()]);
+      final results = await Future.wait([
+        _api.adminTracks(), _api.adminVideos(), _api.adminBookings(), _api.adminHomeConfig(),
+      ]);
       if (!mounted) return;
       setState(() {
         _tracks = results[0]; _videos = results[1]; _bookings = results[2];
+        _bannerTitle = (results[3]['banner_title'] ?? 'آوای کویر').toString();
+        _bannerSubtitle = (results[3]['banner_subtitle'] ?? 'موسیقی برای لحظه‌های ماندگار').toString();
+        _bannerImage = (results[3]['banner_image'] ?? '').toString();
+        _categories = List<Map<String, dynamic>>.from(results[3]['categories'] ?? const []);
       });
     } catch (e) {
       if (mounted) _message('دریافت اطلاعات ناموفق بود: ' + e.toString());
@@ -263,6 +273,61 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     await _perform(() => _api.updateBooking(item['id'].toString(), status));
   }
 
+  Future<void> _saveHomepage() async {
+    await _perform(() => _api.saveHomeConfig(
+      bannerTitle: _bannerTitle,
+      bannerSubtitle: _bannerSubtitle,
+      bannerImage: _bannerImage,
+      categories: _categories,
+    ));
+    if (mounted) _message('تنظیمات صفحه اصلی ذخیره شد.');
+  }
+
+  Future<void> _editCategory([Map<String, dynamic>? existing]) async {
+    final name = TextEditingController(text: (existing?['name'] ?? '').toString());
+    final image = TextEditingController(text: (existing?['image_url'] ?? '').toString());
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      backgroundColor: _managerPanel,
+      title: Text(existing == null ? 'افزودن دسته‌بندی' : 'ویرایش دسته‌بندی'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        _input(name, 'نام دسته‌بندی', required: true),
+        _input(image, 'آدرس تصویر دسته‌بندی (اختیاری)'),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
+      ],
+    ));
+    if (ok == true && name.text.trim().isNotEmpty) {
+      setState(() {
+        if (existing == null) {
+          _categories.add({'id': DateTime.now().microsecondsSinceEpoch.toString(), 'name': name.text.trim(), 'image_url': image.text.trim()});
+        } else {
+          final index = _categories.indexWhere((item) => item['id'] == existing['id']);
+          if (index >= 0) _categories[index] = {'id': existing['id'], 'name': name.text.trim(), 'image_url': image.text.trim()};
+        }
+      });
+      await _saveHomepage();
+    }
+    name.dispose();
+    image.dispose();
+  }
+
+  Future<void> _deleteCategory(Map<String, dynamic> item) async {
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      backgroundColor: _managerPanel,
+      title: const Text('حذف دسته‌بندی'),
+      content: Text('«${item['name']}» حذف شود؟'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
+      ],
+    ));
+    if (yes != true) return;
+    setState(() => _categories.removeWhere((value) => value['id'] == item['id']));
+    await _saveHomepage();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_api.isLoggedIn) return _loginPage();
@@ -277,7 +342,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
         Text('خوش آمدید، ' + _managerName, style: const TextStyle(color: _managerMuted)),
         const SizedBox(height: 18),
         Wrap(spacing: 8, children: [
-          _chip('آهنگ‌ها', 0), _chip('ویدئوها', 1), _chip('رزروها', 2),
+          _chip('آهنگ‌ها', 0), _chip('ویدئوها', 1), _chip('رزروها', 2), _chip('صفحه اصلی', 3),
         ]),
         const SizedBox(height: 16),
         if (_busy) const LinearProgressIndicator(color: _managerGold),
@@ -289,9 +354,48 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           FilledButton.icon(onPressed: _busy ? null : _addVideo, icon: const Icon(Icons.add), label: const Text('افزودن موزیک‌ویدئو')),
           const SizedBox(height: 10),
           ..._videos.map((item) => _contentItem(item, 'video')),
-        ] else ...[
+        ] else if (_section == 2) ...[
           if (_bookings.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('درخواستی ثبت نشده است.', style: TextStyle(color: _managerMuted))),
           ..._bookings.map(_bookingItem),
+        ] else ...[
+          const Text('بنر صفحه اصلی', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          TextFormField(initialValue: _bannerTitle, decoration: const InputDecoration(labelText: 'عنوان بنر', border: OutlineInputBorder()),
+            onChanged: (value) => _bannerTitle = value),
+          const SizedBox(height: 10),
+          TextFormField(initialValue: _bannerSubtitle, decoration: const InputDecoration(labelText: 'متن بنر', border: OutlineInputBorder()),
+            onChanged: (value) => _bannerSubtitle = value),
+          const SizedBox(height: 10),
+          TextFormField(initialValue: _bannerImage, decoration: const InputDecoration(labelText: 'آدرس تصویر بنر', border: OutlineInputBorder()),
+            onChanged: (value) => _bannerImage = value),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : () async {
+              try {
+                final file = await _upload(['jpg','jpeg','png','webp']);
+                if (file != null && mounted) setState(() => _bannerImage = (file['source_url'] ?? '').toString());
+              } catch (e) { if (mounted) _message(e.toString()); }
+            },
+            icon: const Icon(Icons.image), label: const Text('بارگذاری تصویر بنر'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.icon(onPressed: _busy ? null : _saveHomepage, icon: const Icon(Icons.save), label: const Text('ذخیره بنر')),
+          const Divider(height: 30, color: Colors.white24),
+          Row(children: [
+            const Expanded(child: Text('دسته‌بندی‌ها', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            IconButton(onPressed: _editCategory, icon: const Icon(Icons.add_circle, color: _managerGold)),
+          ]),
+          if (_categories.isEmpty) const Text('هنوز دسته‌بندی اضافه نشده است.', style: TextStyle(color: _managerMuted)),
+          ..._categories.map((item) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.category_outlined, color: _managerGold),
+            title: Text((item['name'] ?? '').toString()),
+            subtitle: Text((item['image_url'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+            trailing: Wrap(children: [
+              IconButton(onPressed: () => _editCategory(item), icon: const Icon(Icons.edit, color: _managerGold)),
+              IconButton(onPressed: () => _deleteCategory(item), icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
+            ]),
+          )),
         ],
       ]),
     );
