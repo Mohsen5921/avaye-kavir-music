@@ -714,7 +714,7 @@ class _MainScreenState extends State<MainScreen> {
             _homeMenuTile(Icons.music_note_rounded, 'آهنگ‌ها', () {
               setState(() { selectedTab = 1; showFavoritesOnly = false; });
             }),
-            _homeMenuTile(Icons.play_box_rounded, 'ویدئوها', () {
+            _homeMenuTile(Icons.video_library_rounded, 'ویدئوها', () {
               setState(() => selectedTab = 2);
             }),
             _homeMenuTile(Icons.album_rounded, 'آلبوم‌ها', () {
