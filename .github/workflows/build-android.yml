@@ -40,6 +40,7 @@ jobs:
         run: |
           flutter create --platforms=android --project-name=avaye_kavir --org=ir.avakv /tmp/avaye_kavir_scaffold
           cp -R /tmp/avaye_kavir_scaffold/android ./android
+          cp google-services.json android/app/google-services.json
           # Force compileSdk 36 in the generated Android app module, regardless of Gradle DSL.
           python3 - <<'PY'
           from pathlib import Path
