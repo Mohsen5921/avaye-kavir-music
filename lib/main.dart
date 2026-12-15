@@ -215,6 +215,14 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  Future<void> _refreshHome() async {
+    await Future.wait([
+      _loadCatalog(),
+      _loadHomeConfig(),
+      _loadFavorites(),
+    ]);
+  }
+
   Future<void> _refreshPopular() async {
     try {
       final tracks = await catalogService.fetchPopular();
@@ -560,9 +568,14 @@ class _MainScreenState extends State<MainScreen> {
         ),
       ),
       Container(color: Colors.black.withValues(alpha: .10)),
-      ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
-      children: [
+      RefreshIndicator(
+        onRefresh: _refreshHome,
+        color: gold,
+        backgroundColor: surface,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
+          children: [
         if (homeBanners.isNotEmpty)
           Column(
             children: [
@@ -717,10 +730,9 @@ class _MainScreenState extends State<MainScreen> {
             ),
           ),
         ],
-      ],
-      ),
-    ],
-  );
+          ],
+        ),
+
 
   Widget _homeSongCard(Song song) {
     final songIndex = songs.indexWhere((item) => item.id == song.id);
