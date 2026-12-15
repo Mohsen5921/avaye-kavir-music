@@ -428,7 +428,8 @@ final class Avaye_Kavir_Music_Library {
         $config = get_option('avk_home_config', array());
         if (!is_array($config)) $config = array();
         $categories = isset($config['categories']) && is_array($config['categories']) ? $config['categories'] : array();
-        $banners = isset($config['banners']) && is_array($config['banners']) ? $config['banners'] : array();
+        $has_explicit_banners = array_key_exists('banners', $config) && is_array($config['banners']);
+        $banners = $has_explicit_banners ? $config['banners'] : array();
         $banners = array_values(array_filter(array_map(function($item) {
             if (!is_array($item)) return null;
             $image_url = esc_url_raw((string) ($item['image_url'] ?? ''), array('http', 'https'));
@@ -440,7 +441,7 @@ final class Avaye_Kavir_Music_Library {
                 'interval_seconds' => max(2, min(60, absint($item['interval_seconds'] ?? 5))),
             );
         }, $banners), function($item) { return is_array($item); }));
-        if (empty($banners) && !empty($config['banner_image'])) {
+        if (!$has_explicit_banners && empty($banners) && !empty($config['banner_image'])) {
             $banners[] = array(
                 'id' => 'legacy-banner',
                 'image_url' => esc_url_raw($config['banner_image']),
@@ -499,6 +500,8 @@ final class Avaye_Kavir_Music_Library {
                     'interval_seconds' => max(2, min(60, absint($item['interval_seconds'] ?? 5))),
                 );
             }
+            // Keep the legacy single-banner field synchronized, including clearing it when all banners are deleted.
+            $config['banner_image'] = !empty($config['banners']) ? $config['banners'][0]['image_url'] : '';
         }
         foreach ($categories as $item) {
             if (!is_array($item)) continue;
