@@ -231,6 +231,8 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   void dispose() {
+    bannerTimer?.cancel();
+    bannerPageController.dispose();
     playerStateSubscription.cancel();
     catalogService.close();
     downloadService.close();
