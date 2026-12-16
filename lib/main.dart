@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -158,63 +161,82 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _openAppUpdates() async {
-    const releasesUrl = 'https://github.com/Mohsen5921/avaye-kavir-music/releases/latest';
     try {
-      final response = await http
-          .get(
-            Uri.parse('https://api.github.com/repos/Mohsen5921/avaye-kavir-music/releases/latest'),
-            headers: const {'Accept': 'application/vnd.github+json'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await http.get(
+        Uri.parse('https://api.github.com/repos/Mohsen5921/avaye-kavir-music/releases/latest'),
+        headers: const {'Accept': 'application/vnd.github+json'},
+      ).timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) throw Exception('release lookup failed');
-
       final release = jsonDecode(response.body) as Map<String, dynamic>;
       final tag = (release['tag_name'] ?? '').toString();
       final latestBuild = int.tryParse(tag.replaceFirst('avk-build-', ''));
       final info = await PackageInfo.fromPlatform();
       final currentBuild = int.tryParse(info.buildNumber) ?? 0;
+      final assets = (release['assets'] as List<dynamic>? ?? const []);
+      Map<String, dynamic>? apkAsset;
+      for (final item in assets) {
+        if (item is Map<String, dynamic> && (item['name'] ?? '').toString().toLowerCase() == 'app-release.apk') { apkAsset = item; break; }
+      }
+      final apkUrl = (apkAsset?['browser_download_url'] ?? '').toString();
       if (!mounted) return;
-
-      if (latestBuild != null && latestBuild > currentBuild) {
+      if (latestBuild != null && latestBuild > currentBuild && apkUrl.isNotEmpty) {
         final latestVersion = (release['name'] ?? tag).toString();
-        final shouldOpen = await showDialog<bool>(
+        final confirm = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             backgroundColor: const Color(0xFF242019),
             title: const Text('نسخه جدید آوای کویر آماده است', style: TextStyle(color: gold)),
-            content: Text(
-              'نسخه نصب‌شده: ${info.version} (ساخت ${info.buildNumber})\nنسخه جدید: $latestVersion',
-              style: const TextStyle(color: Colors.white),
-            ),
+            content: Text('نسخه نصب‌شده: ${info.version} (ساخت ${info.buildNumber})\nنسخه جدید: $latestVersion\n\nبا انتخاب دریافت، فایل نصب دانلود و پنجره نصب اندروید باز می‌شود.', style: const TextStyle(color: Colors.white)),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('بعداً'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('دریافت نسخه جدید'),
-              ),
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('بعداً')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('دانلود و نصب')),
             ],
           ),
         );
-        if (shouldOpen == true) {
-          await launchUrl(Uri.parse(releasesUrl), mode: LaunchMode.externalApplication);
-        }
+        if (confirm == true) await _downloadAndInstallUpdate(apkUrl);
+      } else if (latestBuild != null && latestBuild > currentBuild) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('فایل نصب نسخه جدید در دسترس نیست؛ کمی بعد دوباره تلاش کنید.')));
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('برنامه شما به‌روز است.')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('برنامه شما به‌روز است.')));
       }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('بررسی خودکار ممکن نشد؛ صفحه دریافت نسخه‌ها باز می‌شود.')),
-      );
-      await launchUrl(Uri.parse(releasesUrl), mode: LaunchMode.externalApplication);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('بررسی نسخه جدید انجام نشد؛ اتصال اینترنت را بررسی کنید.')));
     }
   }
 
+  Future<void> _downloadAndInstallUpdate(String apkUrl) async {
+    bool dialogOpen = true;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => const AlertDialog(
+        backgroundColor: Color(0xFF242019),
+        content: Row(children: [
+          SizedBox(width: 26, height: 26, child: CircularProgressIndicator(color: gold, strokeWidth: 3)),
+          SizedBox(width: 18),
+          Expanded(child: Text('در حال دریافت فایل نصب نسخه جدید...', style: TextStyle(color: Colors.white))),
+        ]),
+      ),
+    );
+    try {
+      final response = await http.get(Uri.parse(apkUrl)).timeout(const Duration(minutes: 5));
+      if (response.statusCode != 200 || response.bodyBytes.isEmpty) throw HttpException('دریافت فایل نصب ناموفق بود.');
+      final directory = await getTemporaryDirectory();
+      final apkFile = File('${directory.path}/avaye-kavir-update.apk');
+      await apkFile.writeAsBytes(response.bodyBytes, flush: true);
+      if (!mounted) return;
+      if (dialogOpen) { Navigator.of(context, rootNavigator: true).pop(); dialogOpen = false; }
+      final result = await OpenFilex.open(apkFile.path);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فایل دریافت شد. اگر پنجره نصب باز نشد، از تنظیمات اندروید اجازه نصب برنامه از این منبع را فعال کنید. ${result.message}'), duration: const Duration(seconds: 7)));
+    } catch (_) {
+      if (mounted) {
+        if (dialogOpen) { Navigator.of(context, rootNavigator: true).pop(); dialogOpen = false; }
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('دانلود یا باز کردن فایل نصب ناموفق بود؛ اینترنت و فضای خالی گوشی را بررسی کنید.')));
+      }
+    }
+  }
   Future<void> _loadHomeConfig() async {
     try {
       final config = await WordPressApiService.instance.publicHomeConfig();
