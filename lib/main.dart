@@ -52,7 +52,7 @@ Future<void> main() async {
       androidNotificationChannelDescription: 'نمایش آهنگ در حال پخش و کنترل‌های موسیقی',
       androidNotificationIcon: 'mipmap/ic_launcher',
       androidNotificationOngoing: true,
-      androidStopForegroundOnPause: false,
+      androidStopForegroundOnPause: true,
     ),
   );
   runApp(const AvayeKavirApp());
