@@ -50,7 +50,7 @@ Future<void> main() async {
       androidNotificationChannelId: 'ir.avakv.music.audio.v3',
       androidNotificationChannelName: 'پخش موسیقی آوای کویر',
       androidNotificationChannelDescription: 'نمایش آهنگ در حال پخش و کنترل‌های موسیقی',
-      androidNotificationIcon: 'mipmap/ic_launcher',
+      androidNotificationIcon: 'drawable/avk_notification',
       androidNotificationOngoing: true,
       androidStopForegroundOnPause: true,
     ),
