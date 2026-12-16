@@ -92,10 +92,11 @@ class WordPressApiService {
   Future<Map<String, dynamic>> saveTrack({
     String? id, required String title, required String artist,
     required String album, required String duration, required String audioUrl,
-    int? coverMediaId,
+    String lyrics = '', int? coverMediaId,
   }) => _post(id == null ? 'admin/tracks' : 'admin/tracks/' + id, {
     'title': title, 'artist': artist, 'album': album, 'duration': duration,
-    'audio_url': audioUrl, if (coverMediaId != null) 'featured_media': coverMediaId,
+    'audio_url': audioUrl, 'lyrics': lyrics,
+    if (coverMediaId != null) 'featured_media': coverMediaId,
   });
 
   Future<Map<String, dynamic>> saveVideo({
