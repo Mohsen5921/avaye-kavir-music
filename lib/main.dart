@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:just_audio/just_audio.dart';
@@ -18,9 +19,22 @@ import 'screens/account_manager_screen.dart';
 import 'screens/user_account_screen.dart';
 import 'data/wordpress_api_service.dart';
 
+@pragma('vm:entry-point')
+Future<void> avkFirebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+  FirebaseMessaging.onBackgroundMessage(avkFirebaseMessagingBackgroundHandler);
+  try {
+    final messaging = FirebaseMessaging.instance;
+    await messaging.requestPermission(alert: true, badge: true, sound: true);
+    await messaging.subscribeToTopic('avaye-kavir-new-releases');
+  } catch (_) {
+    // Notifications are optional; never prevent the music player from starting.
+  }
   await JustAudioBackground.init(
     androidNotificationChannelId: 'ir.avakv.music.audio',
     androidNotificationChannelName: 'پخش موسیقی آوای کویر',
@@ -75,6 +89,7 @@ class _MainScreenState extends State<MainScreen> {
   late final AudioPlayer player;
   late final StreamSubscription<PlayerState> playerStateSubscription;
   late final StreamSubscription<User?> authStateSubscription;
+  late final StreamSubscription<RemoteMessage> notificationSubscription;
 
   final catalogService = MusicCatalogService();
   final downloadService = SongDownloadService();
@@ -103,6 +118,14 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     player = AudioPlayer();
+    notificationSubscription = FirebaseMessaging.onMessage.listen((message) {
+      if (!mounted) return;
+      final title = message.notification?.title ?? 'آهنگ تازه در آوای کویر';
+      final body = message.notification?.body ?? 'کتابخانه موسیقی به‌روزرسانی شد.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$title\n$body'), duration: const Duration(seconds: 5)),
+      );
+    });
     playerStateSubscription = player.playerStateStream.listen((state) {
       if (mounted) setState(() => isPlaying = state.playing);
     });
@@ -413,6 +436,7 @@ class _MainScreenState extends State<MainScreen> {
     bannerPageController.dispose();
     playerStateSubscription.cancel();
     authStateSubscription.cancel();
+    notificationSubscription.cancel();
     catalogService.close();
     downloadService.close();
     player.dispose();
