@@ -65,6 +65,7 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int selectedTab = 0;
+  bool _isExitDialogOpen = false;
   String searchQuery = '';
   bool isPlaying = false;
   bool hasActiveSong = false;
@@ -467,7 +468,37 @@ class _MainScreenState extends State<MainScreen> {
 
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Scaffold(
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop || _isExitDialogOpen) return;
+          _isExitDialogOpen = true;
+          showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              backgroundColor: const Color(0xFF242019),
+              title: const Text('خروج از آوای کویر', style: TextStyle(color: Colors.white)),
+              content: const Text('آیا می‌خواهید از برنامه خارج شوید؟', style: TextStyle(color: Colors.white70)),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('ادامه استفاده'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: const Text('خروج', style: TextStyle(color: gold)),
+                ),
+              ],
+            ),
+          ).then((shouldExit) {
+            _isExitDialogOpen = false;
+            if (shouldExit == true) {
+              player.pause();
+              SystemNavigator.pop();
+            }
+          });
+        },
+        child: Scaffold(
         appBar: AppBar(
           backgroundColor: const Color(0xFF171717),
           foregroundColor: gold,
@@ -631,6 +662,7 @@ class _MainScreenState extends State<MainScreen> {
             NavigationDestination(icon: Icon(Icons.event_available_outlined), selectedIcon: Icon(Icons.event_available), label: 'رزرو'),
             NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'حساب'),
           ],
+        ),
         ),
       ),
     );
