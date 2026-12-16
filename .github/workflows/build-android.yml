@@ -53,18 +53,18 @@ jobs:
 
           settings_text = settings.read_text()
           if 'id("com.google.gms.google-services")' not in settings_text:
-              match = re.search(r'(?m)^plugins\\s*\\{', settings_text)
+              match = re.search(r'(?m)^plugins\s*\{', settings_text)
               if not match:
                   raise SystemExit("Could not find plugins block in settings.gradle.kts")
-              settings_text = settings_text[:match.end()] + '\\n    id("com.google.gms.google-services") version "4.4.4" apply false' + settings_text[match.end():]
+              settings_text = settings_text[:match.end()] + '\n    id("com.google.gms.google-services") version "4.4.4" apply false' + settings_text[match.end():]
               settings.write_text(settings_text)
 
           app_text = app.read_text()
           if 'id("com.google.gms.google-services")' not in app_text:
-              match = re.search(r'(?m)^plugins\\s*\\{', app_text)
+              match = re.search(r'(?m)^plugins\s*\{', app_text)
               if not match:
                   raise SystemExit("Could not find plugins block in app/build.gradle.kts")
-              app_text = app_text[:match.end()] + '\\n    id("com.google.gms.google-services")' + app_text[match.end():]
+              app_text = app_text[:match.end()] + '\n    id("com.google.gms.google-services")' + app_text[match.end():]
               app.write_text(app_text)
 
           print("Configured Google Services Gradle plugin for Firebase.")
