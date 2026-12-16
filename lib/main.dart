@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:just_audio/just_audio.dart';
@@ -78,6 +80,8 @@ class _MainScreenState extends State<MainScreen> {
   final Set<String> downloadedSongIds = {};
   final Set<String> favoriteSongIds = {};
   bool showFavoritesOnly = false;
+  bool showPlaylistsOnly = false;
+  List<Map<String, dynamic>> playlists = [];
   final Set<String> downloadingSongIds = {};
   List<Song> songs = [];
   List<Song> popularSongs = [];
@@ -100,6 +104,7 @@ class _MainScreenState extends State<MainScreen> {
     });
     _loadCatalog();
     _loadFavorites();
+    _loadPlaylists();
     _loadHomeConfig();
   }
 
@@ -167,6 +172,111 @@ class _MainScreenState extends State<MainScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(wasFavorite ? 'از علاقه‌مندی‌ها حذف شد.' : 'به علاقه‌مندی‌ها اضافه شد.')),
     );
+  }
+
+  String get _playlistStorageKey {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    return 'user_playlists_${uid ?? 'signed_out'}';
+  }
+
+  Future<void> _loadPlaylists() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_playlistStorageKey);
+    if (!mounted) return;
+    try {
+      final decoded = raw == null ? <dynamic>[] : jsonDecode(raw) as List<dynamic>;
+      setState(() {
+        playlists = decoded
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      });
+    } catch (_) {
+      if (mounted) setState(() => playlists = []);
+    }
+  }
+
+  Future<void> _savePlaylists() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_playlistStorageKey, jsonEncode(playlists));
+  }
+
+  Future<void> _createPlaylist() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('برای ساخت پلی‌لیست ابتدا وارد حساب کاربری شوید.')),
+      );
+      return;
+    }
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('ساخت پلی‌لیست جدید'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textDirection: TextDirection.rtl,
+          decoration: const InputDecoration(hintText: 'نام پلی‌لیست'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('ساختن')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.trim().isEmpty) return;
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    setState(() => playlists.add({'id': id, 'name': name.trim(), 'song_ids': <String>[]}));
+    await _savePlaylists();
+  }
+
+  Future<void> _addSongToPlaylist(Song song) async {
+    if (FirebaseAuth.instance.currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('برای استفاده از پلی‌لیست شخصی ابتدا وارد حساب کاربری شوید.')),
+      );
+      return;
+    }
+    if (playlists.isEmpty) {
+      await _createPlaylist();
+      if (playlists.isEmpty) return;
+    }
+    final selectedId = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('افزودن «${song.title}» به پلی‌لیست'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            children: playlists.map((playlist) => ListTile(
+              title: Text(playlist['name'].toString()),
+              leading: const Icon(Icons.queue_music, color: gold),
+              onTap: () => Navigator.pop(dialogContext, playlist['id'].toString()),
+            )).toList(),
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف'))],
+      ),
+    );
+    if (selectedId == null) return;
+    setState(() {
+      final playlist = playlists.firstWhere((item) => item['id'] == selectedId);
+      final ids = List<String>.from(playlist['song_ids'] ?? const []);
+      if (!ids.contains(song.id)) ids.add(song.id);
+      playlist['song_ids'] = ids;
+    });
+    await _savePlaylists();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('آهنگ به پلی‌لیست اضافه شد.')));
+  }
+
+  Future<void> _deletePlaylist(String id) async {
+    setState(() => playlists.removeWhere((item) => item['id'] == id));
+    await _savePlaylists();
   }
 
   Future<void> _loadCatalog() async {
@@ -799,7 +909,7 @@ class _MainScreenState extends State<MainScreen> {
               );
             }),
             _homeMenuTile(Icons.queue_music_rounded, 'پلی‌لیست من', () {
-              setState(() { selectedTab = 1; showFavoritesOnly = true; });
+              setState(() { selectedTab = 1; showFavoritesOnly = false; showPlaylistsOnly = true; });
             }),
             _homeMenuTile(Icons.favorite_rounded, 'علاقه‌مندی‌ها', () {
               setState(() { selectedTab = 1; showFavoritesOnly = true; });
@@ -981,6 +1091,79 @@ class _MainScreenState extends State<MainScreen> {
         const SizedBox(height: 8),
         const Text('آهنگ‌های آوای کویر', style: TextStyle(color: muted)),
         const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => setState(() { showPlaylistsOnly = false; showFavoritesOnly = false; }),
+                icon: const Icon(Icons.library_music),
+                label: const Text('همه آهنگ‌ها'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => setState(() { showPlaylistsOnly = true; showFavoritesOnly = false; }),
+                icon: const Icon(Icons.queue_music),
+                label: const Text('پلی‌لیست‌های من'),
+              ),
+            ),
+          ],
+        ),
+        if (showPlaylistsOnly) ...[
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: _createPlaylist,
+              icon: const Icon(Icons.add),
+              label: const Text('ساخت پلی‌لیست'),
+              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (FirebaseAuth.instance.currentUser == null)
+            const Text('برای ساخت و نگهداری پلی‌لیست شخصی، ابتدا وارد حساب کاربری شوید.', style: TextStyle(color: muted))
+          else if (playlists.isEmpty)
+            const Text('هنوز پلی‌لیستی نساخته‌اید.', style: TextStyle(color: muted))
+          else
+            ...playlists.map((playlist) {
+              final ids = List<String>.from(playlist['song_ids'] ?? const []);
+              final playlistSongs = songs.where((song) => ids.contains(song.id)).toList();
+              return Card(
+                color: surface,
+                child: ExpansionTile(
+                  leading: const Icon(Icons.queue_music, color: gold),
+                  title: Text(playlist['name'].toString()),
+                  subtitle: Text('${playlistSongs.length} آهنگ'),
+                  trailing: IconButton(
+                    tooltip: 'حذف پلی‌لیست',
+                    icon: const Icon(Icons.delete_outline, color: muted),
+                    onPressed: () => _deletePlaylist(playlist['id'].toString()),
+                  ),
+                  children: playlistSongs.isEmpty
+                      ? [const ListTile(title: Text('هنوز آهنگی به این پلی‌لیست اضافه نشده است.', style: TextStyle(color: muted)))]
+                      : playlistSongs.map((song) => ListTile(
+                          title: Text(song.title),
+                          subtitle: Text(song.subtitle),
+                          trailing: IconButton(
+                            tooltip: 'حذف از پلی‌لیست',
+                            icon: const Icon(Icons.remove_circle_outline, color: muted),
+                            onPressed: () async {
+                              setState(() {
+                                ids.remove(song.id);
+                                playlist['song_ids'] = ids;
+                              });
+                              await _savePlaylists();
+                            },
+                          ),
+                          onTap: () => _openSong(songs.indexOf(song)),
+                        )).toList(),
+                ),
+              );
+            }),
+        ],
+        const SizedBox(height: 14),
         Wrap(
           spacing: 8,
           children: [
@@ -1106,6 +1289,11 @@ class _MainScreenState extends State<MainScreen> {
           const SizedBox(height: 4),
           Text(song.subtitle, style: const TextStyle(color: muted, fontSize: 12)),
         ])),
+        IconButton(
+          tooltip: 'افزودن به پلی‌لیست',
+          onPressed: () => _addSongToPlaylist(song),
+          icon: const Icon(Icons.playlist_add, color: gold, size: 22),
+        ),
         IconButton(
           tooltip: favoriteSongIds.contains(song.id) ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها',
           onPressed: () => _toggleFavorite(song),
