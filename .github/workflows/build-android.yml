@@ -41,6 +41,34 @@ jobs:
           flutter create --platforms=android --project-name=avaye_kavir --org=ir.avakv /tmp/avaye_kavir_scaffold
           cp -R /tmp/avaye_kavir_scaffold/android ./android
           cp google-services.json android/app/google-services.json
+          # Enable the Firebase Google Services Gradle plugin in the freshly generated project.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          settings = Path("android/settings.gradle.kts")
+          app = Path("android/app/build.gradle.kts")
+          if not settings.exists() or not app.exists():
+              raise SystemExit("Expected Kotlin Gradle files were not generated")
+
+          settings_text = settings.read_text()
+          if 'id("com.google.gms.google-services")' not in settings_text:
+              match = re.search(r'(?m)^plugins\\s*\\{', settings_text)
+              if not match:
+                  raise SystemExit("Could not find plugins block in settings.gradle.kts")
+              settings_text = settings_text[:match.end()] + '\\n    id("com.google.gms.google-services") version "4.4.4" apply false' + settings_text[match.end():]
+              settings.write_text(settings_text)
+
+          app_text = app.read_text()
+          if 'id("com.google.gms.google-services")' not in app_text:
+              match = re.search(r'(?m)^plugins\\s*\\{', app_text)
+              if not match:
+                  raise SystemExit("Could not find plugins block in app/build.gradle.kts")
+              app_text = app_text[:match.end()] + '\\n    id("com.google.gms.google-services")' + app_text[match.end():]
+              app.write_text(app_text)
+
+          print("Configured Google Services Gradle plugin for Firebase.")
+          PY
           # Force compileSdk 36 in the generated Android app module, regardless of Gradle DSL.
           python3 - <<'PY'
           from pathlib import Path
