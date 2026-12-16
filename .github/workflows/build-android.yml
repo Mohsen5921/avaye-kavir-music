@@ -96,38 +96,84 @@ jobs:
           PY
           python3 - <<'PY'
           from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+
           path = Path("android/app/src/main/AndroidManifest.xml")
-          manifest = path.read_text()
-          manifest = manifest.replace(
-              'xmlns:android="http://schemas.android.com/apk/res/android"',
-              'xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"'
-          )
-          permissions = """    <uses-permission android:name="android.permission.INTERNET"/>
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-              <uses-permission android:name="android.permission.WAKE_LOCK"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
-              <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-          """
-          manifest = manifest.replace("    <application", permissions + chr(10) + "    <application", 1)
-          manifest = manifest.replace('android:name=".MainActivity"', 'android:name="com.ryanheise.audioservice.AudioServiceActivity"')
-          components = """
-                  <service android:name="com.ryanheise.audioservice.AudioService"
-                      android:foregroundServiceType="mediaPlayback"
-                      android:exported="true" tools:ignore="Instantiatable">
-                      <intent-filter>
-                          <action android:name="android.media.browse.MediaBrowserService"/>
-                      </intent-filter>
-                  </service>
-                  <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"
-                      android:exported="true" tools:ignore="Instantiatable">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MEDIA_BUTTON"/>
-                      </intent-filter>
-                  </receiver>
-          """
-          manifest = manifest.replace("</application>", components + chr(10) + "    </application>", 1)
-          path.write_text(manifest)
+          text = path.read_text()
+          ANDROID = "{http://schemas.android.com/apk/res/android}"
+          TOOLS = "{http://schemas.android.com/tools}"
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          ET.register_namespace("tools", "http://schemas.android.com/tools")
+          root = ET.fromstring(text)
+
+          # Ensure permissions exist exactly once.
+          permissions = [
+              "android.permission.INTERNET",
+              "android.permission.WAKE_LOCK",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.REQUEST_INSTALL_PACKAGES",
+          ]
+          existing = {node.get(ANDROID + "name") for node in root.findall("uses-permission")}
+          for permission in permissions:
+              if permission not in existing:
+                  ET.SubElement(root, "uses-permission", {ANDROID + "name": permission})
+
+          app = root.find("application")
+          if app is None:
+              raise SystemExit("AndroidManifest has no application element")
+
+          # Replace the actual launcher activity, not merely a presumed class name.
+          launcher = None
+          for activity in list(app):
+              if activity.tag not in ("activity", "activity-alias"):
+                  continue
+              actions = [x.get(ANDROID + "name") for x in activity.findall("./intent-filter/action")]
+              categories = [x.get(ANDROID + "name") for x in activity.findall("./intent-filter/category")]
+              if "android.intent.action.MAIN" in actions and "android.intent.category.LAUNCHER" in categories:
+                  launcher = activity
+                  break
+          if launcher is None:
+              raise SystemExit("Could not find Android launcher activity")
+          launcher.set(ANDROID + "name", "com.ryanheise.audioservice.AudioServiceActivity")
+          launcher.set(ANDROID + "exported", "true")
+
+          # Add AudioService and media button receiver if not already present.
+          service_name = "com.ryanheise.audioservice.AudioService"
+          receiver_name = "com.ryanheise.audioservice.MediaButtonReceiver"
+          services = [x for x in app.findall("service") if x.get(ANDROID + "name") == service_name]
+          if not services:
+              service = ET.SubElement(app, "service", {
+                  ANDROID + "name": service_name,
+                  ANDROID + "foregroundServiceType": "mediaPlayback",
+                  ANDROID + "exported": "true",
+                  TOOLS + "ignore": "Instantiatable",
+              })
+              intent = ET.SubElement(service, "intent-filter")
+              ET.SubElement(intent, "action", {ANDROID + "name": "android.media.browse.MediaBrowserService"})
+          receivers = [x for x in app.findall("receiver") if x.get(ANDROID + "name") == receiver_name]
+          if not receivers:
+              receiver = ET.SubElement(app, "receiver", {
+                  ANDROID + "name": receiver_name,
+                  ANDROID + "exported": "true",
+                  TOOLS + "ignore": "Instantiatable",
+              })
+              intent = ET.SubElement(receiver, "intent-filter")
+              ET.SubElement(intent, "action", {ANDROID + "name": "android.intent.action.MEDIA_BUTTON"})
+
+          ET.indent(root, space="    ")
+          path.write_text(ET.tostring(root, encoding="unicode", xml_declaration=True))
+          # Fail the build unless the critical media components are truly present.
+          check = ET.parse(path).getroot()
+          app = check.find("application")
+          names = {x.get(ANDROID + "name") for x in app.findall("activity")}
+          assert "com.ryanheise.audioservice.AudioServiceActivity" in names, "AudioServiceActivity not configured"
+          assert any(x.get(ANDROID + "name") == service_name for x in app.findall("service")), "AudioService missing"
+          assert any(x.get(ANDROID + "name") == receiver_name for x in app.findall("receiver")), "MediaButtonReceiver missing"
+          print("Verified media playback manifest:")
+          print(path.read_text())
           PY
 
       - name: Install dependencies
