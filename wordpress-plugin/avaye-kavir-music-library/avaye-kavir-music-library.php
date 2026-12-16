@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Avaye Kavir Music Library
  * Description: Music, video, booking and manager APIs for the Avaye Kavir Android app.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Author: Avaye Kavir
  * Text Domain: avaye-kavir
  */
@@ -72,6 +72,7 @@ final class Avaye_Kavir_Music_Library {
         $album = get_post_meta($post->ID, '_avk_album', true);
         $duration = get_post_meta($post->ID, '_avk_duration', true);
         $audio_url = get_post_meta($post->ID, '_avk_audio_url', true);
+        $lyrics = get_post_meta($post->ID, '_avk_lyrics', true);
         ?>
         <p><label for="avk_artist">نام خواننده</label><br>
         <input class="widefat" id="avk_artist" name="avk_artist" type="text" value="<?php echo esc_attr($artist); ?>"></p>
@@ -81,6 +82,7 @@ final class Avaye_Kavir_Music_Library {
         <input class="widefat" id="avk_duration" name="avk_duration" type="text" value="<?php echo esc_attr($duration); ?>"></p>
         <p><label for="avk_audio_url">آدرس مستقیم فایل MP3</label><br>
         <input class="widefat" id="avk_audio_url" name="avk_audio_url" type="url" value="<?php echo esc_url($audio_url); ?>" placeholder="https://example.com/song.mp3"></p>
+        <p><label for="avk_lyrics">متن ترانه</label><br><textarea class="widefat" rows="8" id="avk_lyrics" name="avk_lyrics"><?php echo esc_textarea($lyrics); ?></textarea></p>
         <p class="description">ابتدا فایل آهنگ را از بخش رسانه وردپرس بارگذاری کنید و سپس نشانی فایل را اینجا قرار دهید. تصویر شاخص، کاور آهنگ خواهد بود.</p>
         <?php
     }
@@ -109,6 +111,8 @@ final class Avaye_Kavir_Music_Library {
 
         $audio_url = isset($_POST['avk_audio_url']) ? esc_url_raw(wp_unslash($_POST['avk_audio_url'])) : '';
         update_post_meta($post_id, '_avk_audio_url', $audio_url);
+        $lyrics = isset($_POST['avk_lyrics']) ? sanitize_textarea_field(wp_unslash($_POST['avk_lyrics'])) : '';
+        update_post_meta($post_id, '_avk_lyrics', $lyrics);
     }
 
     public function register_routes() {
@@ -323,7 +327,7 @@ final class Avaye_Kavir_Music_Library {
         foreach ($query->posts as $post) {
             $item = array('id' => (int) $post->ID, 'title' => get_the_title($post), 'status' => $post->post_status, 'cover_url' => get_the_post_thumbnail_url($post, 'large') ?: null);
             if ($post_type === self::POST_TYPE) {
-                $item += array('artist' => get_post_meta($post->ID, '_avk_artist', true), 'album' => get_post_meta($post->ID, '_avk_album', true), 'duration' => get_post_meta($post->ID, '_avk_duration', true), 'audio_url' => get_post_meta($post->ID, '_avk_audio_url', true));
+                $item += array('artist' => get_post_meta($post->ID, '_avk_artist', true), 'album' => get_post_meta($post->ID, '_avk_album', true), 'duration' => get_post_meta($post->ID, '_avk_duration', true), 'audio_url' => get_post_meta($post->ID, '_avk_audio_url', true), 'lyrics' => get_post_meta($post->ID, '_avk_lyrics', true));
             } else {
                 $item += array('description' => get_post_meta($post->ID, '_avk_video_description', true), 'duration' => get_post_meta($post->ID, '_avk_video_duration', true), 'video_url' => get_post_meta($post->ID, '_avk_video_url', true));
             }
@@ -347,6 +351,7 @@ final class Avaye_Kavir_Music_Library {
         update_post_meta($saved, '_avk_album', sanitize_text_field((string) $request->get_param('album')));
         update_post_meta($saved, '_avk_duration', sanitize_text_field((string) $request->get_param('duration')));
         update_post_meta($saved, '_avk_audio_url', esc_url_raw((string) $request->get_param('audio_url'), array('http', 'https')));
+        update_post_meta($saved, '_avk_lyrics', sanitize_textarea_field((string) $request->get_param('lyrics')));
         $featured = absint($request->get_param('featured_media'));
         if ($featured) set_post_thumbnail($saved, $featured);
         return rest_ensure_response(array('id' => (int) $saved, 'message' => 'آهنگ ذخیره شد.'));
@@ -542,6 +547,7 @@ final class Avaye_Kavir_Music_Library {
                 'audio_url' => esc_url_raw($audio_url),
                 'cover_url' => get_the_post_thumbnail_url($post, 'large') ?: null,
                 'play_count' => (int) get_post_meta($post->ID, '_avk_play_count', true),
+                'lyrics' => (string) get_post_meta($post->ID, '_avk_lyrics', true),
             );
         }
         return rest_ensure_response(array('tracks' => $tracks));
