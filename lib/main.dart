@@ -11,6 +11,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
@@ -1716,6 +1717,18 @@ class _MainScreenState extends State<MainScreen> {
     ],
   );
 
+  Future<void> _shareSong(Song song) async {
+    final text = '🎵 ${song.title}\n${song.subtitle}\n\nشنیدن آهنگ در آوای کویر:\n${song.audioUrl}\n\nhttps://avakv.ir';
+    try {
+      await Share.share(text, subject: 'آهنگ ${song.title} - آوای کویر');
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اشتراک‌گذاری آهنگ انجام نشد.')),
+      );
+    }
+  }
+
   Widget _songTile(Song song, int index) => InkWell(
       borderRadius: BorderRadius.circular(15),
       onTap: () => _openSong(index),
@@ -1746,6 +1759,11 @@ class _MainScreenState extends State<MainScreen> {
           tooltip: 'افزودن به پلی‌لیست',
           onPressed: () => _addSongToPlaylist(song),
           icon: const Icon(Icons.playlist_add, color: gold, size: 22),
+        ),
+        IconButton(
+          tooltip: 'اشتراک‌گذاری آهنگ',
+          onPressed: () => _shareSong(song),
+          icon: const Icon(Icons.share_outlined, color: muted, size: 20),
         ),
         IconButton(
           tooltip: favoriteSongIds.contains(song.id) ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها',
