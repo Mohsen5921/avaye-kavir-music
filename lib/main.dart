@@ -326,6 +326,7 @@ class _MainScreenState extends State<MainScreen> {
           audioUrl: track.audioUrl,
           coverUrl: track.coverUrl,
           playCount: track.playCount,
+          lyrics: track.lyrics,
         )).toList(growable: false);
         popularSongs = popularTracks.map((track) => Song(
           id: track.id,
@@ -335,9 +336,11 @@ class _MainScreenState extends State<MainScreen> {
           audioUrl: track.audioUrl,
           coverUrl: track.coverUrl,
           playCount: track.playCount,
+          lyrics: track.lyrics,
         )).toList(growable: false);
         isLoadingCatalog = false;
       });
+      unawaited(_checkForNewReleaseNotice(tracks));
       final savedIds = <String>{};
       for (final track in tracks) {
         final file = await downloadService.downloadedFile(track.id, track.audioUrl);
@@ -355,6 +358,25 @@ class _MainScreenState extends State<MainScreen> {
         isLoadingCatalog = false;
       });
     }
+  }
+
+  Future<void> _checkForNewReleaseNotice(List<MusicTrack> tracks) async {
+    if (tracks.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      const key = 'avk_last_seen_release_id';
+      final newestId = tracks.first.id;
+      final previousId = prefs.getString(key);
+      await prefs.setString(key, newestId);
+      if (previousId != null && previousId.isNotEmpty && previousId != newestId && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('آهنگ تازه‌ای در آوای کویر منتشر شده است.'),
+          action: SnackBarAction(label: 'مشاهده', onPressed: () {
+            setState(() { selectedTab = 1; showFavoritesOnly = false; showHistoryOnly = false; showPlaylistsOnly = false; });
+          }),
+        ));
+      }
+    } catch (_) {}
   }
 
   Future<void> _refreshHome() async {
@@ -526,6 +548,15 @@ class _MainScreenState extends State<MainScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(currentSong?.subtitle ?? 'آوای کویر', textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 15)),
+                  if ((currentSong?.lyrics ?? '').trim().isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: () => _showLyrics(currentSong!),
+                      icon: const Icon(Icons.lyrics_outlined),
+                      label: const Text('نمایش متن ترانه'),
+                      style: OutlinedButton.styleFrom(foregroundColor: gold, side: const BorderSide(color: gold)),
+                    ),
+                  ],
                   const SizedBox(height: 32),
                   Slider(
                     value: position.inSeconds.toDouble().clamp(0.0, maxSeconds),
@@ -580,6 +611,25 @@ class _MainScreenState extends State<MainScreen> {
             },
           ),
         ),
+      ),
+    );
+  }
+
+  Future<void> _showLyrics(Song song) async {
+    final lyrics = song.lyrics.trim();
+    if (lyrics.isEmpty) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: surface,
+        title: Text('متن ترانه | ${song.title}', style: const TextStyle(color: gold, fontSize: 17)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: SelectableText(lyrics, textAlign: TextAlign.center, style: const TextStyle(height: 2, fontSize: 15)),
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('بستن'))],
       ),
     );
   }
@@ -1066,7 +1116,8 @@ class _MainScreenState extends State<MainScreen> {
   );
 
   Widget _homeFeaturedCard() {
-    final featured = popularSongs.isNotEmpty ? popularSongs.first : songs.first;
+    final dayNumber = DateTime.now().difference(DateTime(2020, 1, 1)).inDays;
+    final featured = songs[dayNumber % songs.length];
     final songIndex = songs.indexWhere((item) => item.id == featured.id);
     return InkWell(
       onTap: songIndex < 0 ? null : () => _openSong(songIndex),
@@ -1096,7 +1147,7 @@ class _MainScreenState extends State<MainScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('پیشنهاد شنیدنی', style: TextStyle(color: gold, fontSize: 10, fontWeight: FontWeight.bold)),
+                  const Text('آهنگ منتخب امروز', style: TextStyle(color: gold, fontSize: 10, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 5),
                   Text(featured.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
@@ -1227,7 +1278,10 @@ class _MainScreenState extends State<MainScreen> {
       final matchesFavorite = !showFavoritesOnly || favoriteSongIds.contains(song.id);
       final matchesHistory = !showHistoryOnly || playHistoryIds.contains(song.id);
       return matchesQuery && matchesFavorite && matchesHistory;
-    }).toList(growable: false);
+    }).toList();
+    if (showHistoryOnly) {
+      filteredSongs.sort((a, b) => playHistoryIds.indexOf(a.id).compareTo(playHistoryIds.indexOf(b.id)));
+    }
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -1525,5 +1579,6 @@ class Song {
   final String? audioUrl;
   final String? coverUrl;
   final int playCount;
-  const Song({required this.id, required this.title, required this.subtitle, required this.duration, this.audioUrl, this.coverUrl, this.playCount = 0});
+  final String lyrics;
+  const Song({required this.id, required this.title, required this.subtitle, required this.duration, this.audioUrl, this.coverUrl, this.playCount = 0, this.lyrics = ''});
 }
