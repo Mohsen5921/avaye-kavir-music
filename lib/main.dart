@@ -12,6 +12,7 @@ import 'data/song_download_service.dart';
 import 'screens/video_library_screen.dart';
 import 'screens/booking_screen.dart';
 import 'screens/account_manager_screen.dart';
+import 'screens/user_account_screen.dart';
 import 'data/wordpress_api_service.dart';
 
 Future<void> main() async {
@@ -460,6 +461,7 @@ class _MainScreenState extends State<MainScreen> {
       _videosPage(),
       _bookingPage(),
       _profilePage(),
+      const AccountManagerScreen(),
     ];
 
     return Directionality(
@@ -545,6 +547,13 @@ class _MainScreenState extends State<MainScreen> {
                       const Divider(color: Colors.white12),
                       const Padding(
                         padding: EdgeInsets.fromLTRB(10, 12, 10, 8),
+                        child: Text('بخش مدیریت', style: TextStyle(color: gold, fontSize: 13, fontWeight: FontWeight.bold)),
+                      ),
+                      _drawerItem(context, icon: Icons.admin_panel_settings_outlined, title: 'ورود مدیر وردپرس', index: 5),
+                      const SizedBox(height: 8),
+                      const Divider(color: Colors.white12),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(10, 12, 10, 8),
                         child: Text('امکانات', style: TextStyle(color: gold, fontSize: 13, fontWeight: FontWeight.bold)),
                       ),
                       ListTile(
@@ -581,7 +590,7 @@ class _MainScreenState extends State<MainScreen> {
         bottomNavigationBar: NavigationBar(
           backgroundColor: const Color(0xFF171717),
           indicatorColor: gold.withValues(alpha: .16),
-          selectedIndex: selectedTab,
+          selectedIndex: selectedTab.clamp(0, 4),
           onDestinationSelected: (index) => setState(() => selectedTab = index),
           destinations: const [
             NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
@@ -974,7 +983,7 @@ class _MainScreenState extends State<MainScreen> {
 
   Widget _bookingPage() => const BookingScreen();
 
-  Widget _profilePage() => const AccountManagerScreen();
+  Widget _profilePage() => const UserAccountScreen();
 
   Widget _simplePage({required IconData icon, required String title, required String description, String? action}) => Center(
     child: Padding(
