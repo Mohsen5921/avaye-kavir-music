@@ -207,9 +207,9 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _downloadAndInstallUpdate(String apkUrl) async {
-    bool dialogOpen = true;
-    int downloadedBytes = 0;
-    int totalBytes = 0;
+    var dialogOpen = true;
+    var downloadedBytes = 0;
+    var totalBytes = 0;
     StateSetter? updateProgressDialog;
     final client = http.Client();
     IOSink? fileSink;
@@ -220,10 +220,11 @@ class _MainScreenState extends State<MainScreen> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
           updateProgressDialog = setDialogState;
-          final progress = totalBytes > 0
+          final hasTotal = totalBytes > 0;
+          final progress = hasTotal
               ? (downloadedBytes / totalBytes).clamp(0.0, 1.0)
               : null;
-          final percent = progress == null ? '' : ' ${(progress * 100).round()}٪';
+          final percent = hasTotal ? ' ${(progress! * 100).round()}٪' : '';
           final downloadedMb = downloadedBytes / (1024 * 1024);
           final totalMb = totalBytes / (1024 * 1024);
           return AlertDialog(
@@ -231,15 +232,30 @@ class _MainScreenState extends State<MainScreen> {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('در حال دریافت نسخه جدید آوای کویر', style: TextStyle(color: Colors.white)),
+                const Text(
+                  'در حال دریافت نسخه جدید آوای کویر',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 18),
-                LinearProgressIndicator(value: progress, color: gold, backgroundColor: Colors.white24),
+                LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 7,
+                  color: gold,
+                  backgroundColor: Colors.white24,
+                ),
                 const SizedBox(height: 12),
                 Text(
-                  totalBytes > 0
+                  hasTotal
                       ? '${downloadedMb.toStringAsFixed(1)} از ${totalMb.toStringAsFixed(1)} مگابایت$percent'
                       : '${downloadedMb.toStringAsFixed(1)} مگابایت دریافت شده',
                   style: const TextStyle(color: Colors.white70),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 5),
+                const Text(
+                  'لطفاً تا پایان دریافت، برنامه را نبندید.',
+                  style: TextStyle(color: Colors.white54, fontSize: 11),
                 ),
               ],
             ),
@@ -250,51 +266,94 @@ class _MainScreenState extends State<MainScreen> {
 
     try {
       final request = http.Request('GET', Uri.parse(apkUrl));
-      final response = await client.send(request).timeout(const Duration(minutes: 5));
+      request.headers['Accept'] = 'application/vnd.android.package-archive';
+      final response = await client.send(request).timeout(
+        const Duration(seconds: 45),
+        onTimeout: () => throw TimeoutException('پاسخی از سرور دریافت نشد.'),
+      );
       if (response.statusCode != 200) {
-        throw HttpException('دریافت فایل نصب ناموفق بود.');
+        throw HttpException('سرور فایل نصب را ارسال نکرد (کد ${response.statusCode}).');
       }
 
       totalBytes = response.contentLength ?? 0;
       final directory = await getTemporaryDirectory();
       final apkFile = File('${directory.path}/avaye-kavir-update.apk');
+      if (await apkFile.exists()) await apkFile.delete();
       fileSink = apkFile.openWrite();
 
-      await for (final chunk in response.stream) {
+      // A stream timeout prevents the installer dialog from waiting forever
+      // when the connection stalls after the server has responded.
+      final downloadStream = response.stream.timeout(
+        const Duration(seconds: 45),
+        onTimeout: (sink) => sink.addError(
+          TimeoutException('دریافت فایل بیش از ۴۵ ثانیه متوقف شد.'),
+        ),
+      );
+      await for (final chunk in downloadStream) {
         fileSink.add(chunk);
         downloadedBytes += chunk.length;
-        if (dialogOpen && updateProgressDialog != null) {
+        if (dialogOpen && mounted && updateProgressDialog != null) {
           updateProgressDialog!(() {});
         }
       }
+
       await fileSink.flush();
       await fileSink.close();
       fileSink = null;
 
-      if (downloadedBytes == 0) {
-        throw HttpException('فایل نصب خالی است.');
+      final actualLength = await apkFile.length();
+      if (actualLength < 1024 || (totalBytes > 0 && actualLength != totalBytes)) {
+        throw HttpException('فایل نصب ناقص دریافت شده است. لطفاً دوباره تلاش کنید.');
       }
+
+      final signature = await apkFile.openRead(0, 2).fold<List<int>>(
+        <int>[],
+        (bytes, chunk) => bytes..addAll(chunk),
+      );
+      if (signature.length < 2 || signature[0] != 0x50 || signature[1] != 0x4B) {
+        throw HttpException('فایل دریافتی APK معتبر نیست.');
+      }
+
       if (!mounted) return;
       if (dialogOpen) {
         Navigator.of(context, rootNavigator: true).pop();
         dialogOpen = false;
       }
-      final result = await OpenFilex.open(apkFile.path);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('فایل دریافت شد. اگر پنجره نصب باز نشد، از تنظیمات اندروید اجازه نصب برنامه از این منبع را فعال کنید. ${result.message}'),
-          duration: const Duration(seconds: 7),
-        ),
+
+      final result = await OpenFilex.open(
+        apkFile.path,
+        type: 'application/vnd.android.package-archive',
       );
-    } catch (_) {
+      if (!mounted) return;
+
+      if (result.type == ResultType.done) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('فایل نصب آماده است. در پنجره اندروید گزینه «نصب» را بزنید.'),
+            duration: Duration(seconds: 7),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'فایل دانلود شد، اما باز کردن نصب‌کننده انجام نشد. از تنظیمات گوشی، اجازه «نصب برنامه‌های ناشناس» را برای آوای کویر فعال کنید و دوباره تلاش کنید. ${result.message}',
+            ),
+            duration: const Duration(seconds: 10),
+          ),
+        );
+      }
+    } catch (error) {
       if (mounted) {
         if (dialogOpen) {
           Navigator.of(context, rootNavigator: true).pop();
           dialogOpen = false;
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('دانلود یا باز کردن فایل نصب ناموفق بود؛ اینترنت و فضای خالی گوشی را بررسی کنید.')),
+          SnackBar(
+            content: Text('دریافت نسخه جدید ناموفق بود: ${error is TimeoutException ? 'اتصال اینترنت کند یا متوقف شده است' : error.toString()}'),
+            duration: const Duration(seconds: 8),
+          ),
         );
       }
     } finally {
