@@ -42,8 +42,11 @@ Future<void> main() async {
     // Notifications are optional; never prevent the music player from starting.
   }
   await JustAudioBackground.init(
-    androidNotificationChannelId: 'ir.avakv.music.audio',
+    // Use a fresh channel ID so Android recreates the media notification channel.
+    androidNotificationChannelId: 'ir.avakv.music.audio.v2',
     androidNotificationChannelName: 'پخش موسیقی آوای کویر',
+    androidNotificationChannelDescription: 'نمایش آهنگ در حال پخش و کنترل‌های موسیقی',
+    androidNotificationIcon: 'mipmap/ic_launcher',
     androidNotificationOngoing: true,
   );
   runApp(const AvayeKavirApp());
