@@ -194,8 +194,12 @@ class _MainScreenState extends State<MainScreen> {
     final updated = <String>[song.id, ...playHistoryIds.where((id) => id != song.id)];
     if (updated.length > 100) updated.removeRange(100, updated.length);
     if (mounted) setState(() => playHistoryIds = updated);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_historyStorageKey, updated);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_historyStorageKey, updated);
+    } catch (_) {
+      // History storage must never interrupt audio playback.
+    }
   }
 
   Future<void> _loadPlaylists() async {
