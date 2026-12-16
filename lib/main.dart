@@ -81,6 +81,9 @@ class _MainScreenState extends State<MainScreen> {
   final Set<String> favoriteSongIds = {};
   bool showFavoritesOnly = false;
   bool showPlaylistsOnly = false;
+  bool showHistoryOnly = false;
+  List<String> playHistoryIds = [];
+  String get _historyStorageKey => 'user_play_history_${FirebaseAuth.instance.currentUser?.uid ?? 'guest'}';
   List<Map<String, dynamic>> playlists = [];
   final Set<String> downloadingSongIds = {};
   List<Song> songs = [];
@@ -105,6 +108,7 @@ class _MainScreenState extends State<MainScreen> {
     _loadCatalog();
     _loadFavorites();
     _loadPlaylists();
+    _loadPlayHistory();
     _loadHomeConfig();
   }
 
@@ -177,6 +181,21 @@ class _MainScreenState extends State<MainScreen> {
   String get _playlistStorageKey {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     return 'user_playlists_${uid ?? 'signed_out'}';
+  }
+
+  Future<void> _loadPlayHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(_historyStorageKey) ?? const <String>[];
+    if (!mounted) return;
+    setState(() => playHistoryIds = saved);
+  }
+
+  Future<void> _recordPlayHistory(Song song) async {
+    final updated = <String>[song.id, ...playHistoryIds.where((id) => id != song.id)];
+    if (updated.length > 100) updated.removeRange(100, updated.length);
+    if (mounted) setState(() => playHistoryIds = updated);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_historyStorageKey, updated);
   }
 
   Future<void> _loadPlaylists() async {
@@ -395,6 +414,7 @@ class _MainScreenState extends State<MainScreen> {
         ));
       }
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
+      await _recordPlayHistory(song);
       unawaited(catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}));
       unawaited(player.play());
     } catch (_) {
@@ -1201,7 +1221,8 @@ class _MainScreenState extends State<MainScreen> {
       final matchesQuery = song.title.toLowerCase().contains(query) ||
           song.subtitle.toLowerCase().contains(query);
       final matchesFavorite = !showFavoritesOnly || favoriteSongIds.contains(song.id);
-      return matchesQuery && matchesFavorite;
+      final matchesHistory = !showHistoryOnly || playHistoryIds.contains(song.id);
+      return matchesQuery && matchesFavorite && matchesHistory;
     }).toList(growable: false);
 
     return ListView(
@@ -1215,7 +1236,7 @@ class _MainScreenState extends State<MainScreen> {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => setState(() { showPlaylistsOnly = false; showFavoritesOnly = false; }),
+                onPressed: () => setState(() { showPlaylistsOnly = false; showFavoritesOnly = false; showHistoryOnly = false; }),
                 icon: const Icon(Icons.library_music),
                 label: const Text('همه آهنگ‌ها'),
               ),
@@ -1224,7 +1245,7 @@ class _MainScreenState extends State<MainScreen> {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () {
-                  setState(() { showPlaylistsOnly = true; showFavoritesOnly = false; });
+                  setState(() { showPlaylistsOnly = true; showFavoritesOnly = false; showHistoryOnly = false; });
                   if (FirebaseAuth.instance.currentUser != null) _loadPlaylists();
                 },
                 icon: const Icon(Icons.queue_music),
@@ -1320,17 +1341,27 @@ class _MainScreenState extends State<MainScreen> {
           spacing: 8,
           children: [
             ChoiceChip(
-              label: const Text('همه آهنگ‌ها'),
-              selected: !showFavoritesOnly,
+              avatar: const Icon(Icons.history, size: 16),
+              label: const Text('تاریخچه پخش'),
+              selected: showHistoryOnly,
               selectedColor: gold.withValues(alpha: .22),
-              onSelected: (_) => setState(() => showFavoritesOnly = false),
+              onSelected: (_) {
+                setState(() { showHistoryOnly = true; showFavoritesOnly = false; showPlaylistsOnly = false; });
+                _loadPlayHistory();
+              },
+            ),
+            ChoiceChip(
+              label: const Text('همه آهنگ‌ها'),
+              selected: !showFavoritesOnly && !showHistoryOnly,
+              selectedColor: gold.withValues(alpha: .22),
+              onSelected: (_) => setState(() { showFavoritesOnly = false; showHistoryOnly = false; showPlaylistsOnly = false; }),
             ),
             ChoiceChip(
               avatar: const Icon(Icons.favorite, size: 16),
               label: const Text('علاقه‌مندی‌ها'),
               selected: showFavoritesOnly,
               selectedColor: gold.withValues(alpha: .22),
-              onSelected: (_) => setState(() => showFavoritesOnly = true),
+              onSelected: (_) => setState(() { showFavoritesOnly = true; showHistoryOnly = false; showPlaylistsOnly = false; }),
             ),
           ],
         ),
@@ -1367,7 +1398,7 @@ class _MainScreenState extends State<MainScreen> {
           Center(child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              showFavoritesOnly ? 'هنوز آهنگی به علاقه‌مندی‌ها اضافه نکرده‌اید.' : 'نتیجه‌ای برای جستجوی شما پیدا نشد.',
+              showHistoryOnly ? 'هنوز آهنگی پخش نکرده‌اید.' : showFavoritesOnly ? 'هنوز آهنگی به علاقه‌مندی‌ها اضافه نکرده‌اید.' : 'نتیجه‌ای برای جستجوی شما پیدا نشد.',
               style: const TextStyle(color: muted),
               textAlign: TextAlign.center,
             ),
