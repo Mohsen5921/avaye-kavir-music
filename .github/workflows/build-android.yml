@@ -265,7 +265,7 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
 
-          base = Path("android/app/build")
+          base = Path("build/app")
           candidates = sorted(base.rglob("AndroidManifest.xml"))
           if not candidates:
               raise SystemExit("Gradle produced no AndroidManifest.xml files")
