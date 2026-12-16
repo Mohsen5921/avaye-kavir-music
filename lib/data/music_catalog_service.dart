@@ -12,6 +12,7 @@ class MusicTrack {
   final String? coverUrl;
   final String? album;
   final int playCount;
+  final String lyrics;
 
   const MusicTrack({
     required this.id,
@@ -22,6 +23,7 @@ class MusicTrack {
     this.coverUrl,
     this.album,
     this.playCount = 0,
+    this.lyrics = '',
   });
 
   factory MusicTrack.fromJson(Map<String, dynamic> json) {
@@ -34,6 +36,7 @@ class MusicTrack {
       coverUrl: (json['artwork_url'] ?? json['cover_url'])?.toString(),
       album: json['album']?.toString(),
       playCount: int.tryParse((json['play_count'] ?? 0).toString()) ?? 0,
+      lyrics: (json['lyrics'] ?? '').toString(),
     );
   }
 }
