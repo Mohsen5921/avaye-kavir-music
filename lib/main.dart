@@ -103,6 +103,7 @@ class _MainScreenState extends State<MainScreen> {
   bool showHistoryOnly = false;
   List<String> playHistoryIds = [];
   String get _historyStorageKey => 'user_play_history_${FirebaseAuth.instance.currentUser?.uid ?? 'guest'}';
+  String get _favoriteStorageKey => 'favorite_song_ids_${FirebaseAuth.instance.currentUser?.uid ?? 'guest'}';
   List<Map<String, dynamic>> playlists = [];
   final Set<String> downloadingSongIds = {};
   List<Song> songs = [];
@@ -137,6 +138,7 @@ class _MainScreenState extends State<MainScreen> {
       if (!mounted) return;
       _loadPlayHistory();
       _loadPlaylists();
+      _loadFavorites();
     });
     _loadCatalog();
     _loadFavorites();
@@ -255,10 +257,17 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _loadFavorites() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
+    var savedFavorites = prefs.getStringList(_favoriteStorageKey);
+    // Keep favorites saved by older app versions for guest users.
+    if (savedFavorites == null && FirebaseAuth.instance.currentUser == null) {
+      savedFavorites = prefs.getStringList('favorite_song_ids') ?? const <String>[];
+      await prefs.setStringList(_favoriteStorageKey, savedFavorites);
+    }
+    if (!mounted) return;
     setState(() {
       favoriteSongIds
         ..clear()
-        ..addAll(prefs.getStringList('favorite_song_ids') ?? const <String>[]);
+        ..addAll(savedFavorites ?? const <String>[]);
     });
   }
 
@@ -272,7 +281,7 @@ class _MainScreenState extends State<MainScreen> {
       }
     });
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('favorite_song_ids', favoriteSongIds.toList());
+    await prefs.setStringList(_favoriteStorageKey, favoriteSongIds.toList());
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(wasFavorite ? 'از علاقه‌مندی‌ها حذف شد.' : 'به علاقه‌مندی‌ها اضافه شد.')),
