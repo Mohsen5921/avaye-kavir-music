@@ -876,6 +876,152 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  Future<void> _playNextSong() async {
+    if (songs.isEmpty || !hasActiveSong) return;
+    final nextIndex = (selectedSong + 1) % songs.length;
+    await _toggleSong(nextIndex);
+  }
+
+  Future<void> _playPreviousSong() async {
+    if (songs.isEmpty || !hasActiveSong) return;
+    if (player.position > const Duration(seconds: 3)) {
+      await player.seek(Duration.zero);
+      return;
+    }
+    final previousIndex = selectedSong == 0 ? songs.length - 1 : selectedSong - 1;
+    await _toggleSong(previousIndex);
+  }
+
+  Future<void> _stopMiniPlayer() async {
+    await player.pause();
+    await player.seek(Duration.zero);
+  }
+
+  Future<void> _closeMiniPlayer() async {
+    await player.stop();
+    if (mounted) setState(() => hasActiveSong = false);
+  }
+
+  Widget _buildMiniPlayer() {
+    final currentSong = songs.isNotEmpty && selectedSong < songs.length
+        ? songs[selectedSong]
+        : null;
+    if (currentSong == null) return const SizedBox.shrink();
+
+    return Material(
+      color: const Color(0xFF17140F),
+      child: InkWell(
+        onTap: _showFullPlayer,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: gold.withValues(alpha: .55))),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF282015), Color(0xFF111111)],
+              begin: Alignment.centerRight,
+              end: Alignment.centerLeft,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: SizedBox(
+                      width: 43,
+                      height: 43,
+                      child: currentSong.coverUrl != null && currentSong.coverUrl!.isNotEmpty
+                          ? Image.network(currentSong.coverUrl!, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const ColoredBox(
+                                color: Color(0xFF302719),
+                                child: Icon(Icons.music_note, color: gold),
+                              ))
+                          : const ColoredBox(
+                              color: Color(0xFF302719),
+                              child: Icon(Icons.music_note, color: gold),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(currentSong.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 3),
+                        Text(currentSong.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: muted, fontSize: 10)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'آهنگ قبلی',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _playPreviousSong,
+                    icon: const Icon(Icons.skip_previous_rounded, color: gold, size: 25),
+                  ),
+                  StreamBuilder<PlayerState>(
+                    stream: player.playerStateStream,
+                    initialData: player.playerState,
+                    builder: (context, snapshot) {
+                      final playing = snapshot.data?.playing ?? false;
+                      return IconButton(
+                        tooltip: playing ? 'مکث' : 'ادامه پخش',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _togglePlayback,
+                        icon: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                          color: gold, size: 31),
+                      );
+                    },
+                  ),
+                  IconButton(
+                    tooltip: 'آهنگ بعدی',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _playNextSong,
+                    icon: const Icon(Icons.skip_next_rounded, color: gold, size: 25),
+                  ),
+                  IconButton(
+                    tooltip: 'توقف آهنگ',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _stopMiniPlayer,
+                    icon: const Icon(Icons.stop_circle_outlined, color: Colors.white70, size: 23),
+                  ),
+                  IconButton(
+                    tooltip: 'بستن و قطع پخش',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _closeMiniPlayer,
+                    icon: const Icon(Icons.close, color: Colors.redAccent, size: 22),
+                  ),
+                ],
+              ),
+              StreamBuilder<Duration>(
+                stream: player.positionStream,
+                initialData: player.position,
+                builder: (context, snapshot) {
+                  final duration = player.duration ?? Duration.zero;
+                  final max = duration.inMilliseconds > 0 ? duration.inMilliseconds.toDouble() : 1.0;
+                  final value = (snapshot.data ?? Duration.zero).inMilliseconds.toDouble().clamp(0.0, max);
+                  return SizedBox(
+                    height: 3,
+                    child: LinearProgressIndicator(
+                      value: duration.inMilliseconds > 0 ? value / max : 0,
+                      backgroundColor: Colors.white12,
+                      valueColor: const AlwaysStoppedAnimation<Color>(gold),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _showLyrics(Song song) async {
     final lyrics = song.lyrics.trim();
     if (lyrics.isEmpty) return;
@@ -1110,17 +1256,23 @@ class _MainScreenState extends State<MainScreen> {
         body: SafeArea(
           child: IndexedStack(index: selectedTab, children: pages),
         ),
-        bottomNavigationBar: NavigationBar(
-          backgroundColor: const Color(0xFF171717),
-          indicatorColor: gold.withValues(alpha: .16),
-          selectedIndex: selectedTab.clamp(0, 4),
-          onDestinationSelected: (index) => setState(() => selectedTab = index),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
-            NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'آهنگ‌ها'),
-            NavigationDestination(icon: Icon(Icons.video_library_outlined), selectedIcon: Icon(Icons.video_library), label: 'ویدئو'),
-            NavigationDestination(icon: Icon(Icons.event_available_outlined), selectedIcon: Icon(Icons.event_available), label: 'رزرو'),
-            NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'حساب'),
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (hasActiveSong) _buildMiniPlayer(),
+            NavigationBar(
+              backgroundColor: const Color(0xFF171717),
+              indicatorColor: gold.withValues(alpha: .16),
+              selectedIndex: selectedTab.clamp(0, 4),
+              onDestinationSelected: (index) => setState(() => selectedTab = index),
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
+                NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'آهنگ‌ها'),
+                NavigationDestination(icon: Icon(Icons.video_library_outlined), selectedIcon: Icon(Icons.video_library), label: 'ویدئو'),
+                NavigationDestination(icon: Icon(Icons.event_available_outlined), selectedIcon: Icon(Icons.event_available), label: 'رزرو'),
+                NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'حساب'),
+              ],
+            ),
           ],
         ),
         ),
