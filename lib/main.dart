@@ -829,6 +829,65 @@ class _MainScreenState extends State<MainScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
           children: [
+        Container(
+          height: 142,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(23),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF624825), Color(0xFF302316), Color(0xFF17130F)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            border: Border.all(color: gold.withValues(alpha: .48)),
+            boxShadow: [BoxShadow(color: gold.withValues(alpha: .10), blurRadius: 18, offset: const Offset(0, 6))],
+          ),
+          child: Stack(
+            children: [
+              Positioned(left: 2, top: 0, child: Icon(Icons.nightlight_round, color: gold.withValues(alpha: .18), size: 78)),
+              Positioned(left: 28, bottom: 1, child: Icon(Icons.graphic_eq_rounded, color: gold.withValues(alpha: .20), size: 58)),
+              Row(
+                children: [
+                  Container(
+                    width: 68,
+                    height: 68,
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.black.withValues(alpha: .35),
+                      border: Border.all(color: gold.withValues(alpha: .75), width: 1.3),
+                    ),
+                    child: ClipOval(
+                      child: Image.asset(
+                        'assets/images/avaye_kavir_logo.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.music_note_rounded, color: gold, size: 34),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('به دنیای آوای کویر خوش آمدید', maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 7),
+                        Text(homeBannerSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.5)),
+                        const SizedBox(height: 7),
+                        const Text('حال‌وهوای موسیقی در سکوت کویر', style: TextStyle(color: Colors.white54, fontSize: 10)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (songs.isNotEmpty) _homeFeaturedCard(),
         if (homeBanners.isNotEmpty)
           Column(
             children: [
@@ -886,15 +945,14 @@ class _MainScreenState extends State<MainScreen> {
               ],
             ],
           ),
-        const SizedBox(height: 23),
-        const SizedBox(height: 22),
+        const SizedBox(height: 14),
         GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           crossAxisSpacing: 10,
           mainAxisSpacing: 10,
-          childAspectRatio: 1.9,
+          childAspectRatio: 2.25,
           children: [
             _homeMenuTile(Icons.music_note_rounded, 'آهنگ‌ها', () {
               setState(() { selectedTab = 1; showFavoritesOnly = false; });
@@ -975,6 +1033,60 @@ class _MainScreenState extends State<MainScreen> {
     ],
   );
 
+  Widget _homeFeaturedCard() {
+    final featured = popularSongs.isNotEmpty ? popularSongs.first : songs.first;
+    final songIndex = songs.indexWhere((item) => item.id == featured.id);
+    return InkWell(
+      onTap: songIndex < 0 ? null : () => _openSong(songIndex),
+      borderRadius: BorderRadius.circular(19),
+      child: Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: const Color(0xFF211B13).withValues(alpha: .96),
+          borderRadius: BorderRadius.circular(19),
+          border: Border.all(color: gold.withValues(alpha: .42)),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(13),
+              child: SizedBox(
+                width: 66,
+                height: 66,
+                child: featured.coverUrl != null && featured.coverUrl!.isNotEmpty
+                    ? Image.network(featured.coverUrl!, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => _homeSongPlaceholder())
+                    : _homeSongPlaceholder(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('پیشنهاد شنیدنی', style: TextStyle(color: gold, fontSize: 10, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 5),
+                  Text(featured.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 3),
+                  Text(featured.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: muted, fontSize: 10)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 38,
+              height: 38,
+              decoration: const BoxDecoration(color: gold, shape: BoxShape.circle),
+              child: const Icon(Icons.play_arrow_rounded, color: Colors.black, size: 25),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _homeSongCard(Song song) {
     final songIndex = songs.indexWhere((item) => item.id == song.id);
     return InkWell(
@@ -1038,13 +1150,13 @@ class _MainScreenState extends State<MainScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: gold, size: 24),
-              const SizedBox(height: 4),
+              Icon(icon, color: gold, size: 20),
+              const SizedBox(height: 3),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(title, textAlign: TextAlign.center, maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
