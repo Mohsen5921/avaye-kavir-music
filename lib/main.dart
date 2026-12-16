@@ -74,6 +74,7 @@ class _MainScreenState extends State<MainScreen> {
   int selectedSong = 0;
   late final AudioPlayer player;
   late final StreamSubscription<PlayerState> playerStateSubscription;
+  late final StreamSubscription<User?> authStateSubscription;
 
   final catalogService = MusicCatalogService();
   final downloadService = SongDownloadService();
@@ -104,6 +105,11 @@ class _MainScreenState extends State<MainScreen> {
     player = AudioPlayer();
     playerStateSubscription = player.playerStateStream.listen((state) {
       if (mounted) setState(() => isPlaying = state.playing);
+    });
+    authStateSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
+      if (!mounted) return;
+      _loadPlayHistory();
+      _loadPlaylists();
     });
     _loadCatalog();
     _loadFavorites();
@@ -406,6 +412,7 @@ class _MainScreenState extends State<MainScreen> {
     bannerTimer?.cancel();
     bannerPageController.dispose();
     playerStateSubscription.cancel();
+    authStateSubscription.cancel();
     catalogService.close();
     downloadService.close();
     player.dispose();
