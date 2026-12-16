@@ -125,6 +125,128 @@ jobs:
           path.write_text(manifest)
           PY
 
+      - name: Add Maven Central mirror for reliable dependency downloads
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/settings.gradle.kts")
+          text = path.read_text()
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
+          # Add the mirror to both plugin and dependency repositories, before mavenCentral().
+          updated, count = re.subn(
+              r'(?m)^(\s*)mavenCentral\(\)\s*        run: flutter pub get
+
+      - name: Force Android library compile SDK 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
+          changed = []
+          for path in root.glob("*/android/build.gradle*"):
+              content = path.read_text()
+              updated, count = re.subn(
+                  r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)(?:flutter\.compileSdkVersion|[0-9]+)',
+                  r'\g<1>36',
+                  content
+              )
+              if count:
+                  path.write_text(updated)
+                  changed.append(str(path))
+          print("Updated Android plugin compileSdk in:", changed)
+          if not changed:
+              raise SystemExit("No Android plugin compileSdk declarations were updated")
+          PY
+
+      - name: Configure stable release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle.kts")
+          content = path.read_text()
+          signing = """
+              signingConfigs {
+                  create("release") {
+                      storeFile = file("upload-keystore.jks")
+                      storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+          """
+          if "signingConfigs {" not in content:
+              content = content.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
+          content = content.replace(
+              'signingConfig = signingConfigs.getByName("debug")',
+              'signingConfig = signingConfigs.getByName("release")'
+          )
+          path.write_text(content)
+          PY
+
+      - name: Validate release signing key
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -e
+          test -s android/app/upload-keystore.jks
+          echo "Checking keystore password and available aliases..."
+          keytool -list -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD"
+          echo "Checking private-key alias and key password..."
+          keytool -certreq -alias "$ANDROID_KEY_ALIAS" \
+            -keystore android/app/upload-keystore.jks \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -keypass "$ANDROID_KEY_PASSWORD" \
+            -file /tmp/avaye-kavir-key-check.csr
+          echo "Release signing key and passwords validated."
+          echo "Release certificate SHA-1 fingerprint:"
+          keytool -list -v -alias "$ANDROID_KEY_ALIAS" -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA-1:"
+
+      - name: Build release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: flutter build apk --release
+
+      - name: Package WordPress plugin
+        run: |
+          mkdir -p build/plugin-package
+          cd wordpress-plugin
+          zip -r ../build/plugin-package/avaye-kavir-music-library.zip avaye-kavir-music-library
+
+      - name: Upload WordPress plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: avaye-kavir-wordpress-plugin
+          path: build/plugin-package/avaye-kavir-music-library.zip
+          if-no-files-found: error
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: avaye-kavir-android
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+,
+              lambda match: match.group(1) + mirror + "\\n" + match.group(0),
+              text
+          )
+          if count < 2:
+              raise SystemExit(f"Expected at least 2 mavenCentral() repositories, found {count}; settings file left unchanged")
+          path.write_text(updated)
+          print(f"Added Google-hosted Maven Central mirror to {count} repositories.")
+          PY
+
       - name: Install dependencies
         run: flutter pub get
 
