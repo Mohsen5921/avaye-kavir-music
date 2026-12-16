@@ -181,7 +181,7 @@ class _MainScreenState extends State<MainScreen> {
             backgroundColor: const Color(0xFF242019),
             title: const Text('نسخه جدید آوای کویر آماده است', style: TextStyle(color: gold)),
             content: Text(
-              'نسخه نصب‌شده: ${info.version} (ساخت ${info.buildNumber})\\nنسخه جدید: $latestVersion',
+              'نسخه نصب‌شده: ${info.version} (ساخت ${info.buildNumber})\nنسخه جدید: $latestVersion',
               style: const TextStyle(color: Colors.white),
             ),
             actions: [
