@@ -578,6 +578,7 @@ final class Avaye_Kavir_Music_Library {
                 'audio_url' => esc_url_raw($audio_url),
                 'cover_url' => get_the_post_thumbnail_url($post, 'large') ?: null,
                 'play_count' => (int) get_post_meta($post->ID, '_avk_play_count', true),
+                'lyrics' => (string) get_post_meta($post->ID, '_avk_lyrics', true),
             );
         }
 
