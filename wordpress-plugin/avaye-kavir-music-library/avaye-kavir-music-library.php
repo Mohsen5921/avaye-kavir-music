@@ -27,6 +27,111 @@ final class Avaye_Kavir_Music_Library {
         add_action('add_meta_boxes', array($this, 'add_video_meta_boxes'));
         add_action('save_post_' . self::VIDEO_POST_TYPE, array($this, 'save_video'), 10, 2);
         add_action('rest_api_init', array($this, 'register_routes'));
+        add_action('transition_post_status', array($this, 'notify_new_track'), 10, 3);
+    }
+
+    /**
+     * Send a Firebase Cloud Messaging notification when a track is first published.
+     * The service-account JSON must live outside the public web root. Define
+     * AVK_FIREBASE_SERVICE_ACCOUNT_PATH in wp-config.php with its absolute path.
+     */
+    public function notify_new_track($new_status, $old_status, $post) {
+        if ($new_status !== 'publish' || $old_status === 'publish' || !($post instanceof WP_Post)) {
+            return;
+        }
+        if ($post->post_type !== self::POST_TYPE) {
+            return;
+        }
+        $audio_url = get_post_meta($post->ID, '_avk_audio_url', true);
+        if (!$audio_url) {
+            return;
+        }
+        $this->send_new_release_notification($post);
+    }
+
+    private function avk_base64url($value) {
+        return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
+    }
+
+    private function avk_firebase_access_token($service_account) {
+        $cached = get_transient('avk_fcm_access_token');
+        if (is_array($cached) && !empty($cached['token'])) {
+            return $cached['token'];
+        }
+        if (empty($service_account['client_email']) || empty($service_account['private_key'])) {
+            return new WP_Error('avk_fcm_credentials', 'Firebase service-account credentials are incomplete.');
+        }
+        $now = time();
+        $header = $this->avk_base64url(wp_json_encode(array('alg' => 'RS256', 'typ' => 'JWT')));
+        $claims = $this->avk_base64url(wp_json_encode(array(
+            'iss' => $service_account['client_email'],
+            'scope' => 'https://www.googleapis.com/auth/firebase.messaging',
+            'aud' => 'https://oauth2.googleapis.com/token',
+            'iat' => $now,
+            'exp' => $now + 3600,
+        )));
+        $unsigned = $header . '.' . $claims;
+        $signature = '';
+        $key = openssl_pkey_get_private($service_account['private_key']);
+        if (!$key || !openssl_sign($unsigned, $signature, $key, OPENSSL_ALGO_SHA256)) {
+            return new WP_Error('avk_fcm_signing', 'Could not sign Firebase authentication request.');
+        }
+        $assertion = $unsigned . '.' . $this->avk_base64url($signature);
+        $response = wp_remote_post('https://oauth2.googleapis.com/token', array(
+            'timeout' => 20,
+            'headers' => array('Content-Type' => 'application/x-www-form-urlencoded'),
+            'body' => array(
+                'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+                'assertion' => $assertion,
+            ),
+        ));
+        if (is_wp_error($response)) {
+            return $response;
+        }
+        $body = json_decode(wp_remote_retrieve_body($response), true);
+        $token = is_array($body) ? (string) ($body['access_token'] ?? '') : '';
+        if (!$token) {
+            return new WP_Error('avk_fcm_token', 'Firebase did not return an access token.');
+        }
+        set_transient('avk_fcm_access_token', array('token' => $token), 3300);
+        return $token;
+    }
+
+    private function send_new_release_notification($post) {
+        if (!defined('AVK_FIREBASE_SERVICE_ACCOUNT_PATH') || !is_readable(AVK_FIREBASE_SERVICE_ACCOUNT_PATH)) {
+            return;
+        }
+        $service_account = json_decode(file_get_contents(AVK_FIREBASE_SERVICE_ACCOUNT_PATH), true);
+        if (!is_array($service_account) || empty($service_account['project_id'])) {
+            return;
+        }
+        $token = $this->avk_firebase_access_token($service_account);
+        if (is_wp_error($token)) {
+            error_log('Avaye Kavir FCM: ' . $token->get_error_message());
+            return;
+        }
+        $title = sanitize_text_field(get_the_title($post));
+        $artist = sanitize_text_field((string) get_post_meta($post->ID, '_avk_artist', true));
+        $body = $artist ? 'آهنگ تازه از ' . $artist : 'یک آهنگ تازه به کتابخانه اضافه شد.';
+        $url = 'https://fcm.googleapis.com/v1/projects/' . rawurlencode($service_account['project_id']) . '/messages:send';
+        $response = wp_remote_post($url, array(
+            'timeout' => 20,
+            'headers' => array(
+                'Authorization' => 'Bearer ' . $token,
+                'Content-Type' => 'application/json',
+            ),
+            'body' => wp_json_encode(array(
+                'message' => array(
+                    'topic' => 'avaye-kavir-new-releases',
+                    'notification' => array('title' => $title, 'body' => $body),
+                    'data' => array('type' => 'new_release', 'track_id' => (string) $post->ID),
+                    'android' => array('priority' => 'high'),
+                ),
+            )),
+        ));
+        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) < 200 || wp_remote_retrieve_response_code($response) >= 300) {
+            error_log('Avaye Kavir FCM: notification delivery failed.');
+        }
     }
 
     public function register_post_type() {
