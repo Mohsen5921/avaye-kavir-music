@@ -16,6 +16,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:audio_service/audio_service.dart';
 import 'services/avaye_kavir_audio_handler.dart';
 import 'data/music_catalog_service.dart';
@@ -37,17 +38,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
   FirebaseMessaging.onBackgroundMessage(avkFirebaseMessagingBackgroundHandler);
-  try {
-    final messaging = FirebaseMessaging.instance;
-    await messaging.requestPermission(alert: true, badge: true, sound: true);
-    await messaging.subscribeToTopic('avaye-kavir-new-releases');
-  } catch (_) {
-    // Notifications are optional; never prevent the music player from starting.
-  }
   avayeKavirAudioHandler = await AudioService.init<AvayeKavirAudioHandler>(
     builder: AvayeKavirAudioHandler.new,
     config: const AudioServiceConfig(
-      androidNotificationChannelId: 'ir.avakv.music.audio.v3',
+      androidNotificationChannelId: 'ir.avkav.music.audio.v3',
       androidNotificationChannelName: 'پخش موسیقی آوای کویر',
       androidNotificationChannelDescription: 'نمایش آهنگ در حال پخش و کنترل‌های موسیقی',
       androidNotificationIcon: 'drawable/avk_notification',
@@ -56,6 +50,18 @@ Future<void> main() async {
     ),
   );
   runApp(const AvayeKavirApp());
+  // Push setup is optional; do not make the user wait for it before the app opens.
+  unawaited(_configurePushMessaging());
+}
+
+Future<void> _configurePushMessaging() async {
+  try {
+    final messaging = FirebaseMessaging.instance;
+    await messaging.requestPermission(alert: true, badge: true, sound: true);
+    await messaging.subscribeToTopic('avaye-kavir-new-releases');
+  } catch (_) {
+    // Notifications are optional.
+  }
 }
 
 const gold = Color(0xFFD6AD62);
@@ -373,23 +379,42 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  void _applyHomeConfig(Map<String, dynamic> config) {
+    if (!mounted) return;
+    setState(() {
+      homeBannerTitle = (config['banner_title'] ?? 'آوای کویر').toString();
+      homeBannerSubtitle = (config['banner_subtitle'] ?? 'موسیقی برای لحظه‌های ماندگار').toString();
+      homeBannerImage = (config['banner_image'] ?? '').toString();
+      homeBanners = List<Map<String, dynamic>>.from(config['banners'] ?? const []);
+      if (homeBanners.isEmpty && homeBannerImage.isNotEmpty) {
+        homeBanners = [{'id': 'legacy-banner', 'image_url': homeBannerImage, 'link_url': '', 'interval_seconds': 5}];
+      }
+      currentBannerIndex = 0;
+      homeCategories = List<Map<String, dynamic>>.from(config['categories'] ?? const []);
+    });
+    _scheduleNextBanner();
+  }
+
   Future<void> _loadHomeConfig() async {
+    final prefs = await SharedPreferences.getInstance();
+    // Show the last successful banner configuration immediately on app startup.
+    final cachedConfig = prefs.getString('avk_home_config_cache');
+    if (cachedConfig != null && cachedConfig.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(cachedConfig);
+        if (decoded is Map<String, dynamic>) _applyHomeConfig(decoded);
+      } catch (_) {}
+    }
+
+    // Refresh in the background and keep the cache ready for the next launch.
     try {
       final config = await WordPressApiService.instance.publicHomeConfig();
       if (!mounted) return;
-      setState(() {
-        homeBannerTitle = (config['banner_title'] ?? 'آوای کویر').toString();
-        homeBannerSubtitle = (config['banner_subtitle'] ?? 'موسیقی برای لحظه‌های ماندگار').toString();
-        homeBannerImage = (config['banner_image'] ?? '').toString();
-        homeBanners = List<Map<String, dynamic>>.from(config['banners'] ?? const []);
-        if (homeBanners.isEmpty && homeBannerImage.isNotEmpty) {
-          homeBanners = [{'id': 'legacy-banner', 'image_url': homeBannerImage, 'link_url': '', 'interval_seconds': 5}];
-        }
-        currentBannerIndex = 0;
-        homeCategories = List<Map<String, dynamic>>.from(config['categories'] ?? const []);
-      });
-      _scheduleNextBanner();
-    } catch (_) {}
+      _applyHomeConfig(config);
+      unawaited(prefs.setString('avk_home_config_cache', jsonEncode(config)));
+    } catch (_) {
+      // Keep showing the last cached banners when the site is slow or offline.
+    }
   }
 
   void _scheduleNextBanner() {
@@ -1429,8 +1454,15 @@ class _MainScreenState extends State<MainScreen> {
                         fit: StackFit.expand,
                         children: [
                           if (imageUrl.isNotEmpty)
-                            Image.network(imageUrl, fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                            CachedNetworkImage(
+                              imageUrl: imageUrl,
+                              fit: BoxFit.cover,
+                              fadeInDuration: Duration.zero,
+                              placeholder: (_, __) => const SizedBox.expand(
+                                child: ColoredBox(color: Color(0xFF302719)),
+                              ),
+                              errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                            ),
                         ],
                       ),
                     );
