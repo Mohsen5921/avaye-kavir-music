@@ -207,36 +207,103 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _downloadAndInstallUpdate(String apkUrl) async {
     bool dialogOpen = true;
+    int downloadedBytes = 0;
+    int totalBytes = 0;
+    StateSetter? updateProgressDialog;
+    final client = http.Client();
+    IOSink? fileSink;
+
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => const AlertDialog(
-        backgroundColor: Color(0xFF242019),
-        content: Row(children: [
-          SizedBox(width: 26, height: 26, child: CircularProgressIndicator(color: gold, strokeWidth: 3)),
-          SizedBox(width: 18),
-          Expanded(child: Text('در حال دریافت فایل نصب نسخه جدید...', style: TextStyle(color: Colors.white))),
-        ]),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          updateProgressDialog = setDialogState;
+          final progress = totalBytes > 0
+              ? (downloadedBytes / totalBytes).clamp(0.0, 1.0)
+              : null;
+          final percent = progress == null ? '' : ' ${(progress * 100).round()}٪';
+          final downloadedMb = downloadedBytes / (1024 * 1024);
+          final totalMb = totalBytes / (1024 * 1024);
+          return AlertDialog(
+            backgroundColor: const Color(0xFF242019),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('در حال دریافت نسخه جدید آوای کویر', style: TextStyle(color: Colors.white)),
+                const SizedBox(height: 18),
+                LinearProgressIndicator(value: progress, color: gold, backgroundColor: Colors.white24),
+                const SizedBox(height: 12),
+                Text(
+                  totalBytes > 0
+                      ? '${downloadedMb.toStringAsFixed(1)} از ${totalMb.toStringAsFixed(1)} مگابایت$percent'
+                      : '${downloadedMb.toStringAsFixed(1)} مگابایت دریافت شده',
+                  style: const TextStyle(color: Colors.white70),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
+
     try {
-      final response = await http.get(Uri.parse(apkUrl)).timeout(const Duration(minutes: 5));
-      if (response.statusCode != 200 || response.bodyBytes.isEmpty) throw HttpException('دریافت فایل نصب ناموفق بود.');
+      final request = http.Request('GET', Uri.parse(apkUrl));
+      final response = await client.send(request).timeout(const Duration(minutes: 5));
+      if (response.statusCode != 200) {
+        throw HttpException('دریافت فایل نصب ناموفق بود.');
+      }
+
+      totalBytes = response.contentLength ?? 0;
       final directory = await getTemporaryDirectory();
       final apkFile = File('${directory.path}/avaye-kavir-update.apk');
-      await apkFile.writeAsBytes(response.bodyBytes, flush: true);
+      fileSink = apkFile.openWrite();
+
+      await for (final chunk in response.stream) {
+        fileSink.add(chunk);
+        downloadedBytes += chunk.length;
+        if (dialogOpen && updateProgressDialog != null) {
+          updateProgressDialog!(() {});
+        }
+      }
+      await fileSink.flush();
+      await fileSink.close();
+      fileSink = null;
+
+      if (downloadedBytes == 0) {
+        throw HttpException('فایل نصب خالی است.');
+      }
       if (!mounted) return;
-      if (dialogOpen) { Navigator.of(context, rootNavigator: true).pop(); dialogOpen = false; }
+      if (dialogOpen) {
+        Navigator.of(context, rootNavigator: true).pop();
+        dialogOpen = false;
+      }
       final result = await OpenFilex.open(apkFile.path);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فایل دریافت شد. اگر پنجره نصب باز نشد، از تنظیمات اندروید اجازه نصب برنامه از این منبع را فعال کنید. ${result.message}'), duration: const Duration(seconds: 7)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('فایل دریافت شد. اگر پنجره نصب باز نشد، از تنظیمات اندروید اجازه نصب برنامه از این منبع را فعال کنید. ${result.message}'),
+          duration: const Duration(seconds: 7),
+        ),
+      );
     } catch (_) {
       if (mounted) {
-        if (dialogOpen) { Navigator.of(context, rootNavigator: true).pop(); dialogOpen = false; }
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('دانلود یا باز کردن فایل نصب ناموفق بود؛ اینترنت و فضای خالی گوشی را بررسی کنید.')));
+        if (dialogOpen) {
+          Navigator.of(context, rootNavigator: true).pop();
+          dialogOpen = false;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('دانلود یا باز کردن فایل نصب ناموفق بود؛ اینترنت و فضای خالی گوشی را بررسی کنید.')),
+        );
       }
+    } finally {
+      try {
+        await fileSink?.close();
+      } catch (_) {}
+      client.close();
     }
   }
+
   Future<void> _loadHomeConfig() async {
     try {
       final config = await WordPressApiService.instance.publicHomeConfig();
