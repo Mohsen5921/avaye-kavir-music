@@ -722,7 +722,7 @@ class _MainScreenState extends State<MainScreen> {
           physics: const NeverScrollableScrollPhysics(),
           crossAxisSpacing: 10,
           mainAxisSpacing: 10,
-          childAspectRatio: 1.65,
+          childAspectRatio: 1.9,
           children: [
             _homeMenuTile(Icons.music_note_rounded, 'آهنگ‌ها', () {
               setState(() { selectedTab = 1; showFavoritesOnly = false; });
@@ -858,21 +858,21 @@ class _MainScreenState extends State<MainScreen> {
           decoration: BoxDecoration(
             color: const Color(0xFF1B1B1B),
             borderRadius: BorderRadius.circular(17),
-            border: Border.all(color: gold.withValues(alpha: .30), width: 1),
+            border: Border.all(color: gold.withValues(alpha: .58), width: 1.2),
             boxShadow: [
-              BoxShadow(color: Colors.black.withValues(alpha: .24), blurRadius: 10, offset: const Offset(0, 4)),
+              BoxShadow(color: gold.withValues(alpha: .08), blurRadius: 7, offset: const Offset(0, 3)),
             ],
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: gold, size: 29),
-              const SizedBox(height: 7),
+              Icon(icon, color: gold, size: 24),
+              const SizedBox(height: 4),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(title, textAlign: TextAlign.center, maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
