@@ -88,7 +88,139 @@ class AvayeKavirApp extends StatelessWidget {
         ),
         fontFamily: 'Roboto',
       ),
-      home: const MainScreen(),
+      home: const StartupSplashScreen(),
+    );
+  }
+}
+
+class StartupSplashScreen extends StatefulWidget {
+  const StartupSplashScreen({super.key});
+
+  @override
+  State<StartupSplashScreen> createState() => _StartupSplashScreenState();
+}
+
+class _StartupSplashScreenState extends State<StartupSplashScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+  late final Animation<double> _fade;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    )..forward();
+    _scale = Tween<double>(begin: 0.88, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
+    );
+    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
+    Future<void>.delayed(const Duration(milliseconds: 1700), () {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => const MainScreen(),
+          transitionDuration: const Duration(milliseconds: 350),
+          transitionsBuilder: (_, animation, __, child) =>
+              FadeTransition(opacity: animation, child: child),
+        ),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, -0.15),
+            radius: 1.15,
+            colors: [Color(0xFF332719), Color(0xFF17130F), Color(0xFF080808)],
+            stops: [0, 0.52, 1],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: FadeTransition(
+              opacity: _fade,
+              child: ScaleTransition(
+                scale: _scale,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 184,
+                      height: 184,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: gold.withValues(alpha: 0.55), width: 1.2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: gold.withValues(alpha: 0.16),
+                            blurRadius: 34,
+                            spreadRadius: 3,
+                          ),
+                        ],
+                      ),
+                      child: ClipOval(
+                        child: Image.asset(
+                          'assets/images/avaye_kavir_logo.jpg',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.music_note_rounded,
+                            color: gold,
+                            size: 92,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 25),
+                    const Text(
+                      'آوای کویر',
+                      style: TextStyle(
+                        color: gold,
+                        fontSize: 31,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    const Text(
+                      'موسیقی برای لحظه‌های ماندگار',
+                      style: TextStyle(color: Color(0xFFCEB98F), fontSize: 13),
+                    ),
+                    const SizedBox(height: 42),
+                    const SizedBox(
+                      width: 118,
+                      child: LinearProgressIndicator(
+                        minHeight: 2.5,
+                        backgroundColor: Color(0xFF55432A),
+                        color: gold,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'در حال آماده‌سازی...',
+                      style: TextStyle(color: Colors.white54, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
