@@ -9,6 +9,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -155,8 +156,61 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _openAppUpdates() async {
-    final uri = Uri.parse('https://github.com/Mohsen5921/avaye-kavir-music/releases/latest');
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    const releasesUrl = 'https://github.com/Mohsen5921/avaye-kavir-music/releases/latest';
+    try {
+      final response = await http
+          .get(
+            Uri.parse('https://api.github.com/repos/Mohsen5921/avaye-kavir-music/releases/latest'),
+            headers: const {'Accept': 'application/vnd.github+json'},
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) throw Exception('release lookup failed');
+
+      final release = jsonDecode(response.body) as Map<String, dynamic>;
+      final tag = (release['tag_name'] ?? '').toString();
+      final latestBuild = int.tryParse(tag.replaceFirst('avk-build-', ''));
+      final info = await PackageInfo.fromPlatform();
+      final currentBuild = int.tryParse(info.buildNumber) ?? 0;
+      if (!mounted) return;
+
+      if (latestBuild != null && latestBuild > currentBuild) {
+        final latestVersion = (release['name'] ?? tag).toString();
+        final shouldOpen = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: const Color(0xFF242019),
+            title: const Text('نسخه جدید آوای کویر آماده است', style: TextStyle(color: gold)),
+            content: Text(
+              'نسخه نصب‌شده: ${info.version} (ساخت ${info.buildNumber})\\nنسخه جدید: $latestVersion',
+              style: const TextStyle(color: Colors.white),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('بعداً'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('دریافت نسخه جدید'),
+              ),
+            ],
+          ),
+        );
+        if (shouldOpen == true) {
+          await launchUrl(Uri.parse(releasesUrl), mode: LaunchMode.externalApplication);
+        }
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('برنامه شما به‌روز است.')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('بررسی خودکار ممکن نشد؛ صفحه دریافت نسخه‌ها باز می‌شود.')),
+      );
+      await launchUrl(Uri.parse(releasesUrl), mode: LaunchMode.externalApplication);
+    }
   }
 
   Future<void> _loadHomeConfig() async {
