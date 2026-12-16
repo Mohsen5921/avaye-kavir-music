@@ -887,7 +887,6 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        if (songs.isNotEmpty) _homeFeaturedCard(),
         if (homeBanners.isNotEmpty)
           Column(
             children: [
@@ -945,6 +944,10 @@ class _MainScreenState extends State<MainScreen> {
               ],
             ],
           ),
+        if (songs.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _homeFeaturedCard(),
+        ],
         const SizedBox(height: 14),
         GridView.count(
           crossAxisCount: 2,
@@ -968,6 +971,7 @@ class _MainScreenState extends State<MainScreen> {
             }),
             _homeMenuTile(Icons.queue_music_rounded, 'پلی‌لیست من', () {
               setState(() { selectedTab = 1; showFavoritesOnly = false; showPlaylistsOnly = true; });
+              if (FirebaseAuth.instance.currentUser != null) _loadPlaylists();
             }),
             _homeMenuTile(Icons.favorite_rounded, 'علاقه‌مندی‌ها', () {
               setState(() { selectedTab = 1; showFavoritesOnly = true; });
@@ -1215,7 +1219,10 @@ class _MainScreenState extends State<MainScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => setState(() { showPlaylistsOnly = true; showFavoritesOnly = false; }),
+                onPressed: () {
+                  setState(() { showPlaylistsOnly = true; showFavoritesOnly = false; });
+                  if (FirebaseAuth.instance.currentUser != null) _loadPlaylists();
+                },
                 icon: const Icon(Icons.queue_music),
                 label: const Text('پلی‌لیست‌های من'),
               ),
@@ -1224,21 +1231,49 @@ class _MainScreenState extends State<MainScreen> {
         ),
         if (showPlaylistsOnly) ...[
           const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton.icon(
-              onPressed: _createPlaylist,
-              icon: const Icon(Icons.add),
-              label: const Text('ساخت پلی‌لیست'),
-              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black),
-            ),
-          ),
-          const SizedBox(height: 8),
           if (FirebaseAuth.instance.currentUser == null)
-            const Text('برای ساخت و نگهداری پلی‌لیست شخصی، ابتدا وارد حساب کاربری شوید.', style: TextStyle(color: muted))
-          else if (playlists.isEmpty)
-            const Text('هنوز پلی‌لیستی نساخته‌اید.', style: TextStyle(color: muted))
-          else
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: gold.withValues(alpha: .30)),
+              ),
+              child: Column(
+                children: [
+                  const Icon(Icons.lock_outline_rounded, color: gold, size: 38),
+                  const SizedBox(height: 10),
+                  const Text('ورود به حساب کاربری لازم است', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const SizedBox(height: 7),
+                  const Text(
+                    'برای ساخت و مشاهده پلی‌لیست‌های شخصی، ابتدا وارد حساب شوید یا ثبت‌نام کنید.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: muted, height: 1.6),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () => setState(() => selectedTab = 4),
+                    icon: const Icon(Icons.person_outline),
+                    label: const Text('ورود / ثبت‌نام'),
+                    style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: _createPlaylist,
+                icon: const Icon(Icons.add),
+                label: const Text('ساخت پلی‌لیست'),
+                style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black),
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (playlists.isEmpty)
+              const Text('هنوز پلی‌لیستی نساخته‌اید.', style: TextStyle(color: muted))
+            else
             ...playlists.map((playlist) {
               final ids = List<String>.from(playlist['song_ids'] ?? const []);
               final playlistSongs = songs.where((song) => ids.contains(song.id)).toList();
@@ -1274,6 +1309,7 @@ class _MainScreenState extends State<MainScreen> {
                 ),
               );
             }),
+          ],
         ],
         const SizedBox(height: 14),
         Wrap(
