@@ -567,6 +567,37 @@ class _MainScreenState extends State<MainScreen> {
                           _refreshHome();
                         },
                       ),
+                      ListTile(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                        leading: const Icon(Icons.exit_to_app_rounded, color: gold),
+                        title: const Text('خروج از برنامه', style: TextStyle(color: Colors.white, fontSize: 13)),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          showDialog<void>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              backgroundColor: const Color(0xFF242019),
+                              title: const Text('خروج از آوای کویر', style: TextStyle(color: Colors.white)),
+                              content: const Text('آیا می‌خواهید از برنامه خارج شوید؟', style: TextStyle(color: Colors.white70)),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(dialogContext).pop(),
+                                  child: const Text('ادامه استفاده'),
+                                ),
+                                TextButton(
+                                  onPressed: () {
+                                    Navigator.of(dialogContext).pop();
+                                    player.pause();
+                                    SystemNavigator.pop();
+                                  },
+                                  child: const Text('خروج', style: TextStyle(color: gold)),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
