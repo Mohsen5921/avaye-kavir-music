@@ -16,7 +16,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:just_audio_background/just_audio_background.dart';
+import 'package:audio_service/audio_service.dart';
+import 'services/avaye_kavir_audio_handler.dart';
 import 'data/music_catalog_service.dart';
 import 'data/song_download_service.dart';
 import 'screens/video_library_screen.dart';
@@ -30,6 +31,8 @@ Future<void> avkFirebaseMessagingBackgroundHandler(RemoteMessage message) async 
   await Firebase.initializeApp();
 }
 
+late final AvayeKavirAudioHandler avayeKavirAudioHandler;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
@@ -41,13 +44,16 @@ Future<void> main() async {
   } catch (_) {
     // Notifications are optional; never prevent the music player from starting.
   }
-  await JustAudioBackground.init(
-    // Use a fresh channel ID so Android recreates the media notification channel.
-    androidNotificationChannelId: 'ir.avakv.music.audio.v2',
-    androidNotificationChannelName: 'پخش موسیقی آوای کویر',
-    androidNotificationChannelDescription: 'نمایش آهنگ در حال پخش و کنترل‌های موسیقی',
-    androidNotificationIcon: 'mipmap/ic_launcher',
-    androidNotificationOngoing: true,
+  avayeKavirAudioHandler = await AudioService.init<AvayeKavirAudioHandler>(
+    builder: AvayeKavirAudioHandler.new,
+    config: const AudioServiceConfig(
+      androidNotificationChannelId: 'ir.avakv.music.audio.v3',
+      androidNotificationChannelName: 'پخش موسیقی آوای کویر',
+      androidNotificationChannelDescription: 'نمایش آهنگ در حال پخش و کنترل‌های موسیقی',
+      androidNotificationIcon: 'mipmap/ic_launcher',
+      androidNotificationOngoing: true,
+      androidStopForegroundOnPause: false,
+    ),
   );
   runApp(const AvayeKavirApp());
 }
@@ -129,7 +135,7 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     _loadAppVersion();
-    player = AudioPlayer();
+    player = avayeKavirAudioHandler.player;
     notificationSubscription = FirebaseMessaging.onMessage.listen((message) {
       if (!mounted) return;
       final title = message.notification?.title ?? 'آهنگ تازه در آوای کویر';
@@ -672,7 +678,6 @@ class _MainScreenState extends State<MainScreen> {
     notificationSubscription.cancel();
     catalogService.close();
     downloadService.close();
-    player.dispose();
     super.dispose();
   }
 
@@ -703,6 +708,7 @@ class _MainScreenState extends State<MainScreen> {
           tag: mediaTag,
         ));
       }
+      avayeKavirAudioHandler.publishMediaItem(mediaTag);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
       await _recordPlayHistory(song);
       unawaited(catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}));
@@ -901,7 +907,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _closeMiniPlayer() async {
-    await player.stop();
+    await avayeKavirAudioHandler.stop();
     if (mounted) setState(() => hasActiveSong = false);
   }
 
