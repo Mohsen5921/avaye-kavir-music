@@ -51,7 +51,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
       _managerName = (result['name'] ?? 'مدیر آوای کویر').toString();
       await _refresh();
     } catch (e) {
-      if (mounted) _message('ورود انجام نشد: ' + e.toString());
+      if (mounted) _message('اطلاعات ورود صحیح نیست یا حساب شما دسترسی مدیریتی ندارد.');
     } finally { if (mounted) setState(() => _busy = false); }
   }
 
@@ -543,14 +543,14 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
   Widget _loginPage() => ListView(padding: const EdgeInsets.fromLTRB(22, 40, 22, 110), children: [
     const Icon(Icons.admin_panel_settings_outlined, color: _managerGold, size: 70),
     const SizedBox(height: 20),
-    const Text('ورود مدیر آوای کویر', textAlign: TextAlign.center, style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+    const Text('پنل مدیریت آوای کویر', textAlign: TextAlign.center, style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
     const SizedBox(height: 10),
-    const Text('با نام کاربری وردپرس و رمز اختصاصی برنامه (Application Password) وارد شوید.', textAlign: TextAlign.center, style: TextStyle(color: _managerMuted, height: 1.7)),
+    const Text('برای دسترسی به امکانات مدیریت سایت و محتوای آوای کویر، وارد حساب مدیریتی خود شوید.', textAlign: TextAlign.center, style: TextStyle(color: _managerMuted, height: 1.7)),
     const SizedBox(height: 22),
-    TextField(controller: _username, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'نام کاربری وردپرس', filled: true, border: OutlineInputBorder())),
+    TextField(controller: _username, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'نام کاربری مدیر', filled: true, border: OutlineInputBorder())),
     const SizedBox(height: 12),
     TextField(controller: _password, obscureText: true, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'رمز اختصاصی برنامه', filled: true, border: OutlineInputBorder())),
     const SizedBox(height: 18),
-    FilledButton(onPressed: _busy ? null : _login, child: Text(_busy ? 'در حال ورود...' : 'ورود امن مدیر')),
+    FilledButton(onPressed: _busy ? null : _login, child: Text(_busy ? 'در حال ورود...' : 'ورود به پنل مدیریت')),
   ]);
 }
