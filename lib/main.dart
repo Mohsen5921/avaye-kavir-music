@@ -550,7 +550,7 @@ class _MainScreenState extends State<MainScreen> {
                         padding: EdgeInsets.fromLTRB(10, 12, 10, 8),
                         child: Text('بخش مدیریت', style: TextStyle(color: gold, fontSize: 13, fontWeight: FontWeight.bold)),
                       ),
-                      _drawerItem(context, icon: Icons.admin_panel_settings_outlined, title: 'ورود مدیر وردپرس', index: 5),
+                      _drawerItem(context, icon: Icons.admin_panel_settings_outlined, title: 'پنل مدیریت آوای کویر', index: 5),
                       const SizedBox(height: 8),
                       const Divider(color: Colors.white12),
                       const Padding(
