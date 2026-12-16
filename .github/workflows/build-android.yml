@@ -259,6 +259,66 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build apk --release --build-number "$GITHUB_RUN_NUMBER"
 
+      - name: Verify final merged Android media manifest
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          base = Path("android/app/build/intermediates")
+          candidates = sorted(
+              p for p in base.rglob("AndroidManifest.xml")
+              if "merged" in str(p).lower() and "release" in str(p).lower()
+          )
+          if not candidates:
+              raise SystemExit("No merged release AndroidManifest.xml was produced")
+
+          android = "{http://schemas.android.com/apk/res/android}"
+          expected_activity = "com.ryanheise.audioservice.AudioServiceActivity"
+          expected_service = "com.ryanheise.audioservice.AudioService"
+          expected_receiver = "com.ryanheise.audioservice.MediaButtonReceiver"
+          required_permissions = {
+              "android.permission.WAKE_LOCK",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "android.permission.POST_NOTIFICATIONS",
+          }
+
+          valid = []
+          for path in candidates:
+              root = ET.parse(path).getroot()
+              app = root.find("application")
+              if app is None:
+                  continue
+              activities = {x.get(android + "name") for x in app.findall("activity")}
+              services = {x.get(android + "name") for x in app.findall("service")}
+              receivers = {x.get(android + "name") for x in app.findall("receiver")}
+              permissions = {x.get(android + "name") for x in root.findall("uses-permission")}
+              if expected_activity in activities:
+                  valid.append((path, services, receivers, permissions))
+
+          if not valid:
+              raise SystemExit("Merged release manifest does not contain AudioServiceActivity")
+
+          path, services, receivers, permissions = valid[-1]
+          print(f"Checking final merged manifest: {path}")
+          print("Services:", sorted(services))
+          print("Receivers:", sorted(receivers))
+          print("Permissions:", sorted(permissions))
+          missing = []
+          if expected_service not in services:
+              missing.append(expected_service)
+          if expected_receiver not in receivers:
+              missing.append(expected_receiver)
+          missing_permissions = required_permissions - permissions
+          if missing or missing_permissions:
+              raise SystemExit(
+                  f"Final merged manifest is incomplete. Components={missing}; "
+                  f"permissions={sorted(missing_permissions)}"
+              )
+          print("PASS: media activity, service, receiver, and required permissions are present in the final APK manifest.")
+          PY
+
       - name: Validate WordPress plugin PHP syntax
         run: php -l wordpress-plugin/avaye-kavir-music-library/avaye-kavir-music-library.php
 
