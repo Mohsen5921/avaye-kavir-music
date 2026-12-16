@@ -8,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -83,6 +84,7 @@ class _MainScreenState extends State<MainScreen> {
   int selectedTab = 0;
   bool _isExitDialogOpen = false;
   String searchQuery = '';
+  String appVersion = 'در حال دریافت...';
   bool isPlaying = false;
   bool hasActiveSong = false;
   int selectedSong = 0;
@@ -117,6 +119,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
+    _loadAppVersion();
     player = AudioPlayer();
     notificationSubscription = FirebaseMessaging.onMessage.listen((message) {
       if (!mounted) return;
@@ -139,6 +142,21 @@ class _MainScreenState extends State<MainScreen> {
     _loadPlaylists();
     _loadPlayHistory();
     _loadHomeConfig();
+  }
+
+  Future<void> _loadAppVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      setState(() => appVersion = '${info.version} (ساخت ${info.buildNumber})');
+    } catch (_) {
+      if (mounted) setState(() => appVersion = 'نامشخص');
+    }
+  }
+
+  Future<void> _openAppUpdates() async {
+    final uri = Uri.parse('https://github.com/Mohsen5921/avaye-kavir-music/releases/latest');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _loadHomeConfig() async {
@@ -806,6 +824,17 @@ class _MainScreenState extends State<MainScreen> {
                       const Padding(
                         padding: EdgeInsets.fromLTRB(10, 12, 10, 8),
                         child: Text('امکانات', style: TextStyle(color: gold, fontSize: 13, fontWeight: FontWeight.bold)),
+                      ),
+                      ListTile(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                        leading: const Icon(Icons.system_update_alt_rounded, color: gold),
+                        title: const Text('بررسی و دریافت به‌روزرسانی', style: TextStyle(color: Colors.white, fontSize: 13)),
+                        subtitle: Text('نسخه فعلی: $appVersion', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          _openAppUpdates();
+                        },
                       ),
                       ListTile(
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
