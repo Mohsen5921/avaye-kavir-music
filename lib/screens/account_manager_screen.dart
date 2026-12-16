@@ -99,6 +99,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     final artist = TextEditingController(text: 'آوای کویر');
     final album = TextEditingController();
     final duration = TextEditingController();
+    final lyrics = TextEditingController();
     String? audioUrl; int? coverId; bool uploading = false;
     final form = GlobalKey<FormState>();
     final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
@@ -108,6 +109,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
         _input(artist, 'نام خواننده'),
         _input(album, 'نام آلبوم'),
         _input(duration, 'مدت آهنگ'),
+        _input(lyrics, 'متن ترانه', multiline: true),
         OutlinedButton.icon(
           onPressed: uploading ? null : () async {
             refresh(() => uploading = true);
@@ -134,10 +136,10 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
       if (!form.currentState!.validate() || audioUrl == null || audioUrl!.isEmpty) {
         _message('نام آهنگ و فایل صوتی را انتخاب کنید.');
       } else {
-        await _perform(() => _api.saveTrack(title: title.text, artist: artist.text, album: album.text, duration: duration.text, audioUrl: audioUrl!, coverMediaId: coverId));
+        await _perform(() => _api.saveTrack(title: title.text, artist: artist.text, album: album.text, duration: duration.text, audioUrl: audioUrl!, lyrics: lyrics.text, coverMediaId: coverId));
       }
     }
-    title.dispose(); artist.dispose(); album.dispose(); duration.dispose();
+    title.dispose(); artist.dispose(); album.dispose(); duration.dispose(); lyrics.dispose();
   }
 
   Future<void> _addVideo() async {
@@ -184,9 +186,9 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     title.dispose(); description.dispose(); duration.dispose();
   }
 
-  Widget _input(TextEditingController controller, String label, {bool required = false}) => Padding(
+  Widget _input(TextEditingController controller, String label, {bool required = false, bool multiline = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 9),
-    child: TextFormField(controller: controller,
+    child: TextFormField(controller: controller, minLines: multiline ? 4 : 1, maxLines: multiline ? 10 : 1,
       validator: required ? (v) => (v == null || v.trim().isEmpty) ? 'این فیلد الزامی است.' : null : null,
       decoration: InputDecoration(labelText: label, filled: true, fillColor: Colors.black26, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
   );
@@ -204,6 +206,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     final album = TextEditingController(text: (item['album'] ?? '').toString());
     final duration = TextEditingController(text: (item['duration'] ?? '').toString());
     final audio = TextEditingController(text: (item['audio_url'] ?? '').toString());
+    final lyrics = TextEditingController(text: (item['lyrics'] ?? '').toString());
     final form = GlobalKey<FormState>();
     int? coverId;
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
@@ -211,6 +214,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
       content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
         _input(title, 'نام آهنگ', required: true), _input(artist, 'نام خواننده'),
         _input(album, 'نام آلبوم'), _input(duration, 'مدت آهنگ'), _input(audio, 'آدرس فایل صوتی', required: true),
+        _input(lyrics, 'متن ترانه', multiline: true),
         OutlinedButton.icon(onPressed: () async {
           try { final file = await _upload(['jpg','jpeg','png','webp']); if (file != null) coverId = int.tryParse(file['id'].toString()); }
           catch(e) { if(mounted) _message(e.toString()); }
@@ -224,10 +228,10 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     if (ok == true) {
       if (form.currentState!.validate()) {
         await _perform(() => _api.saveTrack(id: item['id'].toString(), title: title.text, artist: artist.text,
-          album: album.text, duration: duration.text, audioUrl: audio.text, coverMediaId: coverId));
+          album: album.text, duration: duration.text, audioUrl: audio.text, lyrics: lyrics.text, coverMediaId: coverId));
       }
     }
-    title.dispose(); artist.dispose(); album.dispose(); duration.dispose(); audio.dispose();
+    title.dispose(); artist.dispose(); album.dispose(); duration.dispose(); audio.dispose(); lyrics.dispose();
   }
 
   Future<void> _editVideo(Map<String, dynamic> item) async {
