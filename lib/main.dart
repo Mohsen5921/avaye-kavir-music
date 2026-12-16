@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:just_audio/just_audio.dart';
@@ -15,6 +16,7 @@ import 'data/wordpress_api_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   await JustAudioBackground.init(
     androidNotificationChannelId: 'ir.avakv.music.audio',
     androidNotificationChannelName: 'پخش موسیقی آوای کویر',
