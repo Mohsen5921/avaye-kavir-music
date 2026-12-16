@@ -235,8 +235,12 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _addSongToPlaylist(Song song) async {
     if (FirebaseAuth.instance.currentUser == null) {
+      setState(() {
+        selectedTab = 4;
+        showPlaylistsOnly = true;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('برای استفاده از پلی‌لیست شخصی ابتدا وارد حساب کاربری شوید.')),
+        const SnackBar(content: Text('برای استفاده از پلی‌لیست شخصی، ابتدا وارد حساب شوید یا ثبت‌نام کنید.')),
       );
       return;
     }
