@@ -1,0 +1,82 @@
+import 'dart:async';
+
+import 'package:audio_service/audio_service.dart';
+import 'package:just_audio/just_audio.dart';
+
+class AvayeKavirAudioHandler extends BaseAudioHandler with SeekHandler {
+  final AudioPlayer player = AudioPlayer();
+
+  late final StreamSubscription<PlayerState> _playerStateSubscription;
+  late final StreamSubscription<PlaybackEvent> _playbackEventSubscription;
+
+  AvayeKavirAudioHandler() {
+    _playerStateSubscription = player.playerStateStream.listen((_) {
+      _broadcastPlaybackState();
+    });
+    _playbackEventSubscription = player.playbackEventStream.listen((_) {
+      _broadcastPlaybackState();
+    });
+    _broadcastPlaybackState();
+  }
+
+  void publishMediaItem(MediaItem item) {
+    mediaItem.add(item);
+    queue.add(<MediaItem>[item]);
+    _broadcastPlaybackState();
+  }
+
+  @override
+  Future<void> play() => player.play();
+
+  @override
+  Future<void> pause() => player.pause();
+
+  @override
+  Future<void> seek(Duration position) => player.seek(position);
+
+  @override
+  Future<void> stop() async {
+    await player.stop();
+    mediaItem.add(null);
+    queue.add(<MediaItem>[]);
+    _broadcastPlaybackState();
+  }
+
+  void _broadcastPlaybackState() {
+    final currentState = player.playerState;
+    final audioProcessingState = switch (currentState.processingState) {
+      ProcessingState.idle => AudioProcessingState.idle,
+      ProcessingState.loading => AudioProcessingState.loading,
+      ProcessingState.buffering => AudioProcessingState.buffering,
+      ProcessingState.ready => AudioProcessingState.ready,
+      ProcessingState.completed => AudioProcessingState.completed,
+    };
+
+    playbackState.add(
+      PlaybackState(
+        controls: <MediaControl>[
+          currentState.playing ? MediaControl.pause : MediaControl.play,
+          MediaControl.stop,
+        ],
+        androidCompactActionIndices: const <int>[0, 1],
+        systemActions: const <MediaAction>{
+          MediaAction.seek,
+          MediaAction.seekForward,
+          MediaAction.seekBackward,
+        },
+        processingState: audioProcessingState,
+        playing: currentState.playing,
+        updatePosition: player.position,
+        bufferedPosition: player.bufferedPosition,
+        speed: player.speed,
+        queueIndex: 0,
+      ),
+    );
+  }
+
+  Future<void> dispose() async {
+    await _playerStateSubscription.cancel();
+    await _playbackEventSubscription.cancel();
+    await player.dispose();
+  }
+}
