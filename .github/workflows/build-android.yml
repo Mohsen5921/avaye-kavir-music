@@ -209,6 +209,9 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build apk --release
 
+      - name: Validate WordPress plugin PHP syntax
+        run: php -l wordpress-plugin/avaye-kavir-music-library/avaye-kavir-music-library.php
+
       - name: Package WordPress plugin
         run: |
           mkdir -p build/plugin-package
