@@ -1862,7 +1862,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         ),
         drawer: Drawer(
           width: 318,
-          backgroundColor: const Color(0xFF101010),
+          backgroundColor: const Color(0xFF090909),
           child: SafeArea(
             child: Column(
               children: [
@@ -1871,11 +1871,11 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF5A411F), Color(0xFF241B10), Color(0xFF101010)],
+                      colors: [Color(0xFF8A642D), Color(0xFF342411), Color(0xFF090909)],
                       begin: Alignment.topRight,
                       end: Alignment.bottomLeft,
                     ),
-                    border: Border(bottom: BorderSide(color: gold.withValues(alpha: .55))),
+                    border: Border(bottom: BorderSide(color: const Color(0xFFFFD978).withValues(alpha: .75), width: 1.2)),
                   ),
                   child: Column(
                     children: [
@@ -1887,7 +1887,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                           shape: BoxShape.circle,
                           color: Colors.black,
                           border: Border.all(color: gold, width: 1.5),
-                          boxShadow: [BoxShadow(color: gold.withValues(alpha: .20), blurRadius: 18)],
+                          boxShadow: [BoxShadow(color: gold.withValues(alpha: .32), blurRadius: 24, spreadRadius: 2)],
                         ),
                         child: ClipOval(
                           child: Image.asset(
@@ -2065,18 +2065,18 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(14),
       gradient: selectedTab == index
-          ? const LinearGradient(colors: [Color(0xFF594326), Color(0xFF302214)])
+          ? const LinearGradient(colors: [Color(0xFF6D4D20), Color(0xFF2C1F10)])
           : null,
-      color: selectedTab == index ? null : const Color(0xFF191919),
+      color: selectedTab == index ? null : const Color(0xFF12100D),
       border: Border.all(
-        color: selectedTab == index ? gold.withValues(alpha: .65) : Colors.white.withValues(alpha: .07),
+        color: selectedTab == index ? const Color(0xFFFFD978) : const Color(0xFF8A6A39).withValues(alpha: .28),
       ),
     ),
     child: ListTile(
       dense: true,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 4),
-      leading: Icon(icon, color: selectedTab == index ? gold : muted, size: 23),
+      leading: Icon(icon, color: selectedTab == index ? const Color(0xFFFFE3A0) : const Color(0xFFC49A55), size: 23),
       title: Text(
         title,
         style: TextStyle(
@@ -2085,7 +2085,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           fontWeight: selectedTab == index ? FontWeight.bold : FontWeight.normal,
         ),
       ),
-      trailing: Icon(Icons.chevron_left_rounded, color: selectedTab == index ? gold : Colors.white30, size: 20),
+      trailing: Icon(Icons.chevron_left_rounded, color: selectedTab == index ? const Color(0xFFFFE3A0) : const Color(0xFF80663D), size: 20),
       onTap: () {
         Navigator.of(context).pop();
         setState(() => selectedTab = index);
