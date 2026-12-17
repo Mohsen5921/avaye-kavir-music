@@ -1220,22 +1220,14 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                                 : const ColoredBox(color: Color(0xFF241D13),
                                   child: Center(child: Icon(Icons.mic_rounded, color: gold, size: 86)))),
                             ),
-                            Positioned(bottom: 3, left: 18, right: 18,
-                              child: AnimatedBuilder(
-                                animation: _equalizerController,
-                                builder: (context, child) => Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: List.generate(17, (index) {
-                                    final phase = (_equalizerController.value * 2 * math.pi) + (index * .72);
-                                    final height = 10 + (math.sin(phase).abs() * 29);
-                                    return Container(width: 3, height: height,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFFFC94F).withValues(alpha: .88),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                    );
-                                  }),
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: AnimatedBuilder(
+                                  animation: _equalizerController,
+                                  builder: (context, child) => CustomPaint(
+                                    size: const Size(244, 244),
+                                    painter: _CircularEqualizerPainter(_equalizerController.value),
+                                  ),
                                 ),
                               ),
                             ),
@@ -2908,3 +2900,39 @@ class Song {
   final String categoryId;
   const Song({required this.id, required this.title, required this.subtitle, required this.duration, this.audioUrl, this.coverUrl, this.playCount = 0, this.lyrics = '', this.categoryId = ''});
 }
+
+class _CircularEqualizerPainter extends CustomPainter {
+  final double animationValue;
+  const _CircularEqualizerPainter(this.animationValue);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    const count = 56;
+    const baseRadius = 111.0;
+    final paint = Paint()
+      ..color = const Color(0xFFFFC94F).withValues(alpha: .95)
+      ..strokeWidth = 2.8
+      ..strokeCap = StrokeCap.round;
+
+    for (var i = 0; i < count; i++) {
+      final angle = (i / count) * math.pi * 2 - math.pi / 2;
+      final wave = math.sin(animationValue * math.pi * 2 + i * .63).abs();
+      final length = 4.0 + wave * 9.0;
+      final inner = Offset(
+        center.dx + math.cos(angle) * baseRadius,
+        center.dy + math.sin(angle) * baseRadius,
+      );
+      final outer = Offset(
+        center.dx + math.cos(angle) * (baseRadius + length),
+        center.dy + math.sin(angle) * (baseRadius + length),
+      );
+      canvas.drawLine(inner, outer, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CircularEqualizerPainter oldDelegate) =>
+      oldDelegate.animationValue != animationValue;
+}
+
