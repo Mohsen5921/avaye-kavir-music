@@ -366,38 +366,63 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   Future<void> _checkForUpdatesOnStartup() async {
     if (_hasCheckedStartupUpdate) return;
     _hasCheckedStartupUpdate = true;
+
     try {
-      final response = await http.get(
-        Uri.parse('https://api.github.com/repos/Mohsen5921/avaye-kavir-music/releases/latest'),
-        headers: const {'Accept': 'application/vnd.github+json'},
-      ).timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) return;
-      final release = jsonDecode(response.body) as Map<String, dynamic>;
-      final tag = (release['tag_name'] ?? '').toString();
-      final latestBuild = int.tryParse(tag.replaceFirst('avk-build-', ''));
+      const repository = 'Mohsen5921/avaye-kavir-music';
+      // Use GitHub's latest-release redirect to discover the build number.
+      // Unlike the REST API, this route is not subject to its anonymous rate limit.
+      final latestPage = await http.get(
+        Uri.parse('https://github.com/$repository/releases/latest'),
+        headers: const {
+          'User-Agent': 'AvayeKavir-Android',
+          'Cache-Control': 'no-cache',
+        },
+      ).timeout(const Duration(seconds: 20));
+
+      if (latestPage.statusCode != 200) return;
+      final finalUri = latestPage.request?.url ?? Uri();
+      final tag = finalUri.pathSegments.isNotEmpty
+          ? finalUri.pathSegments.last
+          : '';
+      final buildMatch = RegExp(r'avk-build-(\\d+)').firstMatch(tag);
+      final latestBuild = int.tryParse(buildMatch?.group(1) ?? '');
       final info = await PackageInfo.fromPlatform();
       final currentBuild = int.tryParse(info.buildNumber) ?? 0;
+
       if (!mounted || latestBuild == null || latestBuild <= currentBuild) return;
 
-      final assets = release['assets'] as List<dynamic>? ?? const [];
-      String apkUrl = '';
-      for (final item in assets) {
-        if (item is Map<String, dynamic> &&
-            (item['name'] ?? '').toString().toLowerCase() == 'app-release.apk') {
-          apkUrl = (item['browser_download_url'] ?? '').toString();
-          break;
-        }
-      }
-      if (!mounted || apkUrl.isEmpty) return;
+      // The stable GitHub URL always resolves to the APK attached to the latest release.
+      final apkUrl =
+          'https://github.com/$repository/releases/latest/download/app-release.apk';
 
-      final latestVersion = (release['name'] ?? tag).toString();
-      final rawNotes = (release['body'] ?? '').toString().trim();
-      final notes = rawNotes.isEmpty
-          ? 'بهبود عملکرد برنامه و اضافه شدن قابلیت‌های جدید.'
-          : rawNotes
-              .replaceAll(RegExp(r'(?m)^#{1,6}\s*'), '')
-              .replaceAll(RegExp(r'(?m)^[-*]\s*'), '• ')
-              .trim();
+      var latestVersion = tag;
+      var notes = 'بهبود عملکرد برنامه و اضافه شدن قابلیت‌های جدید.';
+      // Release notes are optional; keep update detection working if the API is rate-limited.
+      try {
+        final apiResponse = await http.get(
+          Uri.parse('https://api.github.com/repos/$repository/releases/latest'),
+          headers: const {
+            'Accept': 'application/vnd.github+json',
+            'User-Agent': 'AvayeKavir-Android',
+          },
+        ).timeout(const Duration(seconds: 10));
+        if (apiResponse.statusCode == 200) {
+          final release = jsonDecode(apiResponse.body) as Map<String, dynamic>;
+          if ((release['tag_name'] ?? '').toString() == tag) {
+            latestVersion = (release['name'] ?? tag).toString();
+            final rawNotes = (release['body'] ?? '').toString().trim();
+            if (rawNotes.isNotEmpty) {
+              notes = rawNotes
+                  .replaceAll(RegExp(r'(?m)^#{1,6}\\s*'), '')
+                  .replaceAll(RegExp(r'(?m)^[-*]\\s*'), '• ')
+                  .trim();
+            }
+          }
+        }
+      } catch (_) {
+        // The release tag and stable APK URL are sufficient to offer the update.
+      }
+
       if (!mounted) return;
       final shouldInstall = await showDialog<bool>(
         context: context,
@@ -420,9 +445,17 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                   textAlign: TextAlign.right,
                 ),
                 const SizedBox(height: 12),
-                const Text('امکانات و تغییرات این نسخه:', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.right),
+                const Text(
+                  'امکانات و تغییرات این نسخه:',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.right,
+                ),
                 const SizedBox(height: 8),
-                Text(notes, style: const TextStyle(color: Colors.white70, height: 1.7), textAlign: TextAlign.right),
+                Text(
+                  notes,
+                  style: const TextStyle(color: Colors.white70, height: 1.7),
+                  textAlign: TextAlign.right,
+                ),
               ],
             ),
           ),
@@ -442,8 +475,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       if (shouldInstall == true) {
         await _downloadAndInstallUpdate(apkUrl);
       }
-    } catch (_) {
-      // Update checks are best-effort and must never block normal app startup.
+    } catch (error) {
+      // A failed check must not block startup; keep a diagnostic in Android logs.
+      debugPrint('Avaye Kavir startup update check failed: $error');
     }
   }
 
