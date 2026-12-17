@@ -1916,14 +1916,40 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                         ...homeCategories.map((category) => ListTile(
                           dense: true,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: SizedBox(
-                              width: 42, height: 42,
+                          leading: Container(
+                            width: 46,
+                            height: 46,
+                            padding: const EdgeInsets.all(1.2),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(13),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFFFFE6A3), Color(0xFFB78335), Color(0xFF493016)],
+                              ),
+                              boxShadow: [
+                                BoxShadow(color: gold.withValues(alpha: .16), blurRadius: 10, spreadRadius: 1),
+                              ],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
                               child: (category['image_url'] ?? '').toString().isNotEmpty
-                                ? CachedNetworkImage(imageUrl: category['image_url'].toString(), fit: BoxFit.cover,
-                                    errorWidget: (_, __, ___) => const ColoredBox(color: surface, child: Icon(Icons.category, color: gold)))
-                                : const ColoredBox(color: surface, child: Icon(Icons.category, color: gold)),
+                                ? CachedNetworkImage(
+                                    imageUrl: category['image_url'].toString(),
+                                    fit: BoxFit.cover,
+                                    errorWidget: (_, __, ___) => const DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(colors: [Color(0xFF302313), Color(0xFF15110B)]),
+                                      ),
+                                      child: Icon(Icons.graphic_eq_rounded, color: Color(0xFFFFD978), size: 25),
+                                    ),
+                                  )
+                                : const DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(colors: [Color(0xFF302313), Color(0xFF15110B)]),
+                                    ),
+                                    child: Icon(Icons.graphic_eq_rounded, color: Color(0xFFFFD978), size: 25),
+                                  ),
                             ),
                           ),
                           title: Text((category['name'] ?? '').toString(), style: const TextStyle(color: Colors.white, fontSize: 13)),
