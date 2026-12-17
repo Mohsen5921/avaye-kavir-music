@@ -1,5 +1,5 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../data/user_auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
@@ -18,7 +18,6 @@ class GeneralSettingsScreen extends StatefulWidget {
 
 class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
   String _version = 'در حال دریافت...';
-  bool _showReels = true;
 
   @override
   void initState() {
@@ -60,8 +59,7 @@ class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
     try {
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
-      await CachedNetworkImage.evictFromCache('');
-      _message('حافظه موقت تصاویر پاک‌سازی شد.');
+      _message('حافظه موقت تصاویر در حافظه برنامه پاک‌سازی شد.');
     } catch (_) {
       _message('پاک‌سازی حافظه موقت انجام نشد.');
     }
@@ -87,7 +85,7 @@ class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
 
   Future<void> _signOut() async {
     try {
-      await FirebaseAuth.instance.signOut();
+      await UserAuthService.instance.signOut();
       _message('از حساب کاربری خارج شدید.');
     } catch (_) {
       _message('خروج از حساب انجام نشد. دوباره تلاش کنید.');
@@ -180,7 +178,7 @@ class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
             const Padding(
               padding: EdgeInsets.fromLTRB(18, 0, 18, 16),
               child: Text(
-                'با این کار حافظه موقت تصاویر پاک می‌شود؛ آهنگ‌های دانلودشده و پلی‌لیست‌های شما حذف نمی‌شوند.',
+                'با این کار حافظه موقت تصاویر در حافظه برنامه پاک می‌شود؛ آهنگ‌های دانلودشده و پلی‌لیست‌های شما حذف نمی‌شوند.',
                 textAlign: TextAlign.right,
                 style: TextStyle(color: _settingsMuted, height: 1.7, fontSize: 12),
               ),
