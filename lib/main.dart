@@ -1148,7 +1148,7 @@ class _MainScreenState extends State<MainScreen> {
                   : null;
               if (currentSong == null) return const SizedBox.shrink();
               final isFavorite = favoriteSongIds.contains(currentSong.id);
-              final artSize = (MediaQuery.of(context).size.width - 64).clamp(0.0, 310.0);
+              final artSize = (MediaQuery.of(context).size.width - 64).clamp(0.0, 310.0).toDouble();
               return Stack(
                 children: [
                   Positioned.fill(
