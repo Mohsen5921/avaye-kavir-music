@@ -369,4 +369,4 @@ jobs:
             build/app/outputs/flutter-apk/app-release.apk \
             build/plugin-package/avaye-kavir-music-library.zip \
             --title "آوای کویر ${VERSION}" \
-            --notes "نسخه قابل نصب آوای کویر. برای به‌روزرسانی، APK را دانلود و روی نسخه فعلی نصب کنید."
+            --generate-notes
