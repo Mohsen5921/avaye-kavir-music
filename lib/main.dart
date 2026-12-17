@@ -916,25 +916,45 @@ class _MainScreenState extends State<MainScreen> {
         }
         return;
       }
+
       final offlineFile = await downloadService.downloadedFile(song.id, song.audioUrl!);
-      final mediaTag = MediaItem(id: 'avaye-kavir-${song.id}', title: song.title, artist: song.subtitle, artUri: song.coverUrl == null ? null : Uri.tryParse(song.coverUrl!));
-      if (offlineFile != null) {
-        await player.setAudioSource(AudioSource.file(offlineFile.path, tag: mediaTag));
-      } else {
-        await player.setAudioSource(AudioSource.uri(
-          Uri.parse(song.audioUrl!),
-          tag: mediaTag,
-        ));
+      final mediaTag = MediaItem(
+        id: 'avaye-kavir-${song.id}',
+        title: song.title,
+        artist: song.subtitle,
+        artUri: song.coverUrl == null ? null : Uri.tryParse(song.coverUrl!),
+      );
+      final audioSource = offlineFile != null
+          ? AudioSource.file(offlineFile.path, tag: mediaTag)
+          : AudioSource.uri(Uri.parse(song.audioUrl!), tag: mediaTag);
+
+      // Android may still be restoring the audio session immediately after
+      // an APK update. Retry source preparation once before reporting failure.
+      try {
+        await player.setAudioSource(audioSource);
+      } catch (firstError) {
+        debugPrint('AVK first audio source attempt failed: $firstError');
+        try {
+          await player.stop();
+        } catch (_) {}
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        await player.setAudioSource(audioSource);
       }
+
       avayeKavirAudioHandler.publishMediaItem(mediaTag);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
-      await _recordPlayHistory(song);
-      unawaited(catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}));
-      unawaited(player.play());
-    } catch (_) {
+
+      // Start playback before saving optional history or play statistics.
+      await player.play();
+      unawaited(_recordPlayHistory(song));
+      unawaited(
+        catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}),
+      );
+    } catch (error, stackTrace) {
+      debugPrint('AVK song playback failed: $error\n$stackTrace');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('پخش آهنگ انجام نشد؛ اتصال فایل صوتی را بررسی می‌کنیم.')),
+          const SnackBar(content: Text('پخش آهنگ انجام نشد؛ دوباره تلاش کنید. اگر تکرار شد، خطا را برای پشتیبانی ارسال کنید.')),
         );
       }
     }
