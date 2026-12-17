@@ -385,9 +385,58 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       }
       if (!mounted || apkUrl.isEmpty) return;
 
-      // New releases are downloaded automatically. Android still asks the
-      // user to approve the actual installation.
-      await _downloadAndInstallUpdate(apkUrl);
+      final latestVersion = (release['name'] ?? tag).toString();
+      final rawNotes = (release['body'] ?? '').toString().trim();
+      final notes = rawNotes.isEmpty
+          ? 'بهبود عملکرد برنامه و اضافه شدن قابلیت‌های جدید.'
+          : rawNotes
+              .replaceAll(RegExp(r'(?m)^#{1,6}\\s*'), '')
+              .replaceAll(RegExp(r'(?m)^[-*]\\s*'), '• ')
+              .trim();
+      if (!mounted) return;
+      final shouldInstall = await showDialog<bool>(
+        context: context,
+        barrierDismissible: true,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: const Color(0xFF242019),
+          title: const Text(
+            'نسخه جدید آوای کویر آماده است',
+            style: TextStyle(color: gold, fontWeight: FontWeight.bold),
+            textAlign: TextAlign.right,
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  latestVersion,
+                  style: const TextStyle(color: gold, fontWeight: FontWeight.w600),
+                  textAlign: TextAlign.right,
+                ),
+                const SizedBox(height: 12),
+                const Text('امکانات و تغییرات این نسخه:', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.right),
+                const SizedBox(height: 8),
+                Text(notes, style: const TextStyle(color: Colors.white70, height: 1.7), textAlign: TextAlign.right),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('بعداً'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              icon: const Icon(Icons.download_rounded),
+              label: const Text('دانلود و نصب'),
+            ),
+          ],
+        ),
+      );
+      if (shouldInstall == true) {
+        await _downloadAndInstallUpdate(apkUrl);
+      }
     } catch (_) {
       // Update checks are best-effort and must never block normal app startup.
     }
