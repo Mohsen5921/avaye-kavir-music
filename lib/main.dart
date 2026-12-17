@@ -1197,21 +1197,16 @@ class _MainScreenState extends State<MainScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _showPlayQueue,
-                    icon: const Icon(Icons.queue_music_rounded),
-                    label: Text('صف پخش (${playQueueIds.length})'),
-                    style: OutlinedButton.styleFrom(foregroundColor: gold, side: BorderSide(color: gold.withValues(alpha: .6))),
+                  _playerActionButton(
+                    icon: Icons.queue_music_rounded,
+                    label: 'صف پخش (${playQueueIds.length})',
+                    onTap: _showPlayQueue,
                   ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: _showEqualizer,
-                    icon: const Icon(Icons.equalizer_rounded),
-                    label: const Text('اکولایزر'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: gold,
-                      side: BorderSide(color: gold.withValues(alpha: .6)),
-                    ),
+                  const SizedBox(height: 10),
+                  _playerActionButton(
+                    icon: Icons.equalizer_rounded,
+                    label: 'اکولایزر',
+                    onTap: _showEqualizer,
                   ),
                   const SizedBox(height: 18),
                   const SizedBox(height: 30),
@@ -1249,6 +1244,45 @@ class _MainScreenState extends State<MainScreen> {
                 ],
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _playerActionButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      height: 58,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(19),
+          splashColor: gold.withValues(alpha: .18),
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0xFF3B2A16), Color(0xFF17130E), Color(0xFF302111)],
+              ),
+              borderRadius: BorderRadius.circular(19),
+              border: Border.all(color: const Color(0xFFD8B66D), width: 1.25),
+              boxShadow: [BoxShadow(color: gold.withValues(alpha: .14), blurRadius: 12, offset: const Offset(0, 4))],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: const Color(0xFFFFD77A), size: 22),
+                const SizedBox(width: 12),
+                Text(label, style: const TextStyle(color: Color(0xFFFFE4A5), fontSize: 16, fontWeight: FontWeight.w600)),
+              ],
+            ),
           ),
         ),
       ),
@@ -2255,30 +2289,53 @@ class _MainScreenState extends State<MainScreen> {
   );
 
   Widget _homeMenuTile(IconData icon, String title, VoidCallback onTap) =>
-      InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(17),
-        child: Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFF1B1B1B),
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(color: gold.withValues(alpha: .58), width: 1.2),
-            boxShadow: [
-              BoxShadow(color: gold.withValues(alpha: .08), blurRadius: 7, offset: const Offset(0, 3)),
-            ],
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: gold, size: 20),
-              const SizedBox(height: 3),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(title, textAlign: TextAlign.center, maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
+      Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(23),
+          splashColor: gold.withValues(alpha: .16),
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF302314), Color(0xFF17130E), Color(0xFF241A0D)],
               ),
-            ],
+              borderRadius: BorderRadius.circular(23),
+              border: Border.all(color: const Color(0xFFD8B66D), width: 1.35),
+              boxShadow: [
+                BoxShadow(color: gold.withValues(alpha: .20), blurRadius: 15, spreadRadius: 1, offset: const Offset(0, 5)),
+                const BoxShadow(color: Colors.black54, blurRadius: 7, offset: Offset(0, 4)),
+              ],
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 43,
+                  height: 43,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFFFFE6A0), Color(0xFFC28B32), Color(0xFF8C5D1C)],
+                    ),
+                    border: Border.all(color: const Color(0xFFFFE7A5), width: 1),
+                    boxShadow: [BoxShadow(color: gold.withValues(alpha: .28), blurRadius: 10)],
+                  ),
+                  child: Icon(icon, color: const Color(0xFF211608), size: 23),
+                ),
+                const SizedBox(height: 9),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: Text(title, textAlign: TextAlign.center, maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFFFFE7B2), fontSize: 12, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
           ),
         ),
       );
