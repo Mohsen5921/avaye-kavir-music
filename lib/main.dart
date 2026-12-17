@@ -2113,9 +2113,9 @@ class _MainScreenState extends State<MainScreen> {
           crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: 2.25,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 1.9,
           children: [
             _homeMenuTile(Icons.music_note_rounded, 'آهنگ‌ها', () {
               setState(() { selectedTab = 1; showFavoritesOnly = false; });
@@ -2328,8 +2328,8 @@ class _MainScreenState extends State<MainScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Container(
-                  width: 43,
-                  height: 43,
+                  width: 46,
+                  height: 46,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: const LinearGradient(
@@ -2347,7 +2347,7 @@ class _MainScreenState extends State<MainScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 5),
                   child: Text(title, textAlign: TextAlign.center, maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Color(0xFFFFE7B2), fontSize: 12, fontWeight: FontWeight.w700)),
+                    style: const TextStyle(color: Color(0xFFFFE7B2), fontSize: 13, fontWeight: FontWeight.w700)),
                 ),
               ],
             ),
