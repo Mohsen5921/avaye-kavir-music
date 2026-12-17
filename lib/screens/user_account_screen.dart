@@ -157,6 +157,164 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     }
   }
 
+  Future<void> _changePassword(User user) async {
+    final currentController = TextEditingController();
+    final newController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final values = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _accountSurface,
+        title: const Text('تغییر رمز عبور'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: currentController,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'رمز عبور فعلی'),
+                validator: (v) => (v == null || v.isEmpty) ? 'رمز فعلی را وارد کنید.' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: newController,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'رمز عبور جدید'),
+                validator: (v) => (v == null || v.length < 6) ? 'حداقل ۶ کاراکتر وارد کنید.' : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _accountGold, foregroundColor: Colors.black),
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(dialogContext, [currentController.text, newController.text]);
+              }
+            },
+            child: const Text('تغییر رمز'),
+          ),
+        ],
+      ),
+    );
+    currentController.dispose();
+    newController.dispose();
+    if (values == null || !mounted) return;
+    setState(() { _isBusy = true; _message = null; });
+    try {
+      final email = user.email;
+      if (email == null) throw Exception('ایمیل حساب در دسترس نیست.');
+      final credential = EmailAuthProvider.credential(email: email, password: values[0]);
+      await user.reauthenticateWithCredential(credential);
+      await user.updatePassword(values[1]);
+      if (!mounted) return;
+      setState(() { _isError = false; _message = 'رمز عبور با موفقیت تغییر کرد.'; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isError = true;
+        _message = error is FirebaseAuthException && error.code == 'wrong-password'
+            ? 'رمز عبور فعلی صحیح نیست.'
+            : 'تغییر رمز انجام نشد. اطلاعات را بررسی و دوباره تلاش کنید.';
+      });
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _changeEmail(User user) async {
+    final emailController = TextEditingController();
+    final passwordController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final values = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _accountSurface,
+        title: const Text('تغییر ایمیل حساب'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'ایمیل جدید'),
+                validator: (v) => (v == null || !v.contains('@') || !v.contains('.'))
+                    ? 'ایمیل معتبر وارد کنید.' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: passwordController,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'رمز عبور فعلی'),
+                validator: (v) => (v == null || v.isEmpty) ? 'رمز فعلی را وارد کنید.' : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _accountGold, foregroundColor: Colors.black),
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(dialogContext, [emailController.text.trim(), passwordController.text]);
+              }
+            },
+            child: const Text('ارسال تأیید ایمیل'),
+          ),
+        ],
+      ),
+    );
+    emailController.dispose();
+    passwordController.dispose();
+    if (values == null || !mounted) return;
+    setState(() { _isBusy = true; _message = null; });
+    try {
+      final email = user.email;
+      if (email == null) throw Exception('ایمیل حساب در دسترس نیست.');
+      final credential = EmailAuthProvider.credential(email: email, password: values[1]);
+      await user.reauthenticateWithCredential(credential);
+      await user.verifyBeforeUpdateEmail(values[0]);
+      if (!mounted) return;
+      setState(() {
+        _isError = false;
+        _message = 'لینک تأیید به ایمیل جدید ارسال شد. پس از تأیید، ایمیل حساب تغییر می‌کند.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isError = true;
+        _message = error is FirebaseAuthException && error.code == 'wrong-password'
+            ? 'رمز عبور فعلی صحیح نیست.'
+            : 'تغییر ایمیل انجام نشد. ممکن است این حساب با گوگل ساخته شده باشد.';
+      });
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _sendPasswordReset(User user) async {
+    final email = user.email;
+    if (email == null) return;
+    setState(() { _isBusy = true; _message = null; });
+    try {
+      await UserAuthService.instance.sendPasswordResetEmail(email);
+      if (!mounted) return;
+      setState(() { _isError = false; _message = 'لینک بازیابی رمز به ایمیل شما ارسال شد.'; });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { _isError = true; _message = 'ارسال لینک بازیابی انجام نشد. دوباره تلاش کنید.'; });
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
   Future<void> _signOut() async {
     setState(() => _isBusy = true);
     try {
@@ -217,6 +375,67 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
           style: OutlinedButton.styleFrom(foregroundColor: _accountGold,
             side: const BorderSide(color: _accountGoldDeep),
             padding: const EdgeInsets.symmetric(vertical: 13)),
+        ),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _accountSurface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _accountGold.withValues(alpha: .3)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(children: [
+                Icon(Icons.settings_outlined, color: _accountGold),
+                SizedBox(width: 10),
+                Text('تنظیمات حساب', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              ]),
+              const SizedBox(height: 10),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.lock_outline, color: _accountGold),
+                title: const Text('تغییر رمز عبور'),
+                subtitle: const Text('با وارد کردن رمز فعلی'),
+                onTap: _isBusy ? null : () {
+                  if (user.providerData.any((p) => p.providerId == 'password')) {
+                    _changePassword(user);
+                  } else {
+                    setState(() {
+                      _isError = false;
+                      _message = 'این حساب با گوگل وارد شده است و رمز آن از تنظیمات حساب گوگل مدیریت می‌شود.';
+                    });
+                  }
+                },
+              ),
+              const Divider(color: Colors.white12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.email_outlined, color: _accountGold),
+                title: const Text('تغییر ایمیل'),
+                subtitle: const Text('ارسال لینک تأیید به ایمیل جدید'),
+                onTap: _isBusy ? null : () {
+                  if (user.providerData.any((p) => p.providerId == 'password')) {
+                    _changeEmail(user);
+                  } else {
+                    setState(() {
+                      _isError = false;
+                      _message = 'این حساب با گوگل وارد شده است؛ ایمیل آن از تنظیمات حساب گوگل مدیریت می‌شود.';
+                    });
+                  }
+                },
+              ),
+              const Divider(color: Colors.white12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.mark_email_read_outlined, color: _accountGold),
+                title: const Text('بازیابی رمز عبور'),
+                subtitle: const Text('ارسال لینک بازیابی به ایمیل فعلی'),
+                onTap: _isBusy ? null : () => _sendPasswordReset(user),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
         Container(
