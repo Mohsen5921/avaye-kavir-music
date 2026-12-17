@@ -1134,7 +1134,7 @@ class _MainScreenState extends State<MainScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => Dialog.fullscreen(
-        backgroundColor: const Color(0xFF15130F),
+        backgroundColor: const Color(0xFF100F0D),
         child: SafeArea(
           child: StreamBuilder<Duration>(
             stream: player.positionStream,
@@ -1146,114 +1146,193 @@ class _MainScreenState extends State<MainScreen> {
               final currentSong = songs.isNotEmpty && selectedSong < songs.length
                   ? songs[selectedSong]
                   : null;
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+              if (currentSong == null) return const SizedBox.shrink();
+              final isFavorite = favoriteSongIds.contains(currentSong.id);
+              final artSize = (MediaQuery.of(context).size.width - 64).clamp(0.0, 310.0);
+              return Stack(
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      tooltip: 'بستن پخش‌کننده',
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      icon: const Icon(Icons.close, color: gold, size: 28),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    height: 280,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(26),
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF594326), Color(0xFF211A10), Color(0xFF29231A)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(0, -.45),
+                          radius: 1.15,
+                          colors: [const Color(0xFF49351D).withValues(alpha: .55), const Color(0xFF100F0D), const Color(0xFF080808)],
+                          stops: const [0, .58, 1],
+                        ),
                       ),
-                      border: Border.all(color: gold.withValues(alpha: .45)),
                     ),
-                    child: currentSong?.coverUrl != null && currentSong!.coverUrl!.isNotEmpty
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(26),
-                          child: Image.network(currentSong!.coverUrl!, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.graphic_eq, color: gold, size: 110))),
-                        )
-                      : const Center(child: Icon(Icons.graphic_eq, color: gold, size: 110)),
                   ),
-                  const SizedBox(height: 32),
-                  Text(
-                    currentSong?.title ?? 'آوای کویر',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(currentSong?.subtitle ?? 'آوای کویر', textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 15)),
-                  if ((currentSong?.lyrics ?? '').trim().isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    OutlinedButton.icon(
-                      onPressed: () => _showLyrics(currentSong!),
-                      icon: const Icon(Icons.lyrics_outlined),
-                      label: const Text('نمایش متن ترانه'),
-                      style: OutlinedButton.styleFrom(foregroundColor: gold, side: const BorderSide(color: gold)),
-                    ),
-                  ],
-                  const SizedBox(height: 32),
-                  Slider(
-                    value: position.inSeconds.toDouble().clamp(0.0, maxSeconds),
-                    max: maxSeconds,
-                    activeColor: gold,
-                    inactiveColor: Colors.white24,
-                    onChanged: duration == Duration.zero
-                        ? null
-                        : (value) => player.seek(Duration(seconds: value.round())),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  ListView(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
                     children: [
-                      Text(_formatPlayerTime(position), style: const TextStyle(color: muted, fontSize: 12)),
-                      Text(_formatPlayerTime(duration), style: const TextStyle(color: muted, fontSize: 12)),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _playerActionButton(
-                    icon: Icons.queue_music_rounded,
-                    label: 'صف پخش (${playQueueIds.length})',
-                    onTap: _showPlayQueue,
-                  ),
-                  const SizedBox(height: 10),
-                  _playerActionButton(
-                    icon: Icons.equalizer_rounded,
-                    label: 'اکولایزر',
-                    onTap: _showEqualizer,
-                  ),
-                  const SizedBox(height: 18),
-                  const SizedBox(height: 30),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                        tooltip: '۱۰ ثانیه عقب',
-                        iconSize: 30,
-                        onPressed: () => player.seek(Duration(seconds: (position.inSeconds - 10).clamp(0, duration.inSeconds))),
-                        icon: const Icon(Icons.replay_10, color: gold),
+                      Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'بستن پخش‌کننده',
+                            onPressed: () => Navigator.of(dialogContext).pop(),
+                            icon: const Icon(Icons.keyboard_arrow_down_rounded, color: gold, size: 32),
+                          ),
+                          const Expanded(
+                            child: Column(
+                              children: [
+                                Text('در حال پخش', style: TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.bold)),
+                                SizedBox(height: 3),
+                                Text('آوای کویر', style: TextStyle(color: muted, fontSize: 11)),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'صف پخش',
+                            onPressed: _showPlayQueue,
+                            icon: const Icon(Icons.queue_music_rounded, color: gold, size: 25),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 22),
-                      StreamBuilder<PlayerState>(
-                        stream: player.playerStateStream,
-                        initialData: player.playerState,
-                        builder: (context, snapshot) {
-                          final playing = snapshot.data?.playing ?? false;
-                          return IconButton(
-                            iconSize: 76,
-                            onPressed: _togglePlayback,
-                            icon: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill, color: gold),
-                          );
-                        },
+                      const SizedBox(height: 22),
+                      Center(
+                        child: Container(
+                          width: artSize,
+                          height: artSize,
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(28),
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFFFE6A3), Color(0xFF9A7137), Color(0xFFD8B66D), Color(0xFF5A3D1D)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            boxShadow: [
+                              BoxShadow(color: gold.withValues(alpha: .22), blurRadius: 32, spreadRadius: 2, offset: const Offset(0, 12)),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(24),
+                            child: currentSong.coverUrl != null && currentSong.coverUrl!.isNotEmpty
+                                ? Image.network(
+                                    currentSong.coverUrl!,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const ColoredBox(
+                                      color: Color(0xFF241D13),
+                                      child: Center(child: Icon(Icons.graphic_eq_rounded, color: gold, size: 112)),
+                                    ),
+                                  )
+                                : const ColoredBox(
+                                    color: Color(0xFF241D13),
+                                    child: Center(child: Icon(Icons.graphic_eq_rounded, color: gold, size: 112)),
+                                  ),
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 22),
-                      IconButton(
-                        tooltip: '۱۰ ثانیه جلو',
-                        iconSize: 30,
-                        onPressed: () => player.seek(position + const Duration(seconds: 10)),
-                        icon: const Icon(Icons.forward_10, color: gold),
+                      const SizedBox(height: 30),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(currentSong.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 7),
+                                Text(currentSong.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Color(0xFFC0B7A7), fontSize: 14)),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: isFavorite ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها',
+                            onPressed: () => _toggleFavorite(currentSong),
+                            icon: Icon(isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                              color: isFavorite ? const Color(0xFFE36A65) : gold, size: 28),
+                          ),
+                        ],
                       ),
+                      const SizedBox(height: 20),
+                      SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 4,
+                          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                          overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                        ),
+                        child: Slider(
+                          value: position.inSeconds.toDouble().clamp(0.0, maxSeconds),
+                          max: maxSeconds,
+                          activeColor: const Color(0xFFFFD77A),
+                          inactiveColor: Colors.white24,
+                          onChanged: duration == Duration.zero
+                              ? null
+                              : (value) => player.seek(Duration(seconds: value.round())),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(_formatPlayerTime(position), style: const TextStyle(color: muted, fontSize: 12)),
+                            Text(_formatPlayerTime(duration), style: const TextStyle(color: muted, fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          IconButton(
+                            tooltip: 'آهنگ قبلی',
+                            onPressed: _playPreviousSong,
+                            icon: const Icon(Icons.skip_previous_rounded, color: gold, size: 38),
+                          ),
+                          StreamBuilder<PlayerState>(
+                            stream: player.playerStateStream,
+                            initialData: player.playerState,
+                            builder: (context, snapshot) {
+                              final playing = snapshot.data?.playing ?? false;
+                              return Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  boxShadow: [BoxShadow(color: gold.withValues(alpha: .25), blurRadius: 22, spreadRadius: 1)],
+                                ),
+                                child: IconButton(
+                                  tooltip: playing ? 'مکث' : 'پخش',
+                                  iconSize: 76,
+                                  onPressed: _togglePlayback,
+                                  icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded, color: const Color(0xFFFFD77A)),
+                                ),
+                              );
+                            },
+                          ),
+                          IconButton(
+                            tooltip: 'آهنگ بعدی',
+                            onPressed: _playNextSong,
+                            icon: const Icon(Icons.skip_next_rounded, color: gold, size: 38),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Expanded(child: _playerActionButton(
+                            icon: Icons.queue_music_rounded,
+                            label: 'صف پخش (' + playQueueIds.length.toString() + ')',
+                            onTap: _showPlayQueue,
+                          )),
+                          const SizedBox(width: 12),
+                          Expanded(child: _playerActionButton(
+                            icon: Icons.equalizer_rounded,
+                            label: 'اکولایزر',
+                            onTap: _showEqualizer,
+                          )),
+                        ],
+                      ),
+                      if (currentSong.lyrics.trim().isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _playerActionButton(
+                          icon: Icons.lyrics_outlined,
+                          label: 'نمایش متن ترانه',
+                          onTap: () => _showLyrics(currentSong),
+                        ),
+                      ],
                     ],
                   ),
                 ],
