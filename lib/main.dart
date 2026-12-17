@@ -239,11 +239,6 @@ class _StartupSplashScreenState extends State<StartupSplashScreen>
                         letterSpacing: 1,
                       ),
                     ),
-                    const SizedBox(height: 9),
-                    const Text(
-                      'موسیقی برای لحظه‌های ماندگار',
-                      style: TextStyle(color: Color(0xFFCEB98F), fontSize: 13),
-                    ),
                     const SizedBox(height: 42),
                     const SizedBox(
                       width: 118,
