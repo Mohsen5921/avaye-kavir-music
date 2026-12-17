@@ -1256,7 +1256,7 @@ class _MainScreenState extends State<MainScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) {
+        builder: (context, refreshSheet) {
           final queuedSongs = playQueueIds
               .map((id) => songs.where((song) => song.id == id).firstOrNull)
               .whereType<Song>()
@@ -1284,7 +1284,7 @@ class _MainScreenState extends State<MainScreen> {
                                   : <String>[];
                               playQueueIndex = 0;
                             });
-                            setSheetState(() {});
+                            refreshSheet(() {});
                           },
                           child: const Text('پاک‌کردن آهنگ‌های بعدی'),
                         ),
@@ -1308,7 +1308,7 @@ class _MainScreenState extends State<MainScreen> {
                             playQueueIds.insert(newIndex, moved);
                             if (currentId != null) playQueueIndex = playQueueIds.indexOf(currentId).clamp(0, playQueueIds.length - 1).toInt();
                           });
-                          setSheetState(() {});
+                          refreshSheet(() {});
                         },
                         itemBuilder: (context, index) {
                           final song = queuedSongs[index];
@@ -1344,7 +1344,7 @@ class _MainScreenState extends State<MainScreen> {
                                         playQueueIndex = playQueueIndex.clamp(0, playQueueIds.length - 1).toInt();
                                       }
                                     });
-                                    setSheetState(() {});
+                                    refreshSheet(() {});
                                     if (wasCurrent) {
                                       if (playQueueIds.isEmpty) {
                                         await player.pause();
@@ -1375,7 +1375,16 @@ class _MainScreenState extends State<MainScreen> {
                       child: OutlinedButton.icon(
                         onPressed: () {
                           Navigator.of(sheetContext).pop();
-                          setState(() => selectedTab = 1);
+                          if (mounted) {
+                            setState(() {
+                              selectedTab = 1;
+                              showFavoritesOnly = false;
+                              showHistoryOnly = false;
+                              showPlaylistsOnly = false;
+                              selectedCategoryId = null;
+                              searchQuery = '';
+                            });
+                          }
                         },
                         icon: const Icon(Icons.add, color: gold),
                         label: const Text('افزودن آهنگ از کتابخانه', style: TextStyle(color: gold)),
