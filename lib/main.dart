@@ -1804,10 +1804,6 @@ class _MainScreenState extends State<MainScreen> {
               ],
             ],
           ),
-        if (songs.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          _homeFeaturedCard(),
-        ],
         const SizedBox(height: 14),
         GridView.count(
           crossAxisCount: 2,
@@ -1844,6 +1840,10 @@ class _MainScreenState extends State<MainScreen> {
             }),
           ],
         ),
+        if (songs.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          _homeFeaturedCard(),
+        ],
         const SizedBox(height: 24),
         Row(
           children: [
