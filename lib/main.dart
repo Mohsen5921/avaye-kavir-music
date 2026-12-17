@@ -23,6 +23,7 @@ import 'package:audio_service/audio_service.dart';
 import 'services/avaye_kavir_audio_handler.dart';
 import 'data/music_catalog_service.dart';
 import 'data/song_download_service.dart';
+import 'data/music_video_service.dart';
 import 'screens/video_library_screen.dart';
 import 'screens/booking_screen.dart';
 import 'screens/account_manager_screen.dart';
@@ -291,6 +292,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
 
   final catalogService = MusicCatalogService();
   final downloadService = SongDownloadService();
+  final _homeVideoService = MusicVideoService();
+  List<MusicVideo> _homeVideos = [];
+  bool _homeVideosLoading = true;
   final Set<String> downloadedSongIds = {};
   final Set<String> favoriteSongIds = {};
   bool showFavoritesOnly = false;
@@ -354,6 +358,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     _loadPlaylists();
     _loadPlayHistory();
     _loadHomeConfig();
+    _loadHomeVideos();
   }
 
   bool _hasCheckedStartupUpdate = false;
@@ -979,7 +984,21 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       _loadCatalog(),
       _loadHomeConfig(),
       _loadFavorites(),
+      _loadHomeVideos(),
     ]);
+  }
+
+  Future<void> _loadHomeVideos() async {
+    try {
+      final videos = await _homeVideoService.fetchVideos();
+      if (!mounted) return;
+      setState(() {
+        _homeVideos = videos;
+        _homeVideosLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _homeVideosLoading = false);
+    }
   }
 
   Future<void> _refreshPopular() async {
@@ -1007,6 +1026,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     notificationSubscription.cancel();
     catalogService.close();
     downloadService.close();
+    _homeVideoService.close();
     super.dispose();
   }
 
@@ -2320,78 +2340,14 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
           children: [
-        Container(
-          height: 142,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(23),
-            gradient: const LinearGradient(
-              colors: [Color(0xFF624825), Color(0xFF302316), Color(0xFF17130F)],
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-            ),
-            border: Border.all(color: gold.withValues(alpha: .48)),
-            boxShadow: [BoxShadow(color: gold.withValues(alpha: .10), blurRadius: 18, offset: const Offset(0, 6))],
-          ),
-          child: Stack(
-            children: [
-              Positioned(left: 2, top: 0, child: Icon(Icons.nightlight_round, color: gold.withValues(alpha: .18), size: 78)),
-              Positioned(left: 28, bottom: 1, child: Icon(Icons.graphic_eq_rounded, color: gold.withValues(alpha: .20), size: 58)),
-              Row(
-                children: [
-                  Container(
-                    width: 68,
-                    height: 68,
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.black.withValues(alpha: .35),
-                      border: Border.all(color: gold.withValues(alpha: .75), width: 1.3),
-                    ),
-                    child: ClipOval(
-                      child: Image.asset(
-                        'assets/images/avaye_kavir_logo.jpg',
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.music_note_rounded, color: gold, size: 34),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('به دنیای آوای کویر خوش آمدید', maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 7),
-                        Text(homeBannerSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.5)),
-                        const SizedBox(height: 7),
-                        const Text('حال‌وهوای موسیقی در سکوت کویر', style: TextStyle(color: Colors.white54, fontSize: 10)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (homeBanners.isNotEmpty)
-          Column(
-            children: [
+            if (homeBanners.isNotEmpty) ...[
               Container(
                 height: 178,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(21),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF76552D), Color(0xFF382817), Color(0xFF1B1711)],
-                    begin: Alignment.topRight, end: Alignment.bottomLeft,
-                  ),
-                  border: Border.all(color: gold.withValues(alpha: .55)),
-                  boxShadow: [BoxShadow(color: gold.withValues(alpha: .10), blurRadius: 20, offset: const Offset(0, 7))],
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: gold.withValues(alpha: .48)),
+                  boxShadow: [BoxShadow(color: gold.withValues(alpha: .08), blurRadius: 16, offset: const Offset(0, 5))],
                 ),
                 child: PageView.builder(
                   controller: bannerPageController,
@@ -2405,27 +2361,21 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                     final imageUrl = (banner['image_url'] ?? '').toString();
                     return InkWell(
                       onTap: () => _openBannerLink(banner),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (imageUrl.isNotEmpty)
-                            CachedNetworkImage(
+                      child: imageUrl.isNotEmpty
+                          ? CachedNetworkImage(
                               imageUrl: imageUrl,
                               fit: BoxFit.cover,
                               fadeInDuration: Duration.zero,
-                              placeholder: (_, __) => const SizedBox.expand(
-                                child: ColoredBox(color: Color(0xFF302719)),
-                              ),
-                              errorWidget: (_, __, ___) => const SizedBox.shrink(),
-                            ),
-                        ],
-                      ),
+                              placeholder: (_, __) => const ColoredBox(color: Color(0xFF302719)),
+                              errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF302719)),
+                            )
+                          : const ColoredBox(color: Color(0xFF302719)),
                     );
                   },
                 ),
               ),
               if (homeBanners.length > 1) ...[
-                const SizedBox(height: 9),
+                const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(homeBanners.length, (index) => AnimatedContainer(
@@ -2440,99 +2390,105 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                   )),
                 ),
               ],
+              const SizedBox(height: 22),
             ],
-          ),
-        const SizedBox(height: 14),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.9,
-          children: [
-            _homeMenuTile(Icons.music_note_rounded, 'آهنگ‌ها', () {
-              setState(() { selectedTab = 1; showFavoritesOnly = false; });
-            }),
-            _homeMenuTile(Icons.video_library_rounded, 'ویدئوها', () {
-              setState(() => selectedTab = 2);
-            }),
-            _homeMenuTile(Icons.album_rounded, 'آلبوم‌ها', () {
-              setState(() { selectedTab = 1; showFavoritesOnly = false; });
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('نمایش آلبوم‌ها در حال آماده‌سازی است.')),
-              );
-            }),
-            _homeMenuTile(Icons.queue_music_rounded, 'پلی‌لیست من', () {
-              setState(() { selectedTab = 1; showFavoritesOnly = false; showPlaylistsOnly = true; });
-              if (FirebaseAuth.instance.currentUser != null) _loadPlaylists();
-            }),
-            _homeMenuTile(Icons.favorite_rounded, 'علاقه‌مندی‌ها', () {
-              setState(() { selectedTab = 1; showFavoritesOnly = true; });
-            }),
-            _homeMenuTile(Icons.download_rounded, 'دانلودشده‌ها', () {
-              setState(() => selectedTab = 1);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('فهرست دانلودها از بخش آهنگ‌ها قابل مشاهده است.')),
-              );
-            }),
-          ],
-        ),
-        if (songs.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          _homeFeaturedCard(),
-        ],
-        const SizedBox(height: 24),
-        Row(
-          children: [
-            const Expanded(child: Text('تازه‌ترین آهنگ‌ها', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
-            TextButton(onPressed: () => setState(() => selectedTab = 1),
-              child: const Text('مشاهده همه', style: TextStyle(color: gold, fontSize: 12))),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (isLoadingCatalog)
-          const Padding(padding: EdgeInsets.all(22), child: Center(child: CircularProgressIndicator(color: gold)))
-        else if (songs.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white10)),
-            child: const Row(children: [
-              Icon(Icons.music_off_rounded, color: gold, size: 28), SizedBox(width: 12),
-              Expanded(child: Text('هنوز آهنگی منتشر نشده است.', style: TextStyle(color: muted))),
-            ]),
-          )
-        else
-          SizedBox(
-            height: 205,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: songs.length < 8 ? songs.length : 8,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, index) => _homeSongCard(songs[index]),
-            ),
-          ),
-        if (popularSongs.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          Row(children: [
-            const Expanded(child: Text('محبوب‌ترین آهنگ‌ها', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
-            const Icon(Icons.trending_up, color: gold),
-          ]),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 205,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: popularSongs.length < 8 ? popularSongs.length : 8,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, index) => _homeSongCard(popularSongs[index]),
-            ),
-          ),
-        ],
+            _sectionTitle('تازه‌ترین آهنگ‌ها', 'مشاهده همه', () => setState(() => selectedTab = 1)),
+            const SizedBox(height: 9),
+            if (isLoadingCatalog)
+              const Padding(
+                padding: EdgeInsets.all(22),
+                child: Center(child: CircularProgressIndicator(color: gold)),
+              )
+            else if (songs.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(16)),
+                child: const Text('هنوز آهنگی منتشر نشده است.', style: TextStyle(color: muted), textAlign: TextAlign.center),
+              )
+            else
+              SizedBox(
+                height: 190,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: songs.length < 8 ? songs.length : 8,
+                  separatorBuilder: (_, __) => const SizedBox(width: 11),
+                  itemBuilder: (context, index) => _homeSongCard(songs[index]),
+                ),
+              ),
+            const SizedBox(height: 22),
+            _sectionTitle('تازه‌ترین ویدئوها', 'مشاهده همه', () => setState(() => selectedTab = 2)),
+            const SizedBox(height: 9),
+            if (_homeVideosLoading)
+              const Padding(
+                padding: EdgeInsets.all(18),
+                child: Center(child: CircularProgressIndicator(color: gold)),
+              )
+            else if (_homeVideos.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(16)),
+                child: const Text('هنوز ویدئویی منتشر نشده است.', style: TextStyle(color: muted), textAlign: TextAlign.center),
+              )
+            else
+              SizedBox(
+                height: 154,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _homeVideos.length < 6 ? _homeVideos.length : 6,
+                  separatorBuilder: (_, __) => const SizedBox(width: 11),
+                  itemBuilder: (context, index) => _homeVideoCard(_homeVideos[index]),
+                ),
+              ),
           ],
         ),
       ),
     ],
+  );
+
+  Widget _homeVideoCard(MusicVideo video) => InkWell(
+    onTap: () => setState(() => selectedTab = 2),
+    borderRadius: BorderRadius.circular(16),
+    child: Container(
+      width: 220,
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: gold.withValues(alpha: .22)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
+                  CachedNetworkImage(
+                    imageUrl: video.thumbnailUrl!,
+                    fit: BoxFit.cover,
+                    errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF302719)),
+                  )
+                else
+                  const ColoredBox(color: Color(0xFF302719)),
+                const Center(
+                  child: CircleAvatar(
+                    backgroundColor: gold,
+                    foregroundColor: Colors.black,
+                    child: Icon(Icons.play_arrow_rounded),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Text(video.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    ),
   );
 
   Widget _homeFeaturedCard() {
