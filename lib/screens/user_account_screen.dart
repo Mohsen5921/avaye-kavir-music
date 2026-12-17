@@ -9,7 +9,9 @@ const _accountBackground = Color(0xFF090909);
 const _accountSurface = Color(0xFF15120D);
 
 class UserAccountScreen extends StatefulWidget {
-  const UserAccountScreen({super.key});
+  final ValueChanged<String>? onOpenLibrary;
+
+  const UserAccountScreen({super.key, this.onOpenLibrary});
 
   @override
   State<UserAccountScreen> createState() => _UserAccountScreenState();
@@ -346,6 +348,16 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     );
   }
 
+  Widget _libraryAction(IconData icon, String title, String section) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, color: _accountGold),
+      title: Text(title),
+      trailing: const Icon(Icons.chevron_left, color: Colors.white54),
+      onTap: () => widget.onOpenLibrary?.call(section),
+    );
+  }
+
   Widget _signedInView(User user) {
     final email = user.email ?? 'کاربر آوای کویر';
     final profileName = _profileNameOverride ?? user.displayName ?? 'نام خود را اضافه کنید';
@@ -375,6 +387,34 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
           style: OutlinedButton.styleFrom(foregroundColor: _accountGold,
             side: const BorderSide(color: _accountGoldDeep),
             padding: const EdgeInsets.symmetric(vertical: 13)),
+        ),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _accountSurface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _accountGold.withValues(alpha: .42)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(children: [
+                Icon(Icons.library_music_outlined, color: _accountGold),
+                SizedBox(width: 10),
+                Text('کتابخانه شخصی من', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              ]),
+              const SizedBox(height: 6),
+              const Text('آهنگ‌های موردعلاقه و سابقه شنیدن خود را اینجا پیدا کنید.',
+                style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.6)),
+              const SizedBox(height: 10),
+              _libraryAction(Icons.favorite_border, 'علاقه‌مندی‌ها', 'favorites'),
+              const Divider(color: Colors.white12, height: 1),
+              _libraryAction(Icons.queue_music, 'پلی‌لیست‌های من', 'playlists'),
+              const Divider(color: Colors.white12, height: 1),
+              _libraryAction(Icons.history, 'تاریخچه پخش', 'history'),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
         Container(
