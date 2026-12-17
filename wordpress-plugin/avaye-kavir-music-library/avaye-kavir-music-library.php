@@ -432,7 +432,7 @@ final class Avaye_Kavir_Music_Library {
         foreach ($query->posts as $post) {
             $item = array('id' => (int) $post->ID, 'title' => get_the_title($post), 'status' => $post->post_status, 'cover_url' => get_the_post_thumbnail_url($post, 'large') ?: null);
             if ($post_type === self::POST_TYPE) {
-                $item += array('artist' => get_post_meta($post->ID, '_avk_artist', true), 'album' => get_post_meta($post->ID, '_avk_album', true), 'duration' => get_post_meta($post->ID, '_avk_duration', true), 'audio_url' => get_post_meta($post->ID, '_avk_audio_url', true), 'lyrics' => get_post_meta($post->ID, '_avk_lyrics', true));
+                $item += array('artist' => get_post_meta($post->ID, '_avk_artist', true), 'album' => get_post_meta($post->ID, '_avk_album', true), 'duration' => get_post_meta($post->ID, '_avk_duration', true), 'audio_url' => get_post_meta($post->ID, '_avk_audio_url', true), 'lyrics' => get_post_meta($post->ID, '_avk_lyrics', true), 'category_id' => (string) get_post_meta($post->ID, '_avk_category_id', true));
             } else {
                 $item += array('description' => get_post_meta($post->ID, '_avk_video_description', true), 'duration' => get_post_meta($post->ID, '_avk_video_duration', true), 'video_url' => get_post_meta($post->ID, '_avk_video_url', true));
             }
@@ -457,6 +457,7 @@ final class Avaye_Kavir_Music_Library {
         update_post_meta($saved, '_avk_duration', sanitize_text_field((string) $request->get_param('duration')));
         update_post_meta($saved, '_avk_audio_url', esc_url_raw((string) $request->get_param('audio_url'), array('http', 'https')));
         update_post_meta($saved, '_avk_lyrics', sanitize_textarea_field((string) $request->get_param('lyrics')));
+        update_post_meta($saved, '_avk_category_id', sanitize_text_field((string) $request->get_param('category_id')));
         $featured = absint($request->get_param('featured_media'));
         if ($featured) set_post_thumbnail($saved, $featured);
         return rest_ensure_response(array('id' => (int) $saved, 'message' => 'آهنگ ذخیره شد.'));
@@ -653,6 +654,7 @@ final class Avaye_Kavir_Music_Library {
                 'cover_url' => get_the_post_thumbnail_url($post, 'large') ?: null,
                 'play_count' => (int) get_post_meta($post->ID, '_avk_play_count', true),
                 'lyrics' => (string) get_post_meta($post->ID, '_avk_lyrics', true),
+                'category_id' => (string) get_post_meta($post->ID, '_avk_category_id', true),
             );
         }
         return rest_ensure_response(array('tracks' => $tracks));
@@ -684,6 +686,7 @@ final class Avaye_Kavir_Music_Library {
                 'cover_url' => get_the_post_thumbnail_url($post, 'large') ?: null,
                 'play_count' => (int) get_post_meta($post->ID, '_avk_play_count', true),
                 'lyrics' => (string) get_post_meta($post->ID, '_avk_lyrics', true),
+                'category_id' => (string) get_post_meta($post->ID, '_avk_category_id', true),
             );
         }
 
