@@ -781,6 +781,30 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('آهنگ به پلی‌لیست اضافه شد.')));
   }
 
+  Future<void> _renamePlaylist(Map<String, dynamic> playlist) async {
+    final controller = TextEditingController(text: playlist['name']?.toString() ?? '');
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تغییر نام پلی‌لیست'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textDirection: TextDirection.rtl,
+          decoration: const InputDecoration(hintText: 'نام جدید پلی‌لیست'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('ذخیره')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.trim().isEmpty || !mounted) return;
+    setState(() => playlist['name'] = name.trim());
+    await _savePlaylists();
+  }
+
   Future<void> _deletePlaylist(String id) async {
     setState(() => playlists.removeWhere((item) => item['id'] == id));
     await _savePlaylists();
@@ -2687,10 +2711,20 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                   leading: const Icon(Icons.queue_music, color: gold),
                   title: Text(playlist['name'].toString()),
                   subtitle: Text('${playlistSongs.length} آهنگ'),
-                  trailing: IconButton(
-                    tooltip: 'حذف پلی‌لیست',
-                    icon: const Icon(Icons.delete_outline, color: muted),
-                    onPressed: () => _deletePlaylist(playlist['id'].toString()),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'تغییر نام پلی‌لیست',
+                        icon: const Icon(Icons.edit_outlined, color: gold),
+                        onPressed: () => _renamePlaylist(playlist),
+                      ),
+                      IconButton(
+                        tooltip: 'حذف پلی‌لیست',
+                        icon: const Icon(Icons.delete_outline, color: muted),
+                        onPressed: () => _deletePlaylist(playlist['id'].toString()),
+                      ),
+                    ],
                   ),
                   children: playlistSongs.isEmpty
                       ? [const ListTile(title: Text('هنوز آهنگی به این پلی‌لیست اضافه نشده است.', style: TextStyle(color: muted)))]
