@@ -907,7 +907,9 @@ class _MainScreenState extends State<MainScreen> {
         if (player.playing) {
           await player.pause();
         } else {
-          await player.play();
+          // Do not wait for the entire track to finish; the full player
+          // must open immediately after the user taps a song.
+          unawaited(player.play());
         }
         return;
       }
@@ -939,8 +941,10 @@ class _MainScreenState extends State<MainScreen> {
       avayeKavirAudioHandler.publishMediaItem(mediaTag);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
 
-      // Start playback before saving optional history or play statistics.
-      await player.play();
+      // Start playback without awaiting the track's completion.
+      // Awaiting just_audio's play() future can keep _openSong waiting,
+      // leaving only the mini-player visible until playback ends.
+      unawaited(player.play());
       unawaited(_recordPlayHistory(song));
       unawaited(
         catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}),
