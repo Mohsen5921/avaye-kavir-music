@@ -2792,7 +2792,21 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
 
   Widget _bookingPage() => const BookingScreen();
 
-  Widget _profilePage() => const UserAccountScreen();
+  Widget _profilePage() => UserAccountScreen(
+    onOpenLibrary: (section) {
+      setState(() {
+        selectedTab = 1;
+        selectedCategoryId = null;
+        showFavoritesOnly = section == 'favorites';
+        showPlaylistsOnly = section == 'playlists';
+        showHistoryOnly = section == 'history';
+        searchQuery = '';
+      });
+      if (section == 'favorites') _loadFavorites();
+      if (section == 'playlists') _loadPlaylists();
+      if (section == 'history') _loadPlayHistory();
+    },
+  );
 
   Widget _simplePage({required IconData icon, required String title, required String description, String? action}) => Center(
     child: Padding(
