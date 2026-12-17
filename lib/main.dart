@@ -920,6 +920,140 @@ class _MainScreenState extends State<MainScreen> {
     return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
   }
 
+  Future<void> _showEqualizer() async {
+    final equalizer = avayeKavirAudioHandler.equalizer;
+    try {
+      final parameters = await equalizer.parameters;
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              backgroundColor: const Color(0xFF201A12),
+              title: const Row(
+                children: [
+                  Icon(Icons.equalizer_rounded, color: gold),
+                  SizedBox(width: 10),
+                  Text('اکولایزر آوای کویر', style: TextStyle(color: gold, fontSize: 18)),
+                ],
+              ),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: gold,
+                      title: const Text('فعال‌سازی اکولایزر'),
+                      value: equalizer.enabled,
+                      onChanged: (value) async {
+                        await equalizer.setEnabled(value);
+                        setDialogState(() {});
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _equalizerPreset('عادی', const [0, 0, 0, 0, 0], parameters, setDialogState),
+                        _equalizerPreset('بیس قوی', const [5, 4, 1, 0, 1], parameters, setDialogState),
+                        _equalizerPreset('صدای شفاف', const [-1, 1, 4, 3, 2], parameters, setDialogState),
+                        _equalizerPreset('پاپ', const [2, 3, 0, 2, 3], parameters, setDialogState),
+                        _equalizerPreset('کلاسیک', const [3, 2, 0, 2, 3], parameters, setDialogState),
+                        _equalizerPreset('راک', const [4, 2, -1, 2, 4], parameters, setDialogState),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    ...parameters.bands.map((band) {
+                      final frequency = band.centerFrequency >= 1000
+                          ? '${(band.centerFrequency / 1000).toStringAsFixed(1)} kHz'
+                          : '${band.centerFrequency.round()} Hz';
+                      return Row(
+                        children: [
+                          SizedBox(
+                            width: 52,
+                            child: Text(frequency, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                          ),
+                          Expanded(
+                            child: Slider(
+                              min: parameters.minDecibels,
+                              max: parameters.maxDecibels,
+                              value: band.gain.clamp(parameters.minDecibels, parameters.maxDecibels),
+                              activeColor: gold,
+                              inactiveColor: Colors.white24,
+                              onChanged: (value) async {
+                                await band.setGain(value);
+                                setDialogState(() {});
+                              },
+                            ),
+                          ),
+                          SizedBox(
+                            width: 38,
+                            child: Text('${band.gain.toStringAsFixed(1)} dB',
+                              textAlign: TextAlign.left,
+                              style: const TextStyle(color: gold, fontSize: 10)),
+                          ),
+                        ],
+                      );
+                    }),
+                    const Text(
+                      'تغییرات مستقیماً روی صدای آهنگ در حال پخش اعمال می‌شود.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.6),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('بستن', style: TextStyle(color: gold)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('اکولایزر در این دستگاه در دسترس نیست.')),
+        );
+      }
+    }
+  }
+
+  Widget _equalizerPreset(
+    String title,
+    List<double> gains,
+    AndroidEqualizerParameters parameters,
+    StateSetter setDialogState,
+  ) {
+    return OutlinedButton(
+      onPressed: () async {
+        for (var i = 0; i < parameters.bands.length; i++) {
+          final gain = gains[i % gains.length]
+              .clamp(parameters.minDecibels, parameters.maxDecibels)
+              .toDouble();
+          await parameters.bands[i].setGain(gain);
+        }
+        await avayeKavirAudioHandler.equalizer.setEnabled(true);
+        setDialogState(() {});
+      },
+      style: OutlinedButton.styleFrom(
+        foregroundColor: gold,
+        side: BorderSide(color: gold.withValues(alpha: .55)),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      ),
+      child: Text(title, style: const TextStyle(fontSize: 11)),
+    );
+  }
+
   Future<void> _showFullPlayer() async {
     if (!hasActiveSong || songs.isEmpty) return;
     await showDialog<void>(
@@ -1003,6 +1137,17 @@ class _MainScreenState extends State<MainScreen> {
                       Text(_formatPlayerTime(duration), style: const TextStyle(color: muted, fontSize: 12)),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _showEqualizer,
+                    icon: const Icon(Icons.equalizer_rounded),
+                    label: const Text('اکولایزر'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: gold,
+                      side: BorderSide(color: gold.withValues(alpha: .6)),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
                   const SizedBox(height: 30),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
