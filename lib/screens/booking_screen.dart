@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'user_account_screen.dart';
 import '../data/wordpress_api_service.dart';
 
 const _bookingGold = Color(0xFFD6AD62);
@@ -77,8 +79,46 @@ class _BookingScreenState extends State<BookingScreen> {
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
   );
 
-  @override
-  Widget build(BuildContext context) => ListView(
+  Widget _loginRequiredView() => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 42, 20, 110),
+    children: [
+      Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: const Color(0xFF17130D),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: _bookingGold.withValues(alpha: .55)),
+        ),
+        child: const Column(
+          children: [
+            Icon(Icons.event_available_rounded, color: _bookingGold, size: 66),
+            SizedBox(height: 18),
+            Text('رزرو اجرای آوای کویر', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+            SizedBox(height: 12),
+            Text(
+              'برای ثبت درخواست رزرو مراسم، ابتدا وارد حساب کاربری خود شوید یا ثبت‌نام کنید.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _bookingMuted, height: 1.8),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 20),
+      SizedBox(
+        height: 52,
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: _bookingGold, foregroundColor: Colors.black),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const UserAccountScreen()),
+          ),
+          icon: const Icon(Icons.login_rounded),
+          label: const Text('ورود / ثبت‌نام برای رزرو'),
+        ),
+      ),
+    ],
+  );
+
+  Widget _bookingForm() => ListView(
     padding: const EdgeInsets.fromLTRB(20, 24, 20, 110),
     children: [
       const Text('رزرو اجرای آوای کویر', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
@@ -125,5 +165,17 @@ class _BookingScreenState extends State<BookingScreen> {
         ]),
       ),
     ],
+  );
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<User?>(
+    stream: FirebaseAuth.instance.authStateChanges(),
+    initialData: FirebaseAuth.instance.currentUser,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+        return const Center(child: CircularProgressIndicator(color: _bookingGold));
+      }
+      return snapshot.data == null ? _loginRequiredView() : _bookingForm();
+    },
   );
 }
