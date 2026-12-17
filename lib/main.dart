@@ -2130,21 +2130,92 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           mainAxisSize: MainAxisSize.min,
           children: [
             if (hasActiveSong) _buildMiniPlayer(),
-            NavigationBar(
-              backgroundColor: const Color(0xFF171717),
-              indicatorColor: gold.withValues(alpha: .16),
-              selectedIndex: selectedTab.clamp(0, 4),
-              onDestinationSelected: (index) => setState(() => selectedTab = index),
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
-                NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'آهنگ‌ها'),
-                NavigationDestination(icon: Icon(Icons.video_library_outlined), selectedIcon: Icon(Icons.video_library), label: 'ویدئو'),
-                NavigationDestination(icon: Icon(Icons.event_available_outlined), selectedIcon: Icon(Icons.event_available), label: 'رزرو'),
-                NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'حساب'),
-              ],
+            Container(
+              decoration: const BoxDecoration(
+                color: Color(0xFF171717),
+                border: Border(top: BorderSide(color: Color(0xFF4A3820), width: 0.8)),
+              ),
+              padding: const EdgeInsets.fromLTRB(5, 7, 5, 5),
+              child: SafeArea(
+                top: false,
+                child: Row(
+                  textDirection: TextDirection.rtl,
+                  children: [
+                    _bottomNavItem(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'خانه', index: 0),
+                    _bottomNavItem(icon: Icons.library_music_outlined, activeIcon: Icons.library_music_rounded, label: 'آهنگ‌ها', index: 1),
+                    _bottomNavItem(icon: Icons.video_library_outlined, activeIcon: Icons.video_library_rounded, label: 'ویدئو', index: 2),
+                    _bottomNavItem(icon: Icons.event_available_outlined, activeIcon: Icons.event_available_rounded, label: 'رزرو', index: 3),
+                    _bottomNavItem(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'حساب', index: 4),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomNavItem({
+    required IconData icon,
+    required IconData activeIcon,
+    required String label,
+    required int index,
+  }) {
+    final selected = selectedTab == index;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => setState(() => selectedTab = index),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                  width: selected ? 48 : 42,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(13),
+                    gradient: selected
+                        ? const LinearGradient(
+                            colors: [Color(0xFFE7C47A), Color(0xFFB88736)],
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                          )
+                        : null,
+                    color: selected ? null : Colors.transparent,
+                    border: selected
+                        ? Border.all(color: const Color(0xFFFFE2A0), width: 0.8)
+                        : null,
+                  ),
+                  child: Icon(
+                    selected ? activeIcon : icon,
+                    size: 23,
+                    color: selected ? const Color(0xFF21170A) : const Color(0xFFE6E0D6),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected ? const Color(0xFFE7C47A) : Colors.white70,
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
