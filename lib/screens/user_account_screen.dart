@@ -24,6 +24,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   bool _obscurePassword = true;
   String? _message;
   bool _isError = false;
+  String? _profileNameOverride;
 
   @override
   void dispose() {
@@ -113,6 +114,49 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     }
   }
 
+  Future<void> _editProfileName(User user) async {
+    final controller = TextEditingController(text: _profileNameOverride ?? user.displayName ?? '');
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _accountSurface,
+        title: const Text('ویرایش نام نمایشی'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 60,
+          decoration: const InputDecoration(labelText: 'نام و نام خانوادگی'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _accountGold, foregroundColor: Colors.black),
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('ذخیره'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.isEmpty || !mounted) return;
+    try {
+      await user.updateDisplayName(name);
+      await user.reload();
+      if (!mounted) return;
+      setState(() {
+        _profileNameOverride = name;
+        _isError = false;
+        _message = 'نام پروفایل با موفقیت ذخیره شد.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isError = true;
+        _message = 'ذخیره نام انجام نشد. دوباره تلاش کنید.';
+      });
+    }
+  }
+
   Future<void> _signOut() async {
     setState(() => _isBusy = true);
     try {
@@ -146,20 +190,35 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
 
   Widget _signedInView(User user) {
     final email = user.email ?? 'کاربر آوای کویر';
+    final profileName = _profileNameOverride ?? user.displayName ?? 'نام خود را اضافه کنید';
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 36, 24, 120),
       children: [
         const SizedBox(height: 24),
-        const Icon(Icons.account_circle_outlined, color: _accountGold, size: 92),
-        const SizedBox(height: 18),
-        const Text(
-          'حساب کاربری شما',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+        CircleAvatar(
+          radius: 48,
+          backgroundColor: _accountSurface,
+          backgroundImage: user.photoURL == null ? null : NetworkImage(user.photoURL!),
+          child: user.photoURL == null ? const Icon(Icons.account_circle_outlined, color: _accountGold, size: 76) : null,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 18),
+        const Text('حساب کاربری شما', textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        Text(profileName, textAlign: TextAlign.center,
+          style: const TextStyle(color: _accountGold, fontSize: 18, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
         Text(email, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
-        const SizedBox(height: 28),
+        const SizedBox(height: 20),
+        OutlinedButton.icon(
+          onPressed: _isBusy ? null : () => _editProfileName(user),
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text('ویرایش نام پروفایل'),
+          style: OutlinedButton.styleFrom(foregroundColor: _accountGold,
+            side: const BorderSide(color: _accountGoldDeep),
+            padding: const EdgeInsets.symmetric(vertical: 13)),
+        ),
+        const SizedBox(height: 20),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
