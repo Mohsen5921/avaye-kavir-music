@@ -270,6 +270,7 @@ class _MainScreenState extends State<MainScreen> {
   final PageController bannerPageController = PageController();
   Timer? bannerTimer;
   List<Map<String, dynamic>> homeCategories = [];
+  String? selectedCategoryId;
 
   @override
   void initState() {
@@ -754,6 +755,7 @@ class _MainScreenState extends State<MainScreen> {
           coverUrl: track.coverUrl,
           playCount: track.playCount,
           lyrics: track.lyrics,
+          categoryId: track.categoryId,
         )).toList(growable: false);
         popularSongs = popularTracks.map((track) => Song(
           id: track.id,
@@ -764,6 +766,7 @@ class _MainScreenState extends State<MainScreen> {
           coverUrl: track.coverUrl,
           playCount: track.playCount,
           lyrics: track.lyrics,
+          categoryId: track.categoryId,
         )).toList(growable: false);
         isLoadingCatalog = false;
       });
@@ -823,6 +826,7 @@ class _MainScreenState extends State<MainScreen> {
           id: track.id, title: track.title, subtitle: track.artist,
           duration: track.duration, audioUrl: track.audioUrl,
           coverUrl: track.coverUrl, playCount: track.playCount,
+          categoryId: track.categoryId,
         )).toList(growable: false);
       });
     } catch (_) {}
@@ -1475,6 +1479,38 @@ class _MainScreenState extends State<MainScreen> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
                     children: [
+                      if (homeCategories.isNotEmpty) ...[
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(10, 0, 10, 8),
+                          child: Text('دسته‌بندی‌ها', style: TextStyle(color: gold, fontSize: 13, fontWeight: FontWeight.bold)),
+                        ),
+                        ...homeCategories.map((category) => ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                          leading: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: SizedBox(
+                              width: 42, height: 42,
+                              child: (category['image_url'] ?? '').toString().isNotEmpty
+                                ? CachedNetworkImage(imageUrl: category['image_url'].toString(), fit: BoxFit.cover,
+                                    errorWidget: (_, __, ___) => const ColoredBox(color: surface, child: Icon(Icons.category, color: gold)))
+                                : const ColoredBox(color: surface, child: Icon(Icons.category, color: gold)),
+                            ),
+                          ),
+                          title: Text((category['name'] ?? '').toString(), style: const TextStyle(color: Colors.white, fontSize: 13)),
+                          onTap: () {
+                            setState(() {
+                              selectedCategoryId = (category['id'] ?? '').toString();
+                              selectedTab = 1;
+                              showFavoritesOnly = false;
+                              showHistoryOnly = false;
+                              showPlaylistsOnly = false;
+                            });
+                            Navigator.of(context).pop();
+                          },
+                        )),
+                        const Divider(color: Colors.white12),
+                      ],
                       const Padding(
                         padding: EdgeInsets.fromLTRB(10, 0, 10, 10),
                         child: Text('منوی اصلی', style: TextStyle(color: gold, fontSize: 13, fontWeight: FontWeight.bold)),
@@ -2016,6 +2052,47 @@ class _MainScreenState extends State<MainScreen> {
         ),
       );
 
+  Widget _categoryChoiceCard({
+    required String title,
+    required String imageUrl,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          width: 88,
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF3B2B17) : surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: selected ? gold : Colors.white12, width: selected ? 1.4 : 1),
+          ),
+          child: Column(children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: imageUrl.isNotEmpty
+                    ? CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) => const Icon(Icons.category, color: gold, size: 28))
+                    : const Icon(Icons.library_music, color: gold, size: 28),
+                ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: selected ? gold : Colors.white, fontSize: 11)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _songsPage() {
     final query = searchQuery.trim().toLowerCase();
     final filteredSongs = songs.where((song) {
@@ -2023,7 +2100,8 @@ class _MainScreenState extends State<MainScreen> {
           song.subtitle.toLowerCase().contains(query);
       final matchesFavorite = !showFavoritesOnly || favoriteSongIds.contains(song.id);
       final matchesHistory = !showHistoryOnly || playHistoryIds.contains(song.id);
-      return matchesQuery && matchesFavorite && matchesHistory;
+      final matchesCategory = selectedCategoryId == null || song.categoryId == selectedCategoryId;
+      return matchesQuery && matchesFavorite && matchesHistory && matchesCategory;
     }).toList();
     if (showHistoryOnly) {
       filteredSongs.sort((a, b) => playHistoryIds.indexOf(a.id).compareTo(playHistoryIds.indexOf(b.id)));
@@ -2036,6 +2114,25 @@ class _MainScreenState extends State<MainScreen> {
         const SizedBox(height: 8),
         const Text('آهنگ‌های آوای کویر', style: TextStyle(color: muted)),
         const SizedBox(height: 14),
+        if (homeCategories.isNotEmpty) ...[
+          SizedBox(
+            height: 104,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _categoryChoiceCard(title: 'همه', imageUrl: '', selected: selectedCategoryId == null,
+                  onTap: () => setState(() => selectedCategoryId = null)),
+                ...homeCategories.map((category) => _categoryChoiceCard(
+                  title: (category['name'] ?? '').toString(),
+                  imageUrl: (category['image_url'] ?? '').toString(),
+                  selected: selectedCategoryId == (category['id'] ?? '').toString(),
+                  onTap: () => setState(() => selectedCategoryId = (category['id'] ?? '').toString()),
+                )),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         Row(
           children: [
             Expanded(
@@ -2343,5 +2440,6 @@ class Song {
   final String? coverUrl;
   final int playCount;
   final String lyrics;
-  const Song({required this.id, required this.title, required this.subtitle, required this.duration, this.audioUrl, this.coverUrl, this.playCount = 0, this.lyrics = ''});
+  final String categoryId;
+  const Song({required this.id, required this.title, required this.subtitle, required this.duration, this.audioUrl, this.coverUrl, this.playCount = 0, this.lyrics = '', this.categoryId = ''});
 }
