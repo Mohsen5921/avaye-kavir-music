@@ -56,6 +56,10 @@ class UserAuthService {
     return _firebaseAuth.signInWithCredential(credential);
   }
 
+  Future<void> sendPasswordResetEmail(String email) {
+    return _firebaseAuth.sendPasswordResetEmail(email: email.trim());
+  }
+
   Future<void> signOut() async {
     await _firebaseAuth.signOut();
     _googleInitialization ??= _googleSignIn.initialize();
