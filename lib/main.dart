@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -271,7 +272,7 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateMixin {
   int selectedTab = 0;
   bool _isExitDialogOpen = false;
   String searchQuery = '';
@@ -283,6 +284,7 @@ class _MainScreenState extends State<MainScreen> {
   int playQueueIndex = 0;
   bool _isAdvancingQueue = false;
   late final AudioPlayer player;
+  late final AnimationController _equalizerController;
   late final StreamSubscription<PlayerState> playerStateSubscription;
   late final StreamSubscription<User?> authStateSubscription;
   late final StreamSubscription<RemoteMessage> notificationSubscription;
@@ -317,6 +319,7 @@ class _MainScreenState extends State<MainScreen> {
     super.initState();
     _loadAppVersion();
     player = avayeKavirAudioHandler.player;
+    _equalizerController = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
     notificationSubscription = FirebaseMessaging.onMessage.listen((message) {
       if (!mounted) return;
       final title = message.notification?.title ?? 'آهنگ تازه در آوای کویر';
@@ -327,6 +330,11 @@ class _MainScreenState extends State<MainScreen> {
     });
     playerStateSubscription = player.playerStateStream.listen((state) {
       if (mounted) setState(() => isPlaying = state.playing);
+      if (state.playing) {
+        if (!_equalizerController.isAnimating) _equalizerController.repeat();
+      } else {
+        _equalizerController.stop();
+      }
       if (state.processingState == ProcessingState.completed && !_isAdvancingQueue) {
         _isAdvancingQueue = true;
         unawaited(_playNextSong().whenComplete(() => _isAdvancingQueue = false));
@@ -879,6 +887,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void dispose() {
     bannerTimer?.cancel();
+    _equalizerController.dispose();
     bannerPageController.dispose();
     playerStateSubscription.cancel();
     authStateSubscription.cancel();
@@ -1212,13 +1221,24 @@ class _MainScreenState extends State<MainScreen> {
                                   child: Center(child: Icon(Icons.mic_rounded, color: gold, size: 86)))),
                             ),
                             Positioned(bottom: 3, left: 18, right: 18,
-                              child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, crossAxisAlignment: CrossAxisAlignment.end,
-                                children: List.generate(17, (index) {
-                                  final heights = [12, 19, 28, 17, 35, 23, 15, 31, 21, 37, 18, 29, 14, 33, 20, 26, 12];
-                                  return Container(width: 3, height: heights[index].toDouble(),
-                                    decoration: BoxDecoration(color: const Color(0xFFFFC94F).withValues(alpha: .78),
-                                      borderRadius: BorderRadius.circular(4)));
-                                }))),
+                              child: AnimatedBuilder(
+                                animation: _equalizerController,
+                                builder: (context, child) => Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: List.generate(17, (index) {
+                                    final phase = (_equalizerController.value * 2 * math.pi) + (index * .72);
+                                    final height = 10 + (math.sin(phase).abs() * 29);
+                                    return Container(width: 3, height: height,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFC94F).withValues(alpha: .88),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                    );
+                                  }),
+                                ),
+                              ),
+                            ),
                           ]),
                         ),
                       ),
