@@ -390,8 +390,8 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       final notes = rawNotes.isEmpty
           ? 'بهبود عملکرد برنامه و اضافه شدن قابلیت‌های جدید.'
           : rawNotes
-              .replaceAll(RegExp(r'(?m)^#{1,6}\\s*'), '')
-              .replaceAll(RegExp(r'(?m)^[-*]\\s*'), '• ')
+              .replaceAll(RegExp(r'(?m)^#{1,6}\s*'), '')
+              .replaceAll(RegExp(r'(?m)^[-*]\s*'), '• ')
               .trim();
       if (!mounted) return;
       final shouldInstall = await showDialog<bool>(
