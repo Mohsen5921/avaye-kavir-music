@@ -1290,7 +1290,7 @@ class _MainScreenState extends State<MainScreen> {
                               child: IconButton(tooltip: playing ? 'مکث' : 'پخش', iconSize: 72,
                                 onPressed: _togglePlayback,
                                 icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
-                                  color: const Color(0xFFFFD77A)));
+                                  color: const Color(0xFFFFD77A))));
                           }),
                         IconButton(tooltip: 'آهنگ بعدی', onPressed: _playNextSong,
                           icon: const Icon(Icons.skip_next_rounded, color: gold, size: 36)),
