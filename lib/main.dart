@@ -242,6 +242,9 @@ class _MainScreenState extends State<MainScreen> {
   bool isPlaying = false;
   bool hasActiveSong = false;
   int selectedSong = 0;
+  List<String> playQueueIds = [];
+  int playQueueIndex = 0;
+  bool _isAdvancingQueue = false;
   late final AudioPlayer player;
   late final StreamSubscription<PlayerState> playerStateSubscription;
   late final StreamSubscription<User?> authStateSubscription;
@@ -287,6 +290,10 @@ class _MainScreenState extends State<MainScreen> {
     });
     playerStateSubscription = player.playerStateStream.listen((state) {
       if (mounted) setState(() => isPlaying = state.playing);
+      if (state.processingState == ProcessingState.completed && !_isAdvancingQueue) {
+        _isAdvancingQueue = true;
+        unawaited(_playNextSong().whenComplete(() => _isAdvancingQueue = false));
+      }
     });
     authStateSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
       if (!mounted) return;
@@ -853,6 +860,12 @@ class _MainScreenState extends State<MainScreen> {
       return;
     }
     try {
+      if (playQueueIds.isEmpty || !playQueueIds.contains(song.id)) {
+        playQueueIds = songs.skip(index).map((item) => item.id).toList();
+        playQueueIndex = 0;
+      } else {
+        playQueueIndex = playQueueIds.indexOf(song.id);
+      }
       if (hasActiveSong && selectedSong == index) {
         if (player.playing) {
           await player.pause();
@@ -1143,6 +1156,13 @@ class _MainScreenState extends State<MainScreen> {
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
+                    onPressed: _showPlayQueue,
+                    icon: const Icon(Icons.queue_music_rounded),
+                    label: Text('صف پخش (${playQueueIds.length})'),
+                    style: OutlinedButton.styleFrom(foregroundColor: gold, side: BorderSide(color: gold.withValues(alpha: .6))),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
                     onPressed: _showEqualizer,
                     icon: const Icon(Icons.equalizer_rounded),
                     label: const Text('اکولایزر'),
@@ -1193,20 +1213,204 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  Future<void> _playQueueAt(int queueIndex) async {
+    if (queueIndex < 0 || queueIndex >= playQueueIds.length) return;
+    final songId = playQueueIds[queueIndex];
+    final songIndex = songs.indexWhere((song) => song.id == songId);
+    if (songIndex < 0) return;
+    setState(() => playQueueIndex = queueIndex);
+    if (hasActiveSong && selectedSong == songIndex) {
+      await player.seek(Duration.zero);
+      await player.play();
+    } else {
+      await _toggleSong(songIndex);
+    }
+  }
+
+  void _addSongToQueue(Song song) {
+    if (playQueueIds.contains(song.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('این آهنگ از قبل در صف پخش قرار دارد.')),
+      );
+      return;
+    }
+    setState(() {
+      if (playQueueIds.isEmpty) {
+        playQueueIds.add(song.id);
+        playQueueIndex = 0;
+      } else {
+        playQueueIds.insert((playQueueIndex + 1).clamp(0, playQueueIds.length), song.id);
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('«${song.title}» به صف پخش اضافه شد.')),
+    );
+  }
+
+  Future<void> _showPlayQueue() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1B1812),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final queuedSongs = playQueueIds
+              .map((id) => songs.where((song) => song.id == id).firstOrNull)
+              .whereType<Song>()
+              .toList();
+          return SafeArea(
+            child: SizedBox(
+              height: 440,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.queue_music_rounded, color: gold),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text('صف پخش (${playQueueIds.length} آهنگ)',
+                            style: const TextStyle(color: gold, fontSize: 17, fontWeight: FontWeight.bold)),
+                        ),
+                        TextButton(
+                          onPressed: playQueueIds.isEmpty ? null : () {
+                            setState(() {
+                              playQueueIds = playQueueIndex < playQueueIds.length
+                                  ? playQueueIds.sublist(playQueueIndex)
+                                  : <String>[];
+                              playQueueIndex = 0;
+                            });
+                            setSheetState(() {});
+                          },
+                          child: const Text('پاک‌کردن آهنگ‌های بعدی'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(color: Colors.white12, height: 1),
+                  if (queuedSongs.isEmpty)
+                    const Expanded(child: Center(child: Text('صف پخش خالی است.', style: TextStyle(color: muted))))
+                  else
+                    Expanded(
+                      child: ReorderableListView.builder(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        itemCount: queuedSongs.length,
+                        onReorder: (oldIndex, newIndex) {
+                          setState(() {
+                            final currentId = playQueueIds.isNotEmpty && playQueueIndex < playQueueIds.length
+                                ? playQueueIds[playQueueIndex] : null;
+                            if (newIndex > oldIndex) newIndex--;
+                            final moved = playQueueIds.removeAt(oldIndex);
+                            playQueueIds.insert(newIndex, moved);
+                            if (currentId != null) playQueueIndex = playQueueIds.indexOf(currentId).clamp(0, playQueueIds.length - 1);
+                          });
+                          setSheetState(() {});
+                        },
+                        itemBuilder: (context, index) {
+                          final song = queuedSongs[index];
+                          final isCurrent = playQueueIds.indexOf(song.id) == playQueueIndex;
+                          return ListTile(
+                            key: ValueKey('queue-${song.id}'),
+                            leading: CircleAvatar(
+                              backgroundColor: const Color(0xFF3A2D1C),
+                              backgroundImage: song.coverUrl != null && song.coverUrl!.isNotEmpty
+                                  ? NetworkImage(song.coverUrl!) : null,
+                              child: song.coverUrl == null || song.coverUrl!.isEmpty
+                                  ? const Icon(Icons.music_note, color: gold) : null,
+                            ),
+                            title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: isCurrent ? gold : Colors.white, fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal)),
+                            subtitle: Text(isCurrent ? 'در حال پخش' : song.subtitle,
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 11)),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'حذف از صف',
+                                  onPressed: () async {
+                                    final removedIndex = playQueueIds.indexOf(song.id);
+                                    final wasCurrent = removedIndex == playQueueIndex;
+                                    setState(() {
+                                      playQueueIds.remove(song.id);
+                                      if (playQueueIds.isEmpty) {
+                                        playQueueIndex = 0;
+                                      } else if (removedIndex < playQueueIndex) {
+                                        playQueueIndex--;
+                                      } else if (wasCurrent) {
+                                        playQueueIndex = playQueueIndex.clamp(0, playQueueIds.length - 1);
+                                      }
+                                    });
+                                    setSheetState(() {});
+                                    if (wasCurrent) {
+                                      if (playQueueIds.isEmpty) {
+                                        await player.pause();
+                                        if (mounted) setState(() => hasActiveSong = false);
+                                      } else {
+                                        await _playQueueAt(playQueueIndex);
+                                      }
+                                    }
+                                  },
+                                  icon: const Icon(Icons.remove_circle_outline, color: Colors.white54),
+                                ),
+                                const Icon(Icons.drag_handle, color: muted),
+                              ],
+                            ),
+                            onTap: () async {
+                              final queueIndex = playQueueIds.indexOf(song.id);
+                              await _playQueueAt(queueIndex);
+                              if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          setState(() => selectedTab = 1);
+                        },
+                        icon: const Icon(Icons.add, color: gold),
+                        label: const Text('افزودن آهنگ از کتابخانه', style: TextStyle(color: gold)),
+                        style: OutlinedButton.styleFrom(side: BorderSide(color: gold.withValues(alpha: .5))),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _playNextSong() async {
-    if (songs.isEmpty || !hasActiveSong) return;
-    final nextIndex = (selectedSong + 1) % songs.length;
-    await _toggleSong(nextIndex);
+    if (!hasActiveSong) return;
+    if (playQueueIds.isEmpty) {
+      if (songs.isEmpty || selectedSong + 1 >= songs.length) return;
+      await _toggleSong(selectedSong + 1);
+      return;
+    }
+    if (playQueueIndex + 1 < playQueueIds.length) {
+      await _playQueueAt(playQueueIndex + 1);
+    }
   }
 
   Future<void> _playPreviousSong() async {
-    if (songs.isEmpty || !hasActiveSong) return;
+    if (!hasActiveSong) return;
     if (player.position > const Duration(seconds: 3)) {
       await player.seek(Duration.zero);
       return;
     }
-    final previousIndex = selectedSong == 0 ? songs.length - 1 : selectedSong - 1;
-    await _toggleSong(previousIndex);
+    if (playQueueIndex > 0) await _playQueueAt(playQueueIndex - 1);
   }
 
   Future<void> _stopMiniPlayer() async {
@@ -2385,6 +2589,11 @@ class _MainScreenState extends State<MainScreen> {
           const SizedBox(height: 4),
           Text(song.subtitle, style: const TextStyle(color: muted, fontSize: 12)),
         ])),
+        IconButton(
+          tooltip: 'افزودن به صف پخش',
+          onPressed: () => _addSongToQueue(song),
+          icon: const Icon(Icons.add_to_queue_rounded, color: gold, size: 22),
+        ),
         IconButton(
           tooltip: 'افزودن به پلی‌لیست',
           onPressed: () => _addSongToPlaylist(song),
