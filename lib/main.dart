@@ -384,7 +384,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       final tag = finalUri.pathSegments.isNotEmpty
           ? finalUri.pathSegments.last
           : '';
-      final buildMatch = RegExp(r'avk-build-(\\d+)').firstMatch(tag);
+      final buildMatch = RegExp(r'avk-build-(\d+)').firstMatch(tag);
       final latestBuild = int.tryParse(buildMatch?.group(1) ?? '');
       final info = await PackageInfo.fromPlatform();
       final currentBuild = int.tryParse(info.buildNumber) ?? 0;
@@ -413,8 +413,8 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
             final rawNotes = (release['body'] ?? '').toString().trim();
             if (rawNotes.isNotEmpty) {
               notes = rawNotes
-                  .replaceAll(RegExp(r'(?m)^#{1,6}\\s*'), '')
-                  .replaceAll(RegExp(r'(?m)^[-*]\\s*'), '• ')
+                  .replaceAll(RegExp(r'(?m)^#{1,6}\s*'), '')
+                  .replaceAll(RegExp(r'(?m)^[-*]\s*'), '• ')
                   .trim();
             }
           }
