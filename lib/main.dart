@@ -1195,37 +1195,31 @@ class _MainScreenState extends State<MainScreen> {
                       ),
                       const SizedBox(height: 22),
                       Center(
-                        child: Container(
-                          width: artSize,
-                          height: artSize,
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(28),
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFFFE6A3), Color(0xFF9A7137), Color(0xFFD8B66D), Color(0xFF5A3D1D)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
+                        child: SizedBox(
+                          width: 244, height: 244,
+                          child: Stack(alignment: Alignment.center, children: [
+                            Container(width: 238, height: 238, decoration: BoxDecoration(shape: BoxShape.circle,
+                              boxShadow: [BoxShadow(color: gold.withValues(alpha: .24), blurRadius: 38, spreadRadius: 8)])),
+                            Container(width: 218, height: 218, padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(
+                                colors: [Color(0xFFFFE6A3), Color(0xFF9A7137), Color(0xFFFFD978), Color(0xFF5A3D1D)],
+                                begin: Alignment.topLeft, end: Alignment.bottomRight)),
+                              child: ClipOval(child: currentSong.coverUrl != null && currentSong.coverUrl!.isNotEmpty
+                                ? Image.network(currentSong.coverUrl!, fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF241D13),
+                                    child: Center(child: Icon(Icons.mic_rounded, color: gold, size: 86))))
+                                : const ColoredBox(color: Color(0xFF241D13),
+                                  child: Center(child: Icon(Icons.mic_rounded, color: gold, size: 86)))),
                             ),
-                            boxShadow: [
-                              BoxShadow(color: gold.withValues(alpha: .22), blurRadius: 32, spreadRadius: 2, offset: const Offset(0, 12)),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(24),
-                            child: currentSong.coverUrl != null && currentSong.coverUrl!.isNotEmpty
-                                ? Image.network(
-                                    currentSong.coverUrl!,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const ColoredBox(
-                                      color: Color(0xFF241D13),
-                                      child: Center(child: Icon(Icons.graphic_eq_rounded, color: gold, size: 112)),
-                                    ),
-                                  )
-                                : const ColoredBox(
-                                    color: Color(0xFF241D13),
-                                    child: Center(child: Icon(Icons.graphic_eq_rounded, color: gold, size: 112)),
-                                  ),
-                          ),
+                            Positioned(bottom: 3, left: 18, right: 18,
+                              child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, crossAxisAlignment: CrossAxisAlignment.end,
+                                children: List.generate(17, (index) {
+                                  final heights = [12, 19, 28, 17, 35, 23, 15, 31, 21, 37, 18, 29, 14, 33, 20, 26, 12];
+                                  return Container(width: 3, height: heights[index].toDouble(),
+                                    decoration: BoxDecoration(color: const Color(0xFFFFC94F).withValues(alpha: .78),
+                                      borderRadius: BorderRadius.circular(4)));
+                                }))),
+                          ]),
                         ),
                       ),
                       const SizedBox(height: 30),
@@ -1279,40 +1273,34 @@ class _MainScreenState extends State<MainScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          IconButton(
-                            tooltip: 'آهنگ قبلی',
-                            onPressed: _playPreviousSong,
-                            icon: const Icon(Icons.skip_previous_rounded, color: gold, size: 38),
-                          ),
-                          StreamBuilder<PlayerState>(
-                            stream: player.playerStateStream,
-                            initialData: player.playerState,
-                            builder: (context, snapshot) {
-                              final playing = snapshot.data?.playing ?? false;
-                              return Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  boxShadow: [BoxShadow(color: gold.withValues(alpha: .25), blurRadius: 22, spreadRadius: 1)],
-                                ),
-                                child: IconButton(
-                                  tooltip: playing ? 'مکث' : 'پخش',
-                                  iconSize: 76,
-                                  onPressed: _togglePlayback,
-                                  icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded, color: const Color(0xFFFFD77A)),
-                                ),
-                              );
-                            },
-                          ),
-                          IconButton(
-                            tooltip: 'آهنگ بعدی',
-                            onPressed: _playNextSong,
-                            icon: const Icon(Icons.skip_next_rounded, color: gold, size: 38),
-                          ),
-                        ],
-                      ),
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                        IconButton(tooltip: 'پخش تصادفی', onPressed: () async {
+                          final enabled = !player.shuffleModeEnabled;
+                          await player.setShuffleModeEnabled(enabled);
+                          if (mounted) setState(() {});
+                        }, icon: Icon(Icons.shuffle_rounded,
+                          color: player.shuffleModeEnabled ? const Color(0xFFFFD77A) : gold, size: 27)),
+                        IconButton(tooltip: 'آهنگ قبلی', onPressed: _playPreviousSong,
+                          icon: const Icon(Icons.skip_previous_rounded, color: gold, size: 36)),
+                        StreamBuilder<PlayerState>(stream: player.playerStateStream, initialData: player.playerState,
+                          builder: (context, snapshot) {
+                            final playing = snapshot.data?.playing ?? false;
+                            return Container(decoration: BoxDecoration(shape: BoxShape.circle,
+                              boxShadow: [BoxShadow(color: gold.withValues(alpha: .28), blurRadius: 24, spreadRadius: 2)]),
+                              child: IconButton(tooltip: playing ? 'مکث' : 'پخش', iconSize: 72,
+                                onPressed: _togglePlayback,
+                                icon: Icon(playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
+                                  color: const Color(0xFFFFD77A)));
+                          }),
+                        IconButton(tooltip: 'آهنگ بعدی', onPressed: _playNextSong,
+                          icon: const Icon(Icons.skip_next_rounded, color: gold, size: 36)),
+                        IconButton(tooltip: 'تکرار آهنگ', onPressed: () async {
+                          final enabled = player.loopMode != LoopMode.one;
+                          await player.setLoopMode(enabled ? LoopMode.one : LoopMode.off);
+                          if (mounted) setState(() {});
+                        }, icon: Icon(Icons.repeat_one_rounded,
+                          color: player.loopMode == LoopMode.one ? const Color(0xFFFFD77A) : gold, size: 27)),
+                      ]),
                       const SizedBox(height: 18),
                       Row(
                         children: [
@@ -1329,6 +1317,48 @@ class _MainScreenState extends State<MainScreen> {
                           )),
                         ],
                       ),
+                      if (playQueueIds.isNotEmpty) ...[
+                        const SizedBox(height: 18),
+                        Container(decoration: BoxDecoration(color: const Color(0xFF17130E),
+                          borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withValues(alpha: .55))),
+                          child: Column(children: [
+                            Padding(padding: const EdgeInsets.fromLTRB(14, 11, 14, 8),
+                              child: Row(children: [
+                                const Icon(Icons.queue_music_rounded, color: gold, size: 21),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text('صف پخش (${playQueueIds.length})',
+                                  style: const TextStyle(color: Color(0xFFFFE4A5), fontWeight: FontWeight.bold))),
+                              ])),
+                            ...playQueueIds.asMap().entries.map((entry) {
+                              final queueSong = songs.where((song) => song.id == entry.value).firstOrNull;
+                              if (queueSong == null) return const SizedBox.shrink();
+                              final isCurrent = entry.key == playQueueIndex;
+                              return InkWell(onTap: () => _playQueueAt(entry.key),
+                                child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: isCurrent ? const Color(0xFF3A2A14).withValues(alpha: .72) : Colors.transparent,
+                                    border: Border(top: BorderSide(color: gold.withValues(alpha: .16))),
+                                  ),
+                                  child: Row(children: [
+                                    ClipRRect(borderRadius: BorderRadius.circular(8),
+                                      child: queueSong.coverUrl != null && queueSong.coverUrl!.isNotEmpty
+                                        ? Image.network(queueSong.coverUrl!, width: 42, height: 42, fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => const SizedBox(width: 42, height: 42,
+                                            child: Icon(Icons.music_note, color: gold)))
+                                        : const SizedBox(width: 42, height: 42, child: Icon(Icons.music_note, color: gold))),
+                                    const SizedBox(width: 11),
+                                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                      Text(queueSong.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(color: isCurrent ? const Color(0xFFFFD77A) : Colors.white,
+                                          fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal)),
+                                      Text(queueSong.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: muted, fontSize: 11)),
+                                    ])),
+                                    if (isCurrent) const Icon(Icons.equalizer_rounded, color: gold, size: 22),
+                                  ])));
+                            }),
+                          ])),
+                      ],
                       if (currentSong.lyrics.trim().isNotEmpty) ...[
                         const SizedBox(height: 12),
                         _playerActionButton(
