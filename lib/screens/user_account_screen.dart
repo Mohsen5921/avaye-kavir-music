@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 
 import '../data/user_auth_service.dart';
 
-const _accountGold = Color(0xFFD6AD62);
-const _accountBackground = Color(0xFF101010);
-const _accountSurface = Color(0xFF1B1B1B);
+const _accountGold = Color(0xFFFFD978);
+const _accountGoldDeep = Color(0xFF9B6B2D);
+const _accountBackground = Color(0xFF090909);
+const _accountSurface = Color(0xFF15120D);
 
 class UserAccountScreen extends StatefulWidget {
   const UserAccountScreen({super.key});
@@ -163,8 +164,8 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             color: _accountSurface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: _accountGold.withValues(alpha: .35)),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _accountGold.withValues(alpha: .48)),
           ),
           child: const Row(
             children: [
@@ -200,13 +201,20 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
             gradient: const LinearGradient(
-              colors: [Color(0xFF5A411F), Color(0xFF211A10)],
+              colors: [Color(0xFF8A642D), Color(0xFF382713), Color(0xFF171109)],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
-            border: Border.all(color: _accountGold.withValues(alpha: .5)),
+            border: Border.all(color: _accountGold.withValues(alpha: .7), width: 1.2),
           ),
-          child: const Icon(Icons.person_outline_rounded, color: _accountGold, size: 64),
+          child: const Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.account_circle_rounded, color: _accountGold, size: 58),
+              SizedBox(height: 4),
+              Text('AVAYE KAVIR', style: TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: 3, fontWeight: FontWeight.w600)),
+            ],
+          ),
         ),
         const SizedBox(height: 22),
         const Text(
@@ -226,7 +234,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
           decoration: BoxDecoration(
             color: _accountSurface,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white12),
+            border: Border.all(color: _accountGold.withValues(alpha: .24)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -326,7 +334,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                 label: const Text('ادامه با حساب گوگل'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: _accountGold,
-                  side: const BorderSide(color: _accountGold),
+                  side: const BorderSide(color: _accountGoldDeep, width: 1.2),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
               ),
