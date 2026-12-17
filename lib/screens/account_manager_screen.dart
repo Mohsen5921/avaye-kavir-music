@@ -100,43 +100,62 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     final album = TextEditingController();
     final duration = TextEditingController();
     final lyrics = TextEditingController();
-    String? audioUrl; int? coverId; bool uploading = false;
+    String? audioUrl, categoryId;
+    int? coverId;
+    bool uploading = false;
     final form = GlobalKey<FormState>();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
-      backgroundColor: _managerPanel, title: const Text('افزودن آهنگ'),
-      content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        _input(title, 'نام آهنگ', required: true),
-        _input(artist, 'نام خواننده'),
-        _input(album, 'نام آلبوم'),
-        _input(duration, 'مدت آهنگ'),
-        _input(lyrics, 'متن ترانه', multiline: true),
-        OutlinedButton.icon(
-          onPressed: uploading ? null : () async {
-            refresh(() => uploading = true);
-            try { final file = await _upload(['mp3','m4a','aac','wav']); if (file != null) refresh(() => audioUrl = (file['source_url'] ?? '').toString()); }
-            catch(e) { if(mounted) _message(e.toString()); }
-            finally { refresh(() => uploading = false); }
-          },
-          icon: const Icon(Icons.audio_file), label: Text(audioUrl == null ? 'بارگذاری فایل آهنگ' : 'فایل صوتی انتخاب شد'),
-        ),
-        OutlinedButton.icon(
-          onPressed: uploading ? null : () async {
-            try { final file = await _upload(['jpg','jpeg','png','webp']); if (file != null) refresh(() => coverId = int.tryParse(file['id'].toString())); }
-            catch(e) { if(mounted) _message(e.toString()); }
-          },
-          icon: const Icon(Icons.image), label: Text(coverId == null ? 'بارگذاری کاور آهنگ' : 'کاور انتخاب شد'),
-        ),
-      ]))),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
-      ],
-    )));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+        backgroundColor: _managerPanel,
+        title: const Text('افزودن آهنگ'),
+        content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          _input(title, 'نام آهنگ', required: true),
+          _input(artist, 'نام خواننده'),
+          _input(album, 'نام آلبوم'),
+          _input(duration, 'مدت آهنگ'),
+          DropdownButtonFormField<String>(
+            value: categoryId,
+            decoration: const InputDecoration(labelText: 'دسته‌بندی آهنگ', border: OutlineInputBorder()),
+            items: [
+              const DropdownMenuItem<String>(value: null, child: Text('بدون دسته‌بندی')),
+              ..._categories.map((item) => DropdownMenuItem<String>(value: item['id'].toString(), child: Text(item['name'].toString()))),
+            ],
+            onChanged: (value) => refresh(() => categoryId = value),
+          ),
+          const SizedBox(height: 10),
+          _input(lyrics, 'متن ترانه', multiline: true),
+          OutlinedButton.icon(
+            onPressed: uploading ? null : () async {
+              refresh(() => uploading = true);
+              try { final file = await _upload(['mp3','m4a','aac','wav']); if (file != null) refresh(() => audioUrl = (file['source_url'] ?? '').toString()); }
+              catch(e) { if(mounted) _message(e.toString()); }
+              finally { refresh(() => uploading = false); }
+            },
+            icon: const Icon(Icons.audio_file), label: Text(audioUrl == null ? 'بارگذاری فایل آهنگ' : 'فایل صوتی انتخاب شد'),
+          ),
+          OutlinedButton.icon(
+            onPressed: uploading ? null : () async {
+              try { final file = await _upload(['jpg','jpeg','png','webp']); if (file != null) refresh(() => coverId = int.tryParse(file['id'].toString())); }
+              catch(e) { if(mounted) _message(e.toString()); }
+            },
+            icon: const Icon(Icons.image), label: Text(coverId == null ? 'بارگذاری کاور آهنگ' : 'کاور انتخاب شد'),
+          ),
+        ]))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
+        ],
+      )),
+    );
     if (ok == true) {
       if (!form.currentState!.validate() || audioUrl == null || audioUrl!.isEmpty) {
         _message('نام آهنگ و فایل صوتی را انتخاب کنید.');
       } else {
-        await _perform(() => _api.saveTrack(title: title.text, artist: artist.text, album: album.text, duration: duration.text, audioUrl: audioUrl!, lyrics: lyrics.text, coverMediaId: coverId));
+        await _perform(() => _api.saveTrack(
+          title: title.text, artist: artist.text, album: album.text, duration: duration.text,
+          audioUrl: audioUrl!, lyrics: lyrics.text, coverMediaId: coverId, categoryId: categoryId,
+        ));
       }
     }
     title.dispose(); artist.dispose(); album.dispose(); duration.dispose(); lyrics.dispose();
@@ -209,27 +228,50 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     final lyrics = TextEditingController(text: (item['lyrics'] ?? '').toString());
     final form = GlobalKey<FormState>();
     int? coverId;
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      backgroundColor: _managerPanel, title: const Text('ویرایش آهنگ'),
-      content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        _input(title, 'نام آهنگ', required: true), _input(artist, 'نام خواننده'),
-        _input(album, 'نام آلبوم'), _input(duration, 'مدت آهنگ'), _input(audio, 'آدرس فایل صوتی', required: true),
-        _input(lyrics, 'متن ترانه', multiline: true),
-        OutlinedButton.icon(onPressed: () async {
-          try { final file = await _upload(['jpg','jpeg','png','webp']); if (file != null) coverId = int.tryParse(file['id'].toString()); }
-          catch(e) { if(mounted) _message(e.toString()); }
-        }, icon: const Icon(Icons.image), label: const Text('تغییر کاور آهنگ')),
-      ]))),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره تغییرات')),
-      ],
-    ));
-    if (ok == true) {
-      if (form.currentState!.validate()) {
-        await _perform(() => _api.saveTrack(id: item['id'].toString(), title: title.text, artist: artist.text,
-          album: album.text, duration: duration.text, audioUrl: audio.text, lyrics: lyrics.text, coverMediaId: coverId));
-      }
+    String? categoryId = (item['category_id'] ?? '').toString().isEmpty ? null : item['category_id'].toString();
+    if (!_categories.any((value) => value['id'].toString() == categoryId)) categoryId = null;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+        backgroundColor: _managerPanel,
+        title: const Text('ویرایش آهنگ'),
+        content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          _input(title, 'نام آهنگ', required: true),
+          _input(artist, 'نام خواننده'),
+          _input(album, 'نام آلبوم'),
+          _input(duration, 'مدت آهنگ'),
+          DropdownButtonFormField<String>(
+            value: categoryId,
+            decoration: const InputDecoration(labelText: 'دسته‌بندی آهنگ', border: OutlineInputBorder()),
+            items: [
+              const DropdownMenuItem<String>(value: null, child: Text('بدون دسته‌بندی')),
+              ..._categories.map((value) => DropdownMenuItem<String>(value: value['id'].toString(), child: Text(value['name'].toString()))),
+            ],
+            onChanged: (value) => refresh(() => categoryId = value),
+          ),
+          const SizedBox(height: 10),
+          _input(audio, 'آدرس فایل صوتی', required: true),
+          _input(lyrics, 'متن ترانه', multiline: true),
+          OutlinedButton.icon(
+            onPressed: () async {
+              try { final file = await _upload(['jpg','jpeg','png','webp']); if (file != null) coverId = int.tryParse(file['id'].toString()); }
+              catch(e) { if(mounted) _message(e.toString()); }
+            },
+            icon: const Icon(Icons.image), label: const Text('تغییر کاور آهنگ'),
+          ),
+        ]))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره تغییرات')),
+        ],
+      )),
+    );
+    if (ok == true && form.currentState!.validate()) {
+      await _perform(() => _api.saveTrack(
+        id: item['id'].toString(), title: title.text, artist: artist.text, album: album.text,
+        duration: duration.text, audioUrl: audio.text, lyrics: lyrics.text,
+        coverMediaId: coverId, categoryId: categoryId,
+      ));
     }
     title.dispose(); artist.dispose(); album.dispose(); duration.dispose(); audio.dispose(); lyrics.dispose();
   }
@@ -376,18 +418,42 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
   Future<void> _editCategory([Map<String, dynamic>? existing]) async {
     final name = TextEditingController(text: (existing?['name'] ?? '').toString());
     final image = TextEditingController(text: (existing?['image_url'] ?? '').toString());
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      backgroundColor: _managerPanel,
-      title: Text(existing == null ? 'افزودن دسته‌بندی' : 'ویرایش دسته‌بندی'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        _input(name, 'نام دسته‌بندی', required: true),
-        _input(image, 'آدرس تصویر دسته‌بندی (اختیاری)'),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
-      ],
-    ));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refreshDialog) => AlertDialog(
+        backgroundColor: _managerPanel,
+        title: Text(existing == null ? 'افزودن دسته‌بندی' : 'ویرایش دسته‌بندی'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          _input(name, 'نام دسته‌بندی', required: true),
+          TextFormField(controller: image, readOnly: true,
+            decoration: const InputDecoration(labelText: 'تصویر دسته‌بندی', border: OutlineInputBorder())),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () async {
+              try {
+                final file = await _upload(['jpg','jpeg','png','webp']);
+                if (file != null) refreshDialog(() => image.text = (file['source_url'] ?? '').toString());
+              } catch (e) { if (mounted) _message(e.toString()); }
+            },
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            label: const Text('انتخاب و بارگذاری عکس'),
+          ),
+          if (image.text.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(image.text, height: 100, width: double.infinity, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox(height: 60, child: Center(child: Text('پیش‌نمایش تصویر در دسترس نیست')))),
+              ),
+            ),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
+        ],
+      )),
+    );
     if (ok == true && name.text.trim().isNotEmpty) {
       setState(() {
         if (existing == null) {
@@ -493,7 +559,10 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           if (_categories.isEmpty) const Text('هنوز دسته‌بندی اضافه نشده است.', style: TextStyle(color: _managerMuted)),
           ..._categories.map((item) => ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.category_outlined, color: _managerGold),
+            leading: (item['image_url'] ?? '').toString().isNotEmpty
+              ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(item['image_url'].toString(), width: 44, height: 44, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.category_outlined, color: _managerGold)))
+              : const Icon(Icons.category_outlined, color: _managerGold),
             title: Text((item['name'] ?? '').toString()),
             subtitle: Text((item['image_url'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
             trailing: Wrap(children: [
