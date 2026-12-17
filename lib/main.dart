@@ -26,6 +26,7 @@ import 'screens/video_library_screen.dart';
 import 'screens/booking_screen.dart';
 import 'screens/account_manager_screen.dart';
 import 'screens/user_account_screen.dart';
+import 'screens/general_settings_screen.dart';
 import 'data/wordpress_api_service.dart';
 
 @pragma('vm:entry-point')
@@ -1226,6 +1227,7 @@ class _MainScreenState extends State<MainScreen> {
       _bookingPage(),
       _profilePage(),
       const AccountManagerScreen(),
+      const GeneralSettingsScreen(),
     ];
 
     return Directionality(
@@ -1337,6 +1339,7 @@ class _MainScreenState extends State<MainScreen> {
                       _drawerItem(context, icon: Icons.video_library_rounded, title: 'موزیک‌ویدئوها', index: 2),
                       _drawerItem(context, icon: Icons.event_available_rounded, title: 'رزرو مراسم', index: 3),
                       _drawerItem(context, icon: Icons.person_rounded, title: 'حساب کاربری', index: 4),
+                      _drawerItem(context, icon: Icons.settings_outlined, title: 'تنظیمات عمومی', index: 6),
                       const SizedBox(height: 14),
                       const Divider(color: Colors.white12),
                       const Padding(
