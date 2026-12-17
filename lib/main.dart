@@ -318,6 +318,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     _loadAppVersion();
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) unawaited(_checkForUpdatesOnStartup());
+    });
     player = avayeKavirAudioHandler.player;
     _equalizerController = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
     notificationSubscription = FirebaseMessaging.onMessage.listen((message) {
@@ -351,6 +354,43 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     _loadPlaylists();
     _loadPlayHistory();
     _loadHomeConfig();
+  }
+
+  bool _hasCheckedStartupUpdate = false;
+
+  Future<void> _checkForUpdatesOnStartup() async {
+    if (_hasCheckedStartupUpdate) return;
+    _hasCheckedStartupUpdate = true;
+    try {
+      final response = await http.get(
+        Uri.parse('https://api.github.com/repos/Mohsen5921/avaye-kavir-music/releases/latest'),
+        headers: const {'Accept': 'application/vnd.github+json'},
+      ).timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) return;
+      final release = jsonDecode(response.body) as Map<String, dynamic>;
+      final tag = (release['tag_name'] ?? '').toString();
+      final latestBuild = int.tryParse(tag.replaceFirst('avk-build-', ''));
+      final info = await PackageInfo.fromPlatform();
+      final currentBuild = int.tryParse(info.buildNumber) ?? 0;
+      if (!mounted || latestBuild == null || latestBuild <= currentBuild) return;
+
+      final assets = release['assets'] as List<dynamic>? ?? const [];
+      String apkUrl = '';
+      for (final item in assets) {
+        if (item is Map<String, dynamic> &&
+            (item['name'] ?? '').toString().toLowerCase() == 'app-release.apk') {
+          apkUrl = (item['browser_download_url'] ?? '').toString();
+          break;
+        }
+      }
+      if (!mounted || apkUrl.isEmpty) return;
+
+      // New releases are downloaded automatically. Android still asks the
+      // user to approve the actual installation.
+      await _downloadAndInstallUpdate(apkUrl);
+    } catch (_) {
+      // Update checks are best-effort and must never block normal app startup.
+    }
   }
 
   Future<void> _loadAppVersion() async {
