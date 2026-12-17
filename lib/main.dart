@@ -1239,7 +1239,7 @@ class _MainScreenState extends State<MainScreen> {
         playQueueIds.add(song.id);
         playQueueIndex = 0;
       } else {
-        playQueueIds.insert((playQueueIndex + 1).clamp(0, playQueueIds.length), song.id);
+        playQueueIds.insert((playQueueIndex + 1).clamp(0, playQueueIds.length).toInt(), song.id);
       }
     });
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1306,7 +1306,7 @@ class _MainScreenState extends State<MainScreen> {
                             if (newIndex > oldIndex) newIndex--;
                             final moved = playQueueIds.removeAt(oldIndex);
                             playQueueIds.insert(newIndex, moved);
-                            if (currentId != null) playQueueIndex = playQueueIds.indexOf(currentId).clamp(0, playQueueIds.length - 1);
+                            if (currentId != null) playQueueIndex = playQueueIds.indexOf(currentId).clamp(0, playQueueIds.length - 1).toInt();
                           });
                           setSheetState(() {});
                         },
@@ -1341,7 +1341,7 @@ class _MainScreenState extends State<MainScreen> {
                                       } else if (removedIndex < playQueueIndex) {
                                         playQueueIndex--;
                                       } else if (wasCurrent) {
-                                        playQueueIndex = playQueueIndex.clamp(0, playQueueIds.length - 1);
+                                        playQueueIndex = playQueueIndex.clamp(0, playQueueIds.length - 1).toInt();
                                       }
                                     });
                                     setSheetState(() {});
