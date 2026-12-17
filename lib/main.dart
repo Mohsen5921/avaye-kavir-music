@@ -2955,7 +2955,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         ),
         const SizedBox(height: 8),
         Align(
-          alignment: Alignment.centerLeft,
+          alignment: Alignment.centerRight,
           child: IconButton(
             tooltip: 'بارگذاری دوباره',
             onPressed: _loadCatalog,
@@ -3045,80 +3045,137 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     }
   }
 
-  Widget _songTile(Song song, int index) => InkWell(
-      borderRadius: BorderRadius.circular(15),
-      onTap: () => _openSong(index),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 9),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(15)),
-        child: Row(
+  Widget _songTile(Song song, int index) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: surface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: Colors.white.withValues(alpha: .045)),
+    ),
+    child: Column(
       children: [
-        Container(
-          width: 48, height: 48,
-          decoration: BoxDecoration(color: const Color(0xFF3A2D1C), borderRadius: BorderRadius.circular(12)),
-          child: song.coverUrl != null && song.coverUrl!.isNotEmpty
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(song.coverUrl!, fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.music_note, color: gold)),
-              )
-            : const Icon(Icons.music_note, color: gold),
-        ),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(song.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text(song.subtitle, style: const TextStyle(color: muted, fontSize: 12)),
-        ])),
-        IconButton(
-          tooltip: 'افزودن به صف پخش',
-          onPressed: () => _addSongToQueue(song),
-          icon: const Icon(Icons.add_to_queue_rounded, color: gold, size: 22),
-        ),
-        IconButton(
-          tooltip: 'افزودن به پلی‌لیست',
-          onPressed: () => _addSongToPlaylist(song),
-          icon: const Icon(Icons.playlist_add, color: gold, size: 22),
-        ),
-        IconButton(
-          tooltip: 'اشتراک‌گذاری آهنگ',
-          onPressed: () => _shareSong(song),
-          icon: const Icon(Icons.share_outlined, color: muted, size: 20),
-        ),
-        IconButton(
-          tooltip: favoriteSongIds.contains(song.id) ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها',
-          onPressed: () => _toggleFavorite(song),
-          icon: Icon(
-            favoriteSongIds.contains(song.id) ? Icons.favorite : Icons.favorite_border,
-            color: favoriteSongIds.contains(song.id) ? gold : muted,
-            size: 21,
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _openSong(index),
+          child: Row(
+            textDirection: TextDirection.rtl,
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF3A2D1C),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: song.coverUrl != null && song.coverUrl!.isNotEmpty
+                    ? Image.network(
+                        song.coverUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.music_note, color: gold, size: 28),
+                      )
+                    : const Icon(Icons.music_note, color: gold, size: 28),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      song.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      song.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(color: muted, fontSize: 12),
+                    ),
+                    if (song.duration.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        song.duration,
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(color: muted, fontSize: 10),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-        Text(song.duration, style: const TextStyle(color: muted, fontSize: 11)),
-        if (downloadingSongIds.contains(song.id))
-          const Padding(
-            padding: EdgeInsets.all(10),
-            child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: gold)),
-          )
-        else
-          IconButton(
-            tooltip: downloadedSongIds.contains(song.id) ? 'ذخیره‌شده برای پخش آفلاین' : 'دانلود برای پخش آفلاین',
-            onPressed: downloadedSongIds.contains(song.id) ? null : () => _downloadSong(song),
-            icon: Icon(
-              downloadedSongIds.contains(song.id) ? Icons.download_done : Icons.download_outlined,
-              color: downloadedSongIds.contains(song.id) ? gold : muted,
+        const SizedBox(height: 8),
+        const Divider(height: 1, color: Color(0xFF35302A)),
+        const SizedBox(height: 3),
+        Row(
+          textDirection: TextDirection.rtl,
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: isPlaying && selectedSong == index ? 'توقف' : 'پخش آهنگ',
+              onPressed: () => _openSong(index),
+              icon: Icon(
+                isPlaying && selectedSong == index ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                color: gold,
+                size: 30,
+              ),
             ),
-          ),
-        Icon(
-          isPlaying && selectedSong == index ? Icons.pause_circle : Icons.play_circle,
-          color: gold,
-          size: 30,
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: downloadedSongIds.contains(song.id) ? 'ذخیره‌شده برای پخش آفلاین' : 'دانلود برای پخش آفلاین',
+              onPressed: downloadedSongIds.contains(song.id) || downloadingSongIds.contains(song.id)
+                  ? null
+                  : () => _downloadSong(song),
+              icon: downloadingSongIds.contains(song.id)
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: gold))
+                  : Icon(
+                      downloadedSongIds.contains(song.id) ? Icons.download_done : Icons.download_outlined,
+                      color: downloadedSongIds.contains(song.id) ? gold : muted,
+                    ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: favoriteSongIds.contains(song.id) ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها',
+              onPressed: () => _toggleFavorite(song),
+              icon: Icon(
+                favoriteSongIds.contains(song.id) ? Icons.favorite : Icons.favorite_border,
+                color: favoriteSongIds.contains(song.id) ? gold : muted,
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'اشتراک‌گذاری آهنگ',
+              onPressed: () => _shareSong(song),
+              icon: const Icon(Icons.share_outlined, color: muted),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'افزودن به صف پخش',
+              onPressed: () => _addSongToQueue(song),
+              icon: const Icon(Icons.add_to_queue_rounded, color: gold),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'افزودن به پلی‌لیست',
+              onPressed: () => _addSongToPlaylist(song),
+              icon: const Icon(Icons.playlist_add, color: gold),
+            ),
+          ],
         ),
-        ],
-      ),
-      ),
-    );
+      ],
+    ),
+  );
 
 }
 
