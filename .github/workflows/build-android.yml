@@ -161,12 +161,12 @@ jobs:
               activity_path = kotlin_files[0]
               activity_text = activity_path.read_text()
               activity_text = re.sub(
-                  r"import io\.flutter\\.embedding\\.android\\.FlutterActivity",
+                  r"import io\.flutter\.embedding\.android\.FlutterActivity",
                   "import com.ryanheise.audioservice.AudioServiceActivity",
                   activity_text
               )
               activity_text, count = re.subn(
-                  r"(class\s+MainActivity\s*:\\s*)FlutterActivity",
+                  r"(class\s+MainActivity\s*:\s*)FlutterActivity",
                   r"\1AudioServiceActivity",
                   activity_text
               )
@@ -181,7 +181,7 @@ jobs:
                   "import com.ryanheise.audioservice.AudioServiceActivity;"
               )
               activity_text, count = re.subn(
-                  r"(class\s+MainActivity\s+extends\\s+)FlutterActivity",
+                  r"(class\s+MainActivity\s+extends\s+)FlutterActivity",
                   r"\1AudioServiceActivity",
                   activity_text
               )
