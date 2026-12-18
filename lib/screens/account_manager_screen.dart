@@ -137,6 +137,22 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           ),
           const SizedBox(height: 10),
           _input(lyrics, 'متن ترانه', multiline: true),
+          if (uploading) ...[
+            const SizedBox(height: 12),
+            LinearProgressIndicator(
+              value: uploadProgress,
+              color: _managerGold,
+              backgroundColor: Colors.white12,
+            ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                'در حال آپلود: ${(uploadProgress * 100).round()}٪',
+                style: const TextStyle(color: _managerGold, fontSize: 12),
+              ),
+            ),
+          ],
           OutlinedButton.icon(
             onPressed: uploading ? null : () async {
               refresh(() { uploading = true; uploadProgress = 0; });
