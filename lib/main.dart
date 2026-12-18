@@ -3203,3 +3203,5 @@ class _CircularEqualizerPainter extends CustomPainter {
       oldDelegate.animationValue != animationValue;
 }
 
+
+// Build trigger: verify startup update prompt from installed build 228.
