@@ -99,7 +99,8 @@ class WordPressApiService {
       ..contentLength = totalBytes
       ..headers.addAll(multipart.headers);
     var sentBytes = 0;
-    final upload = request.sink.addStream(
+    final responseFuture = _client.send(request);
+    await request.sink.addStream(
       multipart.finalize().transform(
         StreamTransformer.fromHandlers(
           handleData: (chunk, sink) {
@@ -110,8 +111,8 @@ class WordPressApiService {
         ),
       ),
     );
-    final responseFuture = _client.send(request);
-    await upload;
+    // Closing the request body is required so the server can finish processing it.
+    await request.sink.close();
     final streamed = await responseFuture.timeout(const Duration(minutes: 3));
     return _decode(await http.Response.fromStream(streamed));
   }
