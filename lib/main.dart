@@ -3205,3 +3205,5 @@ class _CircularEqualizerPainter extends CustomPainter {
 
 
 // Build trigger: verify startup update prompt from installed build 228.
+
+// Build trigger: publish build 231 to verify automatic startup update detection.
