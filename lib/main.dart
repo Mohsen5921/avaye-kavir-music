@@ -323,7 +323,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     super.initState();
     _loadAppVersion();
     Future<void>.delayed(const Duration(seconds: 2), () {
-      if (mounted) unawaited(_checkForUpdatesOnStartup());
+      if (mounted) unawaited(_openAppUpdates());
     });
     player = avayeKavirAudioHandler.player;
     _equalizerController = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
