@@ -152,7 +152,46 @@ jobs:
                   break
           if launcher is None:
               raise SystemExit("Could not find Android launcher activity")
-          launcher.set(ANDROID + "name", "com.ryanheise.audioservice.AudioServiceActivity")
+          # Keep the generated MainActivity as the launcher so Flutter automatically
+          # registers every pub plugin. MainActivity must inherit AudioServiceActivity
+          # to retain background audio support.
+          kotlin_files = list(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
+          java_files = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if kotlin_files:
+              activity_path = kotlin_files[0]
+              activity_text = activity_path.read_text()
+              activity_text = re.sub(
+                  r"import io\\.flutter\\.embedding\\.android\\.FlutterActivity",
+                  "import com.ryanheise.audioservice.AudioServiceActivity",
+                  activity_text
+              )
+              activity_text, count = re.subn(
+                  r"(class\\s+MainActivity\\s*:\\s*)FlutterActivity",
+                  r"\\1AudioServiceActivity",
+                  activity_text
+              )
+              if count == 0:
+                  raise SystemExit("Could not change MainActivity to AudioServiceActivity")
+              activity_path.write_text(activity_text)
+          elif java_files:
+              activity_path = java_files[0]
+              activity_text = activity_path.read_text()
+              activity_text = activity_text.replace(
+                  "import io.flutter.embedding.android.FlutterActivity;",
+                  "import com.ryanheise.audioservice.AudioServiceActivity;"
+              )
+              activity_text, count = re.subn(
+                  r"(class\\s+MainActivity\\s+extends\\s+)FlutterActivity",
+                  r"\\1AudioServiceActivity",
+                  activity_text
+              )
+              if count == 0:
+                  raise SystemExit("Could not change MainActivity to AudioServiceActivity")
+              activity_path.write_text(activity_text)
+          else:
+              raise SystemExit("Generated MainActivity source was not found")
+
+          launcher.set(ANDROID + "name", ".MainActivity")
           launcher.set(ANDROID + "exported", "true")
 
           # Add AudioService and media button receiver if not already present.
