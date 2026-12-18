@@ -1960,6 +1960,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       _profilePage(),
       const AccountManagerScreen(),
       const GeneralSettingsScreen(),
+      _aboutPage(),
     ];
 
     return Directionality(
@@ -2137,6 +2138,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                       _drawerItem(context, icon: Icons.event_available_rounded, title: 'رزرو مراسم', index: 3),
                       _drawerItem(context, icon: Icons.settings_outlined, title: 'تنظیمات عمومی', index: 6),
                       _drawerItem(context, icon: Icons.admin_panel_settings_outlined, title: 'پنل مدیریت آوای کویر', index: 5),
+                      _drawerItem(context, icon: Icons.info_outline_rounded, title: 'درباره آوای کویر', index: 7),
                       const SizedBox(height: 8),
                       const Divider(color: Colors.white12),
                       const Padding(
@@ -2955,6 +2957,98 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         else
           ...filteredSongs.map((song) => _songTile(song, songs.indexOf(song))),
       ],
+    );
+  }
+
+  Widget _aboutPage() {
+    const members = [
+      ('محمد صادق ناجی', 'نوازنده کیبورد', Icons.piano_rounded),
+      ('میلاد اولیایی', 'خواننده', Icons.mic_rounded),
+      ('علی اصغر خاکزاد', 'نوازنده پرکاشن', Icons.music_note_rounded),
+      ('مهدی توکل', 'نوازنده ضرب و تمپو', Icons.album_rounded),
+      ('محسن فتاحی', 'صدابردار و تنظیم صدا', Icons.graphic_eq_rounded),
+    ];
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF21180D), Color(0xFF090909), Color(0xFF090909)],
+        ),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 22, 18, 36),
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: gold.withValues(alpha: .55)),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF59401F), Color(0xFF21180D), Color(0xFF100D09)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+            ),
+            child: Column(
+              children: [
+                Image.asset('assets/images/avaye_kavir_logo.jpg', width: 92, height: 92, fit: BoxFit.contain),
+                const SizedBox(height: 14),
+                const Text('درباره آوای کویر', style: TextStyle(color: Color(0xFFFFD978), fontSize: 24, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                const Text(
+                  'آوای کویر، همراهی هنر و موسیقی؛ برای ساختن لحظه‌هایی ماندگار و خاطره‌انگیز.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, height: 1.9, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 26),
+          const Align(
+            alignment: Alignment.centerRight,
+            child: Text('اعضای گروه', style: TextStyle(color: Color(0xFFFFD978), fontSize: 19, fontWeight: FontWeight.bold)),
+          ),
+          const SizedBox(height: 12),
+          ...members.map((member) => Container(
+            margin: const EdgeInsets.only(bottom: 11),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+            decoration: BoxDecoration(
+              color: const Color(0xFF17130D),
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: const Color(0xFF9B7138).withValues(alpha: .55)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF3A2A16),
+                    border: Border.all(color: gold.withValues(alpha: .7)),
+                  ),
+                  child: Icon(member.$3, color: gold, size: 23),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(member.$1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                      const SizedBox(height: 5),
+                      Text(member.$2, style: const TextStyle(color: Color(0xFFD8B878), fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          )),
+          const SizedBox(height: 10),
+          const Text('آوای کویر؛ صدایی از دل کویر، برای دل‌ها', textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFFD5B16C), fontSize: 13, fontWeight: FontWeight.w600)),
+        ],
+      ),
     );
   }
 
