@@ -385,7 +385,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
 
       final release = jsonDecode(response.body) as Map<String, dynamic>;
       final tag = (release['tag_name'] ?? '').toString();
-      final buildMatch = RegExp(r'avk-build-(\\d+)').firstMatch(tag);
+      final buildMatch = RegExp(r'avk-build-(\d+)').firstMatch(tag);
       final latestBuild = int.tryParse(buildMatch?.group(1) ?? '');
       final info = await PackageInfo.fromPlatform();
       final currentBuild = int.tryParse(info.buildNumber) ?? 0;
