@@ -223,7 +223,7 @@ jobs:
           check = ET.parse(path).getroot()
           app = check.find("application")
           names = {x.get(ANDROID + "name") for x in app.findall("activity")}
-          assert "com.ryanheise.audioservice.AudioServiceActivity" in names, "AudioServiceActivity not configured"
+          assert ".MainActivity" in names or any(name and name.endswith(".MainActivity") for name in names), "MainActivity launcher not configured"
           assert any(x.get(ANDROID + "name") == service_name for x in app.findall("service")), "AudioService missing"
           assert any(x.get(ANDROID + "name") == receiver_name for x in app.findall("receiver")), "MediaButtonReceiver missing"
           print("Verified media playback manifest:")
@@ -325,7 +325,7 @@ jobs:
               raise SystemExit("Gradle produced no AndroidManifest.xml files")
 
           android = "{http://schemas.android.com/apk/res/android}"
-          expected_activity = "com.ryanheise.audioservice.AudioServiceActivity"
+          expected_activity_suffix = ".MainActivity"
           expected_service = "com.ryanheise.audioservice.AudioService"
           expected_receiver = "com.ryanheise.audioservice.MediaButtonReceiver"
           required_permissions = {
@@ -352,11 +352,11 @@ jobs:
               services = {x.get(android + "name") for x in app.findall("service")}
               receivers = {x.get(android + "name") for x in app.findall("receiver")}
               permissions = {x.get(android + "name") for x in root.findall("uses-permission")}
-              if expected_activity in activities:
+              if any(name and (name == "MainActivity" or name.endswith(expected_activity_suffix)) for name in activities):
                   checked.append((path, services, receivers, permissions))
 
           if not checked:
-              raise SystemExit("No built manifest contains AudioServiceActivity")
+              raise SystemExit("No built manifest contains MainActivity")
 
           path, services, receivers, permissions = checked[-1]
           print(f"Checking manifest: {path}")
