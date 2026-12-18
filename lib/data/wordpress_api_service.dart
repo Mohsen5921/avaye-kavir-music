@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -79,13 +80,39 @@ class WordPressApiService {
   }
 
   Future<Map<String, dynamic>> uploadMedia({
-    required Uint8List bytes, required String fileName,
+    required Uint8List bytes,
+    required String fileName,
+    void Function(int sentBytes, int totalBytes)? onProgress,
   }) async {
-    final request = http.MultipartRequest('POST', Uri.parse(baseUrl + '/wp-json/wp/v2/media'));
-    request.headers.addAll(_authHeaders);
-    request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: fileName));
-    request.fields['alt_text'] = fileName;
-    final streamed = await request.send().timeout(const Duration(minutes: 3));
+    final multipart = http.MultipartRequest(
+      'POST',
+      Uri.parse(baseUrl + '/wp-json/wp/v2/media'),
+    );
+    multipart.headers.addAll(_authHeaders);
+    multipart.files.add(
+      http.MultipartFile.fromBytes('file', bytes, filename: fileName),
+    );
+    multipart.fields['alt_text'] = fileName;
+
+    final totalBytes = multipart.contentLength;
+    final request = http.StreamedRequest('POST', multipart.url)
+      ..contentLength = totalBytes
+      ..headers.addAll(multipart.headers);
+    var sentBytes = 0;
+    final upload = request.sink.addStream(
+      multipart.finalize().transform(
+        StreamTransformer.fromHandlers(
+          handleData: (chunk, sink) {
+            sentBytes += chunk.length;
+            onProgress?.call(sentBytes, totalBytes);
+            sink.add(chunk);
+          },
+        ),
+      ),
+    );
+    final responseFuture = _client.send(request);
+    await upload;
+    final streamed = await responseFuture.timeout(const Duration(minutes: 3));
     return _decode(await http.Response.fromStream(streamed));
   }
 
