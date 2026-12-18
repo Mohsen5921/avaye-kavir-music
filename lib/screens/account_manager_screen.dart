@@ -85,13 +85,24 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
 
-  Future<Map<String, dynamic>?> _upload(List<String> extensions) async {
-    final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: extensions, withData: true);
+  Future<Map<String, dynamic>?> _upload(
+    List<String> extensions, {
+    void Function(int sentBytes, int totalBytes)? onProgress,
+  }) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: extensions,
+      withData: true,
+    );
     if (result == null || result.files.isEmpty) return null;
     final file = result.files.single;
     final Uint8List? bytes = file.bytes;
     if (bytes == null) throw Exception('خواندن فایل انتخاب‌شده ممکن نشد.');
-    return _api.uploadMedia(bytes: bytes, fileName: file.name);
+    return _api.uploadMedia(
+      bytes: bytes,
+      fileName: file.name,
+      onProgress: onProgress,
+    );
   }
 
   Future<void> _addTrack() async {
@@ -103,6 +114,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     String? audioUrl, categoryId;
     int? coverId;
     bool uploading = false;
+    double uploadProgress = 0;
     final form = GlobalKey<FormState>();
     final ok = await showDialog<bool>(
       context: context,
@@ -127,10 +139,17 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           _input(lyrics, 'متن ترانه', multiline: true),
           OutlinedButton.icon(
             onPressed: uploading ? null : () async {
-              refresh(() => uploading = true);
-              try { final file = await _upload(['mp3','m4a','aac','wav']); if (file != null) refresh(() => audioUrl = (file['source_url'] ?? '').toString()); }
-              catch(e) { if(mounted) _message(e.toString()); }
-              finally { refresh(() => uploading = false); }
+              refresh(() { uploading = true; uploadProgress = 0; });
+              try {
+                final file = await _upload(
+                  ['mp3','m4a','aac','wav'],
+                  onProgress: (sent, total) {
+                    if (ctx.mounted) refresh(() => uploadProgress = total > 0 ? sent / total : 0);
+                  },
+                );
+                if (file != null) refresh(() { audioUrl = (file['source_url'] ?? '').toString(); uploadProgress = 1; });
+              } catch(e) { if(mounted) _message(e.toString()); }
+              finally { if (ctx.mounted) refresh(() => uploading = false); }
             },
             icon: const Icon(Icons.audio_file), label: Text(audioUrl == null ? 'بارگذاری فایل آهنگ' : 'فایل صوتی انتخاب شد'),
           ),
@@ -143,8 +162,8 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           ),
         ]))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
+          TextButton(onPressed: uploading ? null : () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+          FilledButton(onPressed: uploading ? null : () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
         ],
       )),
     );
