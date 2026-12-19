@@ -3,6 +3,46 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Accept the different image fields used by WordPress and normalize
+/// relative media paths to absolute URLs before they reach Image widgets.
+String? _musicArtworkUrl(Map<String, dynamic> json) {
+  dynamic value;
+  for (final key in const [
+    'artwork_url',
+    'cover_url',
+    'cover_image_url',
+    'image_url',
+    'thumbnail_url',
+    'featured_image',
+    'cover_image',
+    'cover',
+    'image',
+  ]) {
+    final candidate = json[key];
+    if (candidate == null) continue;
+    if (candidate is Map) {
+      value = candidate['url'] ??
+          candidate['source_url'] ??
+          candidate['guid'] ??
+          candidate['rendered'];
+    } else {
+      value = candidate;
+    }
+    if (value != null && value.toString().trim().isNotEmpty) break;
+  }
+
+  final raw = value?.toString().trim() ?? '';
+  if (raw.isEmpty) return null;
+  if (raw.startsWith('//')) return 'https:$raw';
+
+  final uri = Uri.tryParse(raw);
+  if (uri == null) return null;
+  if (uri.hasScheme) {
+    return (uri.scheme == 'http' || uri.scheme == 'https') ? uri.toString() : null;
+  }
+  return Uri.parse('https://avakv.ir/').resolveUri(uri).toString();
+}
+
 /// A song returned by the existing Avaye Kavir website API.
 class MusicTrack {
   final String id;
@@ -52,7 +92,7 @@ class MusicTrack {
       artist: (json['artist'] ?? 'آوای کویر').toString(),
       audioUrl: (json['audio_url'] ?? '').toString(),
       duration: (json['duration'] ?? '').toString(),
-      coverUrl: (json['artwork_url'] ?? json['cover_url'])?.toString(),
+      coverUrl: _musicArtworkUrl(json),
       album: json['album']?.toString(),
       playCount: int.tryParse((json['play_count'] ?? 0).toString()) ?? 0,
       lyrics: (json['lyrics'] ?? '').toString(),
@@ -75,7 +115,7 @@ class MusicCatalogService {
   final http.Client _client;
   final String endpoint;
 
-  static const _cacheKey = 'avk_music_catalog_cache_v1';
+  static const _cacheKey = 'avk_music_catalog_cache_v2';
 
   Future<List<MusicTrack>> fetchCachedTracks() async {
     try {
