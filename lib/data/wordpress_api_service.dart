@@ -5,6 +5,13 @@ import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+Stream<List<int>> _chunkedBytes(Uint8List bytes) async* {
+  const chunkSize = 64 * 1024;
+  for (var offset = 0; offset < bytes.length; offset += chunkSize) {
+    final end = (offset + chunkSize < bytes.length) ? offset + chunkSize : bytes.length;
+    yield Uint8List.sublistView(bytes, offset, end);
+  }
+}
 
 class _ProgressMultipartRequest extends http.MultipartRequest {
   _ProgressMultipartRequest(
@@ -120,12 +127,19 @@ class WordPressApiService {
     );
     request.headers.addAll(_authHeaders);
     request.files.add(
-      http.MultipartFile.fromBytes('file', bytes, filename: fileName),
+      http.MultipartFile(
+        'file',
+        _chunkedBytes(bytes),
+        bytes.length,
+        filename: fileName,
+      ),
     );
     request.fields['alt_text'] = fileName;
 
     final streamed = await _client.send(request).timeout(const Duration(minutes: 3));
-    return _decode(await http.Response.fromStream(streamed));
+    final response = await http.Response.fromStream(streamed)
+        .timeout(const Duration(minutes: 2));
+    return _decode(response);
   }
 
   Future<Map<String, dynamic>> saveTrack({
