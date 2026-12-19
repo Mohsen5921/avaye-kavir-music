@@ -111,6 +111,10 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     final album = TextEditingController();
     final duration = TextEditingController();
     final lyrics = TextEditingController();
+    final keyboardPlayer = TextEditingController(text: 'محمد صادق ناجی');
+    final percussionPlayer = TextEditingController(text: 'علی اصغر خاکزاد');
+    final drumsPlayer = TextEditingController(text: 'مهدی توکل');
+    final soundEngineer = TextEditingController(text: 'محسن فتاحی');
     String? audioUrl, categoryId;
     int? coverId;
     bool uploading = false;
@@ -126,6 +130,13 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           _input(artist, 'نام خواننده'),
           _input(album, 'نام آلبوم'),
           _input(duration, 'مدت آهنگ'),
+          const SizedBox(height: 8),
+          const Align(alignment: Alignment.centerRight, child: Text('عوامل و نوازندگان', style: TextStyle(color: _managerGold, fontWeight: FontWeight.bold))),
+          const SizedBox(height: 8),
+          _input(keyboardPlayer, 'نوازنده کیبورد'),
+          _input(percussionPlayer, 'نوازنده پرکاشن'),
+          _input(drumsPlayer, 'نوازنده ضرب و تمپو'),
+          _input(soundEngineer, 'صدابردار و تنظیم صدا'),
           DropdownButtonFormField<String>(
             value: categoryId,
             decoration: const InputDecoration(labelText: 'دسته‌بندی آهنگ', border: OutlineInputBorder()),
@@ -190,10 +201,13 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
         await _perform(() => _api.saveTrack(
           title: title.text, artist: artist.text, album: album.text, duration: duration.text,
           audioUrl: audioUrl!, lyrics: lyrics.text, coverMediaId: coverId, categoryId: categoryId,
+          keyboardPlayer: keyboardPlayer.text, percussionPlayer: percussionPlayer.text,
+          drumsPlayer: drumsPlayer.text, soundEngineer: soundEngineer.text,
         ));
       }
     }
     title.dispose(); artist.dispose(); album.dispose(); duration.dispose(); lyrics.dispose();
+    keyboardPlayer.dispose(); percussionPlayer.dispose(); drumsPlayer.dispose(); soundEngineer.dispose();
   }
 
   Future<void> _addVideo() async {
@@ -261,6 +275,10 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     final duration = TextEditingController(text: (item['duration'] ?? '').toString());
     final audio = TextEditingController(text: (item['audio_url'] ?? '').toString());
     final lyrics = TextEditingController(text: (item['lyrics'] ?? '').toString());
+    final keyboardPlayer = TextEditingController(text: (item['keyboard_player'] ?? 'محمد صادق ناجی').toString());
+    final percussionPlayer = TextEditingController(text: (item['percussion_player'] ?? 'علی اصغر خاکزاد').toString());
+    final drumsPlayer = TextEditingController(text: (item['drums_player'] ?? 'مهدی توکل').toString());
+    final soundEngineer = TextEditingController(text: (item['sound_engineer'] ?? 'محسن فتاحی').toString());
     final form = GlobalKey<FormState>();
     int? coverId;
     String? categoryId = (item['category_id'] ?? '').toString().isEmpty ? null : item['category_id'].toString();
@@ -275,6 +293,13 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           _input(artist, 'نام خواننده'),
           _input(album, 'نام آلبوم'),
           _input(duration, 'مدت آهنگ'),
+          const SizedBox(height: 8),
+          const Align(alignment: Alignment.centerRight, child: Text('عوامل و نوازندگان', style: TextStyle(color: _managerGold, fontWeight: FontWeight.bold))),
+          const SizedBox(height: 8),
+          _input(keyboardPlayer, 'نوازنده کیبورد'),
+          _input(percussionPlayer, 'نوازنده پرکاشن'),
+          _input(drumsPlayer, 'نوازنده ضرب و تمپو'),
+          _input(soundEngineer, 'صدابردار و تنظیم صدا'),
           DropdownButtonFormField<String>(
             value: categoryId,
             decoration: const InputDecoration(labelText: 'دسته‌بندی آهنگ', border: OutlineInputBorder()),
@@ -306,9 +331,12 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
         id: item['id'].toString(), title: title.text, artist: artist.text, album: album.text,
         duration: duration.text, audioUrl: audio.text, lyrics: lyrics.text,
         coverMediaId: coverId, categoryId: categoryId,
+        keyboardPlayer: keyboardPlayer.text, percussionPlayer: percussionPlayer.text,
+        drumsPlayer: drumsPlayer.text, soundEngineer: soundEngineer.text,
       ));
     }
     title.dispose(); artist.dispose(); album.dispose(); duration.dispose(); audio.dispose(); lyrics.dispose();
+    keyboardPlayer.dispose(); percussionPlayer.dispose(); drumsPlayer.dispose(); soundEngineer.dispose();
   }
 
   Future<void> _editVideo(Map<String, dynamic> item) async {
