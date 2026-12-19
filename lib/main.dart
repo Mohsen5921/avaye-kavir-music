@@ -947,6 +947,14 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           playCount: track.playCount,
           lyrics: track.lyrics,
           categoryId: track.categoryId,
+          keyboardPlayer: track.keyboardPlayer,
+          percussionPlayer: track.percussionPlayer,
+          drumsPlayer: track.drumsPlayer,
+          soundEngineer: track.soundEngineer,
+          keyboardPlayer: track.keyboardPlayer,
+          percussionPlayer: track.percussionPlayer,
+          drumsPlayer: track.drumsPlayer,
+          soundEngineer: track.soundEngineer,
         )).toList(growable: false);
         popularSongs = popularTracks.map((track) => Song(
           id: track.id,
@@ -1525,6 +1533,10 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                             }),
                           ])),
                       ],
+                      if (currentSong.hasCrew) ...[
+                        const SizedBox(height: 14),
+                        _crewCreditsCard(currentSong),
+                      ],
                       if (currentSong.lyrics.trim().isNotEmpty) ...[
                         const SizedBox(height: 12),
                         _playerActionButton(
@@ -1540,6 +1552,52 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
             },
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _crewCreditsCard(Song song) {
+    final credits = <MapEntry<String, String>>[
+      MapEntry('نوازنده کیبورد', song.keyboardPlayer),
+      MapEntry('نوازنده پرکاشن', song.percussionPlayer),
+      MapEntry('نوازنده ضرب و تمپو', song.drumsPlayer),
+      MapEntry('صدابردار و تنظیم صدا', song.soundEngineer),
+    ].where((item) => item.value.trim().isNotEmpty).toList(growable: false);
+    if (credits.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF17130D),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: gold.withValues(alpha: .42)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(children: [
+            Icon(Icons.groups_rounded, color: gold, size: 20),
+            SizedBox(width: 8),
+            Text('عوامل و نوازندگان', style: TextStyle(
+              color: gold, fontWeight: FontWeight.bold, fontSize: 15)),
+          ]),
+          const SizedBox(height: 10),
+          ...credits.map((item) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: Text(item.key,
+                  style: const TextStyle(color: muted, fontSize: 12))),
+                const SizedBox(width: 12),
+                Flexible(child: Text(item.value,
+                  textAlign: TextAlign.left,
+                  style: const TextStyle(color: Colors.white, fontSize: 13,
+                    fontWeight: FontWeight.w600))),
+              ],
+            ),
+          )),
+        ],
       ),
     );
   }
@@ -3259,7 +3317,12 @@ class Song {
   final int playCount;
   final String lyrics;
   final String categoryId;
-  const Song({required this.id, required this.title, required this.subtitle, required this.duration, this.audioUrl, this.coverUrl, this.playCount = 0, this.lyrics = '', this.categoryId = ''});
+  final String keyboardPlayer;
+  final String percussionPlayer;
+  final String drumsPlayer;
+  final String soundEngineer;
+  bool get hasCrew => keyboardPlayer.trim().isNotEmpty || percussionPlayer.trim().isNotEmpty || drumsPlayer.trim().isNotEmpty || soundEngineer.trim().isNotEmpty;
+  const Song({required this.id, required this.title, required this.subtitle, required this.duration, this.audioUrl, this.coverUrl, this.playCount = 0, this.lyrics = '', this.categoryId = '', this.keyboardPlayer = '', this.percussionPlayer = '', this.drumsPlayer = '', this.soundEngineer = ''});
 }
 
 class _CircularEqualizerPainter extends CustomPainter {
