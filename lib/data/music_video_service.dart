@@ -71,12 +71,14 @@ class MusicVideoService {
   String _safeId(String id) =>
       id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
 
+  Future<List<MusicVideo>> fetchCachedVideos() => _readCache();
+
   Future<List<MusicVideo>> fetchVideos() async {
     final cache = await _readCache();
     try {
       final response = await _client
           .get(Uri.parse(endpoint), headers: const {'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) {
         throw HttpException('HTTP ${response.statusCode}');
       }
@@ -101,8 +103,7 @@ class MusicVideoService {
       await _writeCache(merged);
       return merged;
     } catch (_) {
-      return cache.where((v) =>
-          v.localPath != null && File(v.localPath!).existsSync()).toList();
+      return cache;
     }
   }
 
