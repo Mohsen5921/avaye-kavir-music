@@ -249,36 +249,108 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     final title = TextEditingController();
     final description = TextEditingController();
     final duration = TextEditingController();
-    String? videoUrl; int? coverId; bool uploading = false;
+    String? videoUrl;
+    int? coverId;
+    bool uploading = false;
+    bool uploadCancelled = false;
+    VoidCallback? cancelUpload;
+    double uploadProgress = 0;
     final form = GlobalKey<FormState>();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
-      backgroundColor: _managerPanel, title: const Text('افزودن موزیک‌ویدئو'),
-      content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        _input(title, 'عنوان ویدئو', required: true),
-        _input(description, 'توضیحات'),
-        _input(duration, 'مدت ویدئو'),
-        OutlinedButton.icon(
-          onPressed: uploading ? null : () async {
-            refresh(() => uploading = true);
-            try { final file = await _upload(['mp4','m4v','mov']); if (file != null) refresh(() => videoUrl = (file['source_url'] ?? '').toString()); }
-            catch(e) { if(mounted) _message(e.toString()); }
-            finally { refresh(() => uploading = false); }
-          },
-          icon: const Icon(Icons.video_file), label: Text(videoUrl == null ? 'بارگذاری فایل ویدئو' : 'ویدئو انتخاب شد'),
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: _managerPanel,
+          title: const Text('افزودن ویدئو / ریلز'),
+          content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _input(title, 'عنوان ویدئو یا ریلز', required: true),
+            _input(description, 'توضیحات'),
+            _input(duration, 'مدت ویدئو'),
+            if (uploading) ...[
+              const SizedBox(height: 12),
+              LinearProgressIndicator(value: uploadProgress, color: _managerGold, backgroundColor: Colors.white12),
+              const SizedBox(height: 6),
+              Row(children: [
+                Expanded(child: Text('در حال آپلود: ${(uploadProgress * 100).round()}٪', style: const TextStyle(color: _managerGold, fontSize: 12))),
+                TextButton.icon(
+                  onPressed: cancelUpload == null ? null : () {
+                    uploadCancelled = true;
+                    cancelUpload?.call();
+                    refresh(() { uploading = false; uploadProgress = 0; cancelUpload = null; });
+                    _message('آپلود ویدئو لغو شد.');
+                  },
+                  icon: const Icon(Icons.close, size: 18),
+                  label: const Text('لغو آپلود'),
+                  style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+                ),
+              ]),
+            ],
+            OutlinedButton.icon(
+              onPressed: uploading ? null : () async {
+                refresh(() { uploading = true; uploadProgress = 0; uploadCancelled = false; cancelUpload = null; });
+                try {
+                  final file = await _upload(
+                    ['mp4','m4v','mov','webm'],
+                    onProgress: (sent, total) {
+                      if (ctx.mounted) refresh(() => uploadProgress = total > 0 ? (sent / total).clamp(0.0, 0.99) : 0);
+                    },
+                    onCancelReady: (cancel) {
+                      if (ctx.mounted) refresh(() => cancelUpload = cancel);
+                    },
+                  );
+                  if (file != null) refresh(() {
+                    videoUrl = (file['source_url'] ?? '').toString();
+                    uploadProgress = 1;
+                  });
+                } catch(e) {
+                  if (mounted && !uploadCancelled) _message(e.toString());
+                } finally {
+                  if (ctx.mounted) refresh(() { uploading = false; cancelUpload = null; });
+                }
+              },
+              icon: const Icon(Icons.video_file),
+              label: Text(videoUrl == null ? 'بارگذاری فایل ویدئو / ریلز' : 'فایل ویدئو انتخاب شد'),
+            ),
+            if (videoUrl != null && videoUrl!.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              const Align(alignment: Alignment.centerRight, child: Text('آدرس فایل ذخیره‌شده', style: TextStyle(color: _managerGold, fontWeight: FontWeight.w600))),
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(border: Border.all(color: _managerGold.withOpacity(.55)), borderRadius: BorderRadius.circular(10)),
+                child: Row(children: [
+                  Expanded(child: SelectableText(videoUrl!, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 11, color: Colors.white70))),
+                  IconButton(
+                    tooltip: 'کپی آدرس',
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: videoUrl!));
+                      if (ctx.mounted) _message('آدرس فایل کپی شد.');
+                    },
+                    icon: const Icon(Icons.copy, color: _managerGold),
+                  ),
+                ]),
+              ),
+            ],
+            OutlinedButton.icon(
+              onPressed: uploading ? null : () async {
+                try {
+                  final file = await _upload(['jpg','jpeg','png','webp']);
+                  if (file != null) refresh(() => coverId = int.tryParse(file['id'].toString()));
+                } catch(e) { if(mounted) _message(e.toString()); }
+              },
+              icon: const Icon(Icons.image),
+              label: Text(coverId == null ? 'بارگذاری تصویر کاور' : 'کاور انتخاب شد'),
+            ),
+          ]))),
+          actions: [
+            TextButton(onPressed: uploading ? null : () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+            FilledButton(onPressed: uploading ? null : () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
+          ],
         ),
-        OutlinedButton.icon(
-          onPressed: uploading ? null : () async {
-            try { final file = await _upload(['jpg','jpeg','png','webp']); if (file != null) refresh(() => coverId = int.tryParse(file['id'].toString())); }
-            catch(e) { if(mounted) _message(e.toString()); }
-          },
-          icon: const Icon(Icons.image), label: Text(coverId == null ? 'بارگذاری تصویر کاور' : 'کاور انتخاب شد'),
-        ),
-      ]))),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
-      ],
-    )));
+      )),
+    );
     if (ok == true) {
       if (!form.currentState!.validate() || videoUrl == null || videoUrl!.isEmpty) {
         _message('عنوان و فایل ویدئو را انتخاب کنید.');
