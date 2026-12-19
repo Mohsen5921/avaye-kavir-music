@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// A song returned by the existing Avaye Kavir website API.
 class MusicTrack {
@@ -36,6 +37,14 @@ class MusicTrack {
     this.soundEngineer = '',
   });
 
+  Map<String, dynamic> toJson() => {
+    'id': id, 'title': title, 'artist': artist, 'audio_url': audioUrl,
+    'duration': duration, 'artwork_url': coverUrl, 'album': album,
+    'play_count': playCount, 'lyrics': lyrics, 'category_id': categoryId,
+    'keyboard_player': keyboardPlayer, 'percussion_player': percussionPlayer,
+    'drums_player': drumsPlayer, 'sound_engineer': soundEngineer,
+  };
+
   factory MusicTrack.fromJson(Map<String, dynamic> json) {
     return MusicTrack(
       id: (json['id'] ?? '').toString(),
@@ -66,7 +75,30 @@ class MusicCatalogService {
   final http.Client _client;
   final String endpoint;
 
-  Future<List<MusicTrack>> fetchTracks() => _fetchFrom(Uri.parse(endpoint));
+  static const _cacheKey = 'avk_music_catalog_cache_v1';
+
+  Future<List<MusicTrack>> fetchCachedTracks() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cacheKey);
+      if (raw == null || raw.isEmpty) return [];
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return [];
+      return decoded.whereType<Map<String, dynamic>>()
+          .map(MusicTrack.fromJson).toList(growable: false);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<List<MusicTrack>> fetchTracks() async {
+    final tracks = await _fetchFrom(Uri.parse(endpoint));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cacheKey, jsonEncode(tracks.map((t) => t.toJson()).toList()));
+    } catch (_) {}
+    return tracks;
+  }
 
   Future<List<MusicTrack>> fetchPopular() => _fetchFrom(
     Uri.parse(endpoint.replaceFirst('/catalog', '/popular')),
@@ -84,7 +116,7 @@ class MusicCatalogService {
     final response = await _client.get(
       uri,
       headers: const {'Accept': 'application/json'},
-    ).timeout(const Duration(seconds: 15));
+    ).timeout(const Duration(seconds: 8));
 
     if (response.statusCode != 200) {
       throw MusicCatalogException(
