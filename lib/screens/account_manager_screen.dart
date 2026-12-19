@@ -160,7 +160,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
                 final file = await _upload(
                   ['mp3','m4a','aac','wav'],
                   onProgress: (sent, total) {
-                    if (ctx.mounted) refresh(() => uploadProgress = total > 0 ? sent / total : 0);
+                    if (ctx.mounted) refresh(() => uploadProgress = total > 0 ? (sent / total).clamp(0.0, 0.99) : 0);
                   },
                 );
                 if (file != null) refresh(() { audioUrl = (file['source_url'] ?? '').toString(); uploadProgress = 1; });
