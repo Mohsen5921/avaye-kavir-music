@@ -260,26 +260,53 @@ class _VideoPlayerPageState extends State<_VideoPlayerPage> {
               if (snapshot.hasError) return const Text('پخش ویدئو ممکن نیست.');
               return const CircularProgressIndicator(color: _gold);
             }
-            return AspectRatio(
-              aspectRatio: _controller.value.aspectRatio,
-              child: Stack(
-                alignment: Alignment.bottomCenter,
-                children: [
-                  VideoPlayer(_controller),
-                  VideoProgressIndicator(_controller, allowScrubbing: true,
-                      colors: const VideoProgressColors(playedColor: _gold)),
-                  Align(
-                    alignment: Alignment.center,
-                    child: IconButton(
-                      iconSize: 64,
-                      color: _gold,
-                      onPressed: () => setState(() {
-                        _controller.value.isPlaying ? _controller.pause() : _controller.play();
-                      }),
-                      icon: Icon(_controller.value.isPlaying ? Icons.pause_circle : Icons.play_circle),
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: AspectRatio(
+                  aspectRatio: 9 / 16,
+                  child: Container(
+                    color: Colors.black,
+                    child: Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        Center(
+                          child: FittedBox(
+                            fit: BoxFit.contain,
+                            child: SizedBox(
+                              width: _controller.value.size.width,
+                              height: _controller.value.size.height,
+                              child: VideoPlayer(_controller),
+                            ),
+                          ),
+                        ),
+                        VideoProgressIndicator(
+                          _controller,
+                          allowScrubbing: true,
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                          colors: const VideoProgressColors(
+                            playedColor: _gold,
+                            bufferedColor: Colors.white38,
+                            backgroundColor: Colors.white24,
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.center,
+                          child: IconButton(
+                            iconSize: 68,
+                            color: _gold,
+                            onPressed: () => setState(() {
+                              _controller.value.isPlaying ? _controller.pause() : _controller.play();
+                            }),
+                            icon: Icon(
+                              _controller.value.isPlaying ? Icons.pause_circle : Icons.play_circle,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             );
           },
