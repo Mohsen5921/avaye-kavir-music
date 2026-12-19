@@ -5,6 +5,35 @@ import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+
+class _ProgressMultipartRequest extends http.MultipartRequest {
+  _ProgressMultipartRequest(
+    super.method,
+    super.url, {
+    required this.onProgress,
+  });
+
+  final void Function(int sentBytes, int totalBytes)? onProgress;
+
+  @override
+  http.ByteStream finalize() {
+    final totalBytes = contentLength;
+    var sentBytes = 0;
+    final stream = super.finalize();
+    return http.ByteStream(
+      stream.transform(
+        StreamTransformer.fromHandlers(
+          handleData: (chunk, sink) {
+            sentBytes += chunk.length;
+            onProgress?.call(sentBytes, totalBytes);
+            sink.add(chunk);
+          },
+        ),
+      ),
+    );
+  }
+}
+
 class WordPressApiService {
   WordPressApiService._();
   static final WordPressApiService instance = WordPressApiService._();
@@ -84,36 +113,18 @@ class WordPressApiService {
     required String fileName,
     void Function(int sentBytes, int totalBytes)? onProgress,
   }) async {
-    final multipart = http.MultipartRequest(
+    final request = _ProgressMultipartRequest(
       'POST',
       Uri.parse(baseUrl + '/wp-json/wp/v2/media'),
+      onProgress: onProgress,
     );
-    multipart.headers.addAll(_authHeaders);
-    multipart.files.add(
+    request.headers.addAll(_authHeaders);
+    request.files.add(
       http.MultipartFile.fromBytes('file', bytes, filename: fileName),
     );
-    multipart.fields['alt_text'] = fileName;
+    request.fields['alt_text'] = fileName;
 
-    final totalBytes = multipart.contentLength;
-    final request = http.StreamedRequest('POST', multipart.url)
-      ..contentLength = totalBytes
-      ..headers.addAll(multipart.headers);
-    var sentBytes = 0;
-    final responseFuture = _client.send(request);
-    await request.sink.addStream(
-      multipart.finalize().transform(
-        StreamTransformer.fromHandlers(
-          handleData: (chunk, sink) {
-            sentBytes += chunk.length;
-            onProgress?.call(sentBytes, totalBytes);
-            sink.add(chunk);
-          },
-        ),
-      ),
-    );
-    // Closing the request body is required so the server can finish processing it.
-    await request.sink.close();
-    final streamed = await responseFuture.timeout(const Duration(minutes: 3));
+    final streamed = await _client.send(request).timeout(const Duration(minutes: 3));
     return _decode(await http.Response.fromStream(streamed));
   }
 
