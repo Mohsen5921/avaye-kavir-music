@@ -2444,57 +2444,112 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           fit: BoxFit.cover,
         ),
       ),
-      Container(color: Colors.black.withValues(alpha: .10)),
+      Container(color: Colors.black.withValues(alpha: .24)),
       RefreshIndicator(
         onRefresh: _refreshHome,
         color: gold,
         backgroundColor: surface,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
+          padding: const EdgeInsets.fromLTRB(17, 14, 17, 128),
           children: [
-            if (homeBanners.isNotEmpty) ...[
-              Container(
-                height: 178,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: gold.withValues(alpha: .48)),
-                  boxShadow: [BoxShadow(color: gold.withValues(alpha: .08), blurRadius: 16, offset: const Offset(0, 5))],
+            // Luxury editorial-style brand header
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: const LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [Color(0xFF49351D), Color(0xFF21180E), Color(0xFF100D09)],
                 ),
-                child: PageView.builder(
-                  controller: bannerPageController,
-                  itemCount: homeBanners.length,
-                  onPageChanged: (index) {
-                    setState(() => currentBannerIndex = index);
-                    _scheduleNextBanner();
-                  },
-                  itemBuilder: (context, index) {
-                    final banner = homeBanners[index];
-                    final imageUrl = (banner['image_url'] ?? '').toString();
-                    return InkWell(
-                      onTap: () => _openBannerLink(banner),
-                      child: imageUrl.isNotEmpty
-                          ? CachedNetworkImage(
-                              imageUrl: imageUrl,
-                              fit: BoxFit.cover,
-                              fadeInDuration: Duration.zero,
-                              placeholder: (_, __) => const ColoredBox(color: Color(0xFF302719)),
-                              errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF302719)),
-                            )
-                          : const ColoredBox(color: Color(0xFF302719)),
-                    );
-                  },
+                border: Border.all(color: const Color(0xFFD8B66D).withValues(alpha: .72), width: 1.1),
+                boxShadow: [BoxShadow(color: gold.withValues(alpha: .14), blurRadius: 22, offset: const Offset(0, 7))],
+              ),
+              child: Row(
+                textDirection: TextDirection.rtl,
+                children: [
+                  Container(
+                    width: 68,
+                    height: 68,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFFFD978), width: 1.3),
+                      boxShadow: [BoxShadow(color: gold.withValues(alpha: .22), blurRadius: 15)],
+                    ),
+                    child: ClipOval(child: Image.asset('assets/images/avaye_kavir_logo.jpg', fit: BoxFit.cover)),
+                  ),
+                  const SizedBox(width: 13),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('آوای کویر', style: TextStyle(color: Color(0xFFFFD978), fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: .4)),
+                        SizedBox(height: 5),
+                        Text('موسیقی برای لحظه‌های ماندگار', style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.5)),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    width: 39,
+                    height: 39,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withValues(alpha: .35), border: Border.all(color: gold.withValues(alpha: .5))),
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      tooltip: 'جستجوی آهنگ‌ها',
+                      onPressed: () => setState(() => selectedTab = 1),
+                      icon: const Icon(Icons.search_rounded, color: Color(0xFFFFD978), size: 21),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 17),
+            if (homeBanners.isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: Container(
+                  height: 190,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: gold.withValues(alpha: .65), width: 1.1),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [BoxShadow(color: gold.withValues(alpha: .12), blurRadius: 18)],
+                  ),
+                  child: PageView.builder(
+                    controller: bannerPageController,
+                    itemCount: homeBanners.length,
+                    onPageChanged: (index) {
+                      setState(() => currentBannerIndex = index);
+                      _scheduleNextBanner();
+                    },
+                    itemBuilder: (context, index) {
+                      final banner = homeBanners[index];
+                      final imageUrl = (banner['image_url'] ?? '').toString();
+                      return InkWell(
+                        onTap: () => _openBannerLink(banner),
+                        child: imageUrl.isNotEmpty
+                            ? CachedNetworkImage(
+                                imageUrl: imageUrl,
+                                fit: BoxFit.cover,
+                                fadeInDuration: Duration.zero,
+                                placeholder: (_, __) => const ColoredBox(color: Color(0xFF302719)),
+                                errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF302719)),
+                              )
+                            : const ColoredBox(color: Color(0xFF302719)),
+                      );
+                    },
+                  ),
                 ),
               ),
               if (homeBanners.length > 1) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 9),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(homeBanners.length, (index) => AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
-                    width: currentBannerIndex == index ? 18 : 6,
-                    height: 6,
+                    width: currentBannerIndex == index ? 20 : 6,
+                    height: 5,
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     decoration: BoxDecoration(
                       color: currentBannerIndex == index ? gold : gold.withValues(alpha: .35),
@@ -2503,19 +2558,76 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                   )),
                 ),
               ],
-              const SizedBox(height: 22),
+              const SizedBox(height: 23),
+            ],
+            if (songs.isNotEmpty) ...[
+              _sectionTitle('انتخاب ویژه امروز', 'پخش آهنگ', () {
+                final day = DateTime.now().difference(DateTime(2020, 1, 1)).inDays;
+                _openSong(day % songs.length);
+              }),
+              const SizedBox(height: 9),
+              _homeFeaturedCard(),
+              const SizedBox(height: 24),
+            ],
+            if (homeCategories.isNotEmpty) ...[
+              _sectionTitle('دسته‌بندی موسیقی', 'همه آهنگ‌ها', () => setState(() => selectedTab = 1)),
+              const SizedBox(height: 11),
+              SizedBox(
+                height: 112,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: homeCategories.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (context, index) {
+                    final category = homeCategories[index];
+                    final name = (category['name'] ?? '').toString();
+                    final image = (category['image_url'] ?? '').toString();
+                    return InkWell(
+                      onTap: () => setState(() {
+                        selectedCategoryId = (category['id'] ?? '').toString();
+                        selectedTab = 1;
+                      }),
+                      borderRadius: BorderRadius.circular(17),
+                      child: Container(
+                        width: 104,
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(17),
+                          gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF49351D), Color(0xFF17120B)]),
+                          border: Border.all(color: gold.withValues(alpha: .52)),
+                        ),
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(11),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: image.isNotEmpty
+                                      ? CachedNetworkImage(imageUrl: image, fit: BoxFit.cover, errorWidget: (_, __, ___) => _homeSongPlaceholder())
+                                      : _homeSongPlaceholder(),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFFFE7B2), fontSize: 11, fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 24),
             ],
             _sectionTitle('تازه‌ترین آهنگ‌ها', 'مشاهده همه', () => setState(() => selectedTab = 1)),
-            const SizedBox(height: 9),
+            const SizedBox(height: 10),
             if (isLoadingCatalog)
-              const Padding(
-                padding: EdgeInsets.all(22),
-                child: Center(child: CircularProgressIndicator(color: gold)),
-              )
+              const Padding(padding: EdgeInsets.all(22), child: Center(child: CircularProgressIndicator(color: gold)))
             else if (songs.isEmpty)
               Container(
                 padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(color: const Color(0xFF211B13), borderRadius: BorderRadius.circular(17), border: Border.all(color: gold.withValues(alpha: .25))),
                 child: const Text('هنوز آهنگی منتشر نشده است.', style: TextStyle(color: muted), textAlign: TextAlign.center),
               )
             else
@@ -2528,18 +2640,15 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                   itemBuilder: (context, index) => _homeSongCard(songs[index]),
                 ),
               ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 24),
             _sectionTitle('تازه‌ترین ویدئوها', 'مشاهده همه', () => setState(() => selectedTab = 2)),
-            const SizedBox(height: 9),
+            const SizedBox(height: 10),
             if (_homeVideosLoading)
-              const Padding(
-                padding: EdgeInsets.all(18),
-                child: Center(child: CircularProgressIndicator(color: gold)),
-              )
+              const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: gold)))
             else if (_homeVideos.isEmpty)
               Container(
                 padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(color: const Color(0xFF211B13), borderRadius: BorderRadius.circular(17), border: Border.all(color: gold.withValues(alpha: .25))),
                 child: const Text('هنوز ویدئویی منتشر نشده است.', style: TextStyle(color: muted), textAlign: TextAlign.center),
               )
             else
