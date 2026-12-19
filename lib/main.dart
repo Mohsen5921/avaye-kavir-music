@@ -2403,6 +2403,89 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     ),
   );
 
+  Future<void> _enableHomeNotifications() async {
+    try {
+      final settings = await FirebaseMessaging.instance.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      if (settings.authorizationStatus == AuthorizationStatus.authorized ||
+          settings.authorizationStatus == AuthorizationStatus.provisional) {
+        await FirebaseMessaging.instance.subscribeToTopic('avaye-kavir-new-releases');
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('اعلان‌های آوای کویر برای این دستگاه فعال شد.')),
+        );
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('اجازه اعلان‌ها از تنظیمات گوشی فعال نشده است.')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('فعال‌سازی اعلان‌ها انجام نشد؛ دوباره تلاش کنید.')),
+      );
+    }
+  }
+
+  Widget _homeHeader() => Padding(
+    padding: const EdgeInsets.only(bottom: 2),
+    child: Row(
+      textDirection: TextDirection.rtl,
+      children: [
+        Container(
+          width: 52,
+          height: 52,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              colors: [Color(0xFFFFE6A3), Color(0xFF9A7137), Color(0xFFD6AD62)],
+            ),
+            boxShadow: [
+              BoxShadow(color: gold.withValues(alpha: .20), blurRadius: 14, spreadRadius: 1),
+            ],
+          ),
+          child: ClipOval(
+            child: Image.asset(
+              'assets/images/avaye_kavir_logo.jpg',
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const ColoredBox(
+                color: Color(0xFF21180D),
+                child: Center(child: Text('AK', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 17))),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 11),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('آوای کویر', style: TextStyle(color: Color(0xFFFFD978), fontSize: 20, fontWeight: FontWeight.w800)),
+              SizedBox(height: 3),
+              Text('موسیقی، شور و خاطره', style: TextStyle(color: Color(0xFFC9B58F), fontSize: 11)),
+            ],
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF21180D),
+            shape: BoxShape.circle,
+            border: Border.all(color: gold.withValues(alpha: .55)),
+          ),
+          child: IconButton(
+            tooltip: 'فعال‌سازی اعلان‌ها',
+            onPressed: _enableHomeNotifications,
+            icon: const Icon(Icons.notifications_none_rounded, color: Color(0xFFFFD978), size: 23),
+          ),
+        ),
+      ],
+    ),
+  );
+
   Widget _homePage() => Stack(
     fit: StackFit.expand,
     children: [
@@ -2421,6 +2504,8 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
           children: [
+            _homeHeader(),
+            const SizedBox(height: 14),
             if (homeBanners.isNotEmpty) ...[
               Container(
                 height: 178,
