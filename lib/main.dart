@@ -925,71 +925,66 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     await _savePlaylists();
   }
 
+  List<Song> _songsFromTracks(List<MusicTrack> tracks) => tracks.map((track) => Song(
+    id: track.id,
+    title: track.title,
+    subtitle: track.artist,
+    duration: track.duration,
+    audioUrl: track.audioUrl,
+    coverUrl: track.coverUrl,
+    playCount: track.playCount,
+    lyrics: track.lyrics,
+    categoryId: track.categoryId,
+    keyboardPlayer: track.keyboardPlayer,
+    percussionPlayer: track.percussionPlayer,
+    drumsPlayer: track.drumsPlayer,
+    soundEngineer: track.soundEngineer,
+  )).toList(growable: false);
+
   Future<void> _loadCatalog() async {
-    if (mounted) setState(() => isLoadingCatalog = true);
+    if (songs.isEmpty && mounted) setState(() => isLoadingCatalog = true);
     try {
+      // Render the last successful catalog immediately; network refresh follows.
+      final cachedTracks = await catalogService.fetchCachedTracks();
+      if (cachedTracks.isNotEmpty && songs.isEmpty && mounted) {
+        setState(() {
+          songs = _songsFromTracks(cachedTracks);
+          popularSongs = cachedTracks.where((track) => track.playCount > 0)
+            .map((track) => _songsFromTracks([track]).first).toList(growable: false);
+          isLoadingCatalog = false;
+        });
+      }
+
       final tracks = await catalogService.fetchTracks();
-      List<MusicTrack> popularTracks = tracks.where((track) => track.playCount > 0).toList()
-        ..sort((a, b) => b.playCount.compareTo(a.playCount));
-      try {
-        final remotePopular = await catalogService.fetchPopular();
-        if (remotePopular.isNotEmpty) popularTracks = remotePopular;
-      } catch (_) {}
       if (!mounted) return;
+      final popularTracks = tracks.where((track) => track.playCount > 0).toList()
+        ..sort((a, b) => b.playCount.compareTo(a.playCount));
       setState(() {
-        songs = tracks.map((track) => Song(
-          id: track.id,
-          title: track.title,
-          subtitle: track.artist,
-          duration: track.duration,
-          audioUrl: track.audioUrl,
-          coverUrl: track.coverUrl,
-          playCount: track.playCount,
-          lyrics: track.lyrics,
-          categoryId: track.categoryId,
-          keyboardPlayer: track.keyboardPlayer,
-          percussionPlayer: track.percussionPlayer,
-          drumsPlayer: track.drumsPlayer,
-          soundEngineer: track.soundEngineer,
-        )).toList(growable: false);
-        popularSongs = popularTracks.map((track) => Song(
-          id: track.id,
-          title: track.title,
-          subtitle: track.artist,
-          duration: track.duration,
-          audioUrl: track.audioUrl,
-          coverUrl: track.coverUrl,
-          playCount: track.playCount,
-          lyrics: track.lyrics,
-          categoryId: track.categoryId,
-          keyboardPlayer: track.keyboardPlayer,
-          percussionPlayer: track.percussionPlayer,
-          drumsPlayer: track.drumsPlayer,
-          soundEngineer: track.soundEngineer,
-        )).toList(growable: false);
+        songs = _songsFromTracks(tracks);
+        popularSongs = _songsFromTracks(popularTracks);
         isLoadingCatalog = false;
       });
+      // Popularity is optional; never hold the home screen waiting for it.
+      unawaited(_refreshPopular());
       unawaited(_checkForNewReleaseNotice(tracks));
+
       final savedIds = <String>{};
       for (final track in tracks) {
         final file = await downloadService.downloadedFile(track.id, track.audioUrl);
         if (file != null) savedIds.add(track.id);
       }
       if (mounted) setState(() {
-        downloadedSongIds
-          ..clear()
-          ..addAll(savedIds);
+        downloadedSongIds..clear()..addAll(savedIds);
       });
     } catch (_) {
       if (mounted) setState(() {
-        songs = [];
-        popularSongs = [];
+        if (songs.isEmpty) popularSongs = [];
         isLoadingCatalog = false;
       });
     }
   }
 
-  Future<void> _checkForNewReleaseNotice(List<MusicTrack> tracks) async {
+    Future<void> _checkForNewReleaseNotice(List<MusicTrack> tracks) async {
     if (tracks.isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -1019,6 +1014,13 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
 
   Future<void> _loadHomeVideos() async {
     try {
+      final cached = await _homeVideoService.fetchCachedVideos();
+      if (cached.isNotEmpty && mounted) {
+        setState(() {
+          _homeVideos = cached;
+          _homeVideosLoading = false;
+        });
+      }
       final videos = await _homeVideoService.fetchVideos();
       if (!mounted) return;
       setState(() {
