@@ -108,6 +108,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     );
   }
 
+  // Audio upload supports progress, cancellation, and a copyable saved-file URL.
   Future<void> _addTrack() async {
     final title = TextEditingController();
     final artist = TextEditingController(text: 'میلاد اولیایی');
