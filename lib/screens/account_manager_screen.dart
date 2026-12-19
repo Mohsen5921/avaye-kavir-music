@@ -122,7 +122,9 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     final form = GlobalKey<FormState>();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
         backgroundColor: _managerPanel,
         title: const Text('افزودن آهنگ'),
         content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -193,6 +195,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           FilledButton(onPressed: uploading ? null : () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
         ],
       )),
+      ),
     );
     if (ok == true) {
       if (!form.currentState!.validate() || audioUrl == null || audioUrl!.isEmpty) {
@@ -285,7 +288,9 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     if (!_categories.any((value) => value['id'].toString() == categoryId)) categoryId = null;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
         backgroundColor: _managerPanel,
         title: const Text('ویرایش آهنگ'),
         content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -434,6 +439,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
         ],
       )),
+      ),
     );
     if (ok == true) {
       final imageUrl = image.text.trim();
