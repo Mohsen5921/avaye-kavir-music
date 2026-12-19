@@ -20,6 +20,8 @@ final class Avaye_Kavir_Music_Library {
 
     public function __construct() {
         add_action('init', array($this, 'register_post_type'));
+        add_action('admin_enqueue_scripts', array($this, 'enqueue_track_media')); 
+        add_filter('the_content', array($this, 'append_home_music_catalog'));
         add_action('init', array($this, 'register_video_post_type'));
         add_action('init', array($this, 'register_booking_post_type'));
         add_action('add_meta_boxes', array($this, 'add_meta_boxes'));
@@ -171,6 +173,32 @@ final class Avaye_Kavir_Music_Library {
         );
     }
 
+    public function enqueue_track_media($hook) {
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        if (!$screen || $screen->post_type !== self::POST_TYPE || !in_array($hook, array('post.php', 'post-new.php'), true)) {
+            return;
+        }
+        wp_enqueue_media();
+        wp_add_inline_script('jquery', "
+            jQuery(function($) {
+                $(document).on('click', '#avk_select_audio', function(e) {
+                    e.preventDefault();
+                    var picker = wp.media({
+                        title: 'انتخاب فایل آهنگ',
+                        button: { text: 'استفاده از این آهنگ' },
+                        library: { type: 'audio' },
+                        multiple: false
+                    });
+                    picker.on('select', function() {
+                        var file = picker.state().get('selection').first().toJSON();
+                        $('#avk_audio_url').val(file.url).trigger('change');
+                    });
+                    picker.open();
+                });
+            });
+        ");
+    }
+
     public function render_meta_box($post) {
         wp_nonce_field(self::NONCE_ACTION, self::NONCE_NAME);
         $artist = get_post_meta($post->ID, '_avk_artist', true);
@@ -178,6 +206,10 @@ final class Avaye_Kavir_Music_Library {
         $duration = get_post_meta($post->ID, '_avk_duration', true);
         $audio_url = get_post_meta($post->ID, '_avk_audio_url', true);
         $lyrics = get_post_meta($post->ID, '_avk_lyrics', true);
+        $keyboard = get_post_meta($post->ID, '_avk_keyboard_player', true);
+        $percussion = get_post_meta($post->ID, '_avk_percussion_player', true);
+        $drums = get_post_meta($post->ID, '_avk_drums_player', true);
+        $sound = get_post_meta($post->ID, '_avk_sound_engineer', true);
         ?>
         <p><label for="avk_artist">نام خواننده</label><br>
         <input class="widefat" id="avk_artist" name="avk_artist" type="text" value="<?php echo esc_attr($artist); ?>"></p>
@@ -185,10 +217,20 @@ final class Avaye_Kavir_Music_Library {
         <input class="widefat" id="avk_album" name="avk_album" type="text" value="<?php echo esc_attr($album); ?>"></p>
         <p><label for="avk_duration">مدت آهنگ (مثلاً ۴:۲۸)</label><br>
         <input class="widefat" id="avk_duration" name="avk_duration" type="text" value="<?php echo esc_attr($duration); ?>"></p>
-        <p><label for="avk_audio_url">آدرس مستقیم فایل MP3</label><br>
-        <input class="widefat" id="avk_audio_url" name="avk_audio_url" type="url" value="<?php echo esc_url($audio_url); ?>" placeholder="https://example.com/song.mp3"></p>
+        <p><label for="avk_audio_url">فایل آهنگ (MP3)</label><br>
+        <input class="widefat" id="avk_audio_url" name="avk_audio_url" type="url" value="<?php echo esc_url($audio_url); ?>" placeholder="آدرس فایل MP3">
+        <button type="button" class="button button-secondary" id="avk_select_audio" style="margin-top:8px">انتخاب فایل از کتابخانه رسانه</button></p>
+        <hr>
+        <p><label for="avk_keyboard_player">نوازنده کیبورد</label><br>
+        <input class="widefat" id="avk_keyboard_player" name="avk_keyboard_player" type="text" value="<?php echo esc_attr($keyboard); ?>"></p>
+        <p><label for="avk_percussion_player">نوازنده پرکاشن</label><br>
+        <input class="widefat" id="avk_percussion_player" name="avk_percussion_player" type="text" value="<?php echo esc_attr($percussion); ?>"></p>
+        <p><label for="avk_drums_player">نوازنده ضرب و تمپو</label><br>
+        <input class="widefat" id="avk_drums_player" name="avk_drums_player" type="text" value="<?php echo esc_attr($drums); ?>"></p>
+        <p><label for="avk_sound_engineer">صدابردار و تنظیم صدا</label><br>
+        <input class="widefat" id="avk_sound_engineer" name="avk_sound_engineer" type="text" value="<?php echo esc_attr($sound); ?>"></p>
         <p><label for="avk_lyrics">متن ترانه</label><br><textarea class="widefat" rows="8" id="avk_lyrics" name="avk_lyrics"><?php echo esc_textarea($lyrics); ?></textarea></p>
-        <p class="description">ابتدا فایل آهنگ را از بخش رسانه وردپرس بارگذاری کنید و سپس نشانی فایل را اینجا قرار دهید. تصویر شاخص، کاور آهنگ خواهد بود.</p>
+        <p class="description">می‌توانید فایل را از کتابخانه رسانه انتخاب کنید یا نشانی مستقیم MP3 را دستی وارد کنید. تصویر شاخص، کاور آهنگ خواهد بود.</p>
         <?php
     }
 
@@ -214,10 +256,20 @@ final class Avaye_Kavir_Music_Library {
             update_post_meta($post_id, $meta_key, $value);
         }
 
-        $audio_url = isset($_POST['avk_audio_url']) ? esc_url_raw(wp_unslash($_POST['avk_audio_url'])) : '';
+        $audio_url = isset($_POST['avk_audio_url']) ? esc_url_raw(wp_unslash($_POST['avk_audio_url']), array('http', 'https')) : '';
         update_post_meta($post_id, '_avk_audio_url', $audio_url);
         $lyrics = isset($_POST['avk_lyrics']) ? sanitize_textarea_field(wp_unslash($_POST['avk_lyrics'])) : '';
         update_post_meta($post_id, '_avk_lyrics', $lyrics);
+        $crew_fields = array(
+            '_avk_keyboard_player' => 'avk_keyboard_player',
+            '_avk_percussion_player' => 'avk_percussion_player',
+            '_avk_drums_player' => 'avk_drums_player',
+            '_avk_sound_engineer' => 'avk_sound_engineer',
+        );
+        foreach ($crew_fields as $meta_key => $field) {
+            $value = isset($_POST[$field]) ? sanitize_text_field(wp_unslash($_POST[$field])) : '';
+            update_post_meta($post_id, $meta_key, $value);
+        }
     }
 
     public function register_routes() {
@@ -432,7 +484,7 @@ final class Avaye_Kavir_Music_Library {
         foreach ($query->posts as $post) {
             $item = array('id' => (int) $post->ID, 'title' => get_the_title($post), 'status' => $post->post_status, 'cover_url' => get_the_post_thumbnail_url($post, 'large') ?: null);
             if ($post_type === self::POST_TYPE) {
-                $item += array('artist' => get_post_meta($post->ID, '_avk_artist', true), 'album' => get_post_meta($post->ID, '_avk_album', true), 'duration' => get_post_meta($post->ID, '_avk_duration', true), 'audio_url' => get_post_meta($post->ID, '_avk_audio_url', true), 'lyrics' => get_post_meta($post->ID, '_avk_lyrics', true), 'category_id' => (string) get_post_meta($post->ID, '_avk_category_id', true));
+                $item += array('artist' => get_post_meta($post->ID, '_avk_artist', true), 'album' => get_post_meta($post->ID, '_avk_album', true), 'duration' => get_post_meta($post->ID, '_avk_duration', true), 'audio_url' => get_post_meta($post->ID, '_avk_audio_url', true), 'lyrics' => get_post_meta($post->ID, '_avk_lyrics', true), 'keyboard_player' => get_post_meta($post->ID, '_avk_keyboard_player', true), 'percussion_player' => get_post_meta($post->ID, '_avk_percussion_player', true), 'drums_player' => get_post_meta($post->ID, '_avk_drums_player', true), 'sound_engineer' => get_post_meta($post->ID, '_avk_sound_engineer', true), 'category_id' => (string) get_post_meta($post->ID, '_avk_category_id', true));
             } else {
                 $item += array('description' => get_post_meta($post->ID, '_avk_video_description', true), 'duration' => get_post_meta($post->ID, '_avk_video_duration', true), 'video_url' => get_post_meta($post->ID, '_avk_video_url', true));
             }
@@ -457,6 +509,10 @@ final class Avaye_Kavir_Music_Library {
         update_post_meta($saved, '_avk_duration', sanitize_text_field((string) $request->get_param('duration')));
         update_post_meta($saved, '_avk_audio_url', esc_url_raw((string) $request->get_param('audio_url'), array('http', 'https')));
         update_post_meta($saved, '_avk_lyrics', sanitize_textarea_field((string) $request->get_param('lyrics')));
+        update_post_meta($saved, '_avk_keyboard_player', sanitize_text_field((string) $request->get_param('keyboard_player')));
+        update_post_meta($saved, '_avk_percussion_player', sanitize_text_field((string) $request->get_param('percussion_player')));
+        update_post_meta($saved, '_avk_drums_player', sanitize_text_field((string) $request->get_param('drums_player')));
+        update_post_meta($saved, '_avk_sound_engineer', sanitize_text_field((string) $request->get_param('sound_engineer')));
         update_post_meta($saved, '_avk_category_id', sanitize_text_field((string) $request->get_param('category_id')));
         $featured = absint($request->get_param('featured_media'));
         if ($featured) set_post_thumbnail($saved, $featured);
@@ -654,10 +710,79 @@ final class Avaye_Kavir_Music_Library {
                 'cover_url' => get_the_post_thumbnail_url($post, 'large') ?: null,
                 'play_count' => (int) get_post_meta($post->ID, '_avk_play_count', true),
                 'lyrics' => (string) get_post_meta($post->ID, '_avk_lyrics', true),
+                'keyboard_player' => (string) get_post_meta($post->ID, '_avk_keyboard_player', true),
+                'percussion_player' => (string) get_post_meta($post->ID, '_avk_percussion_player', true),
+                'drums_player' => (string) get_post_meta($post->ID, '_avk_drums_player', true),
+                'sound_engineer' => (string) get_post_meta($post->ID, '_avk_sound_engineer', true),
                 'category_id' => (string) get_post_meta($post->ID, '_avk_category_id', true),
             );
         }
         return rest_ensure_response(array('tracks' => $tracks));
+    }
+
+    /**
+     * Add the published music library to the site's main page.
+     */
+    public function append_home_music_catalog($content) {
+        if (is_admin() || !is_front_page() || !is_main_query() || !in_the_loop()) {
+            return $content;
+        }
+        if (strpos($content, 'avk-home-music-catalog') !== false) {
+            return $content;
+        }
+        $query = new WP_Query(array(
+            'post_type' => self::POST_TYPE,
+            'post_status' => 'publish',
+            'posts_per_page' => 100,
+            'orderby' => 'date',
+            'order' => 'DESC',
+            'no_found_rows' => true,
+        ));
+        if (!$query->have_posts()) {
+            return $content;
+        }
+        ob_start();
+        ?>
+        <section id="avk-home-music-catalog" dir="rtl" style="margin:36px auto;padding:24px 16px;max-width:1100px;background:#111;border:1px solid #8b6a2b;border-radius:16px;color:#f5e7c2">
+            <h2 style="margin:0 0 20px;color:#d7b56d;text-align:center">آهنگ‌های آوای کویر</h2>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+            <?php while ($query->have_posts()) : $query->the_post();
+                $track_id = get_the_ID();
+                $audio_url = get_post_meta($track_id, '_avk_audio_url', true);
+                if (!$audio_url) continue;
+                $artist = get_post_meta($track_id, '_avk_artist', true);
+                $crew = array(
+                    'نوازنده کیبورد' => get_post_meta($track_id, '_avk_keyboard_player', true),
+                    'نوازنده پرکاشن' => get_post_meta($track_id, '_avk_percussion_player', true),
+                    'نوازنده ضرب و تمپو' => get_post_meta($track_id, '_avk_drums_player', true),
+                    'صدابردار و تنظیم صدا' => get_post_meta($track_id, '_avk_sound_engineer', true),
+                );
+                ?>
+                <article style="padding:16px;background:#1b1b1b;border:1px solid #5b4725;border-radius:12px">
+                    <?php if (has_post_thumbnail($track_id)) : ?>
+                        <div style="margin-bottom:12px"><?php echo get_the_post_thumbnail($track_id, 'medium', array('style' => 'width:100%;height:auto;border-radius:9px;display:block')); ?></div>
+                    <?php endif; ?>
+                    <h3 style="margin:0 0 6px;color:#f3d48b;font-size:18px"><?php echo esc_html(get_the_title()); ?></h3>
+                    <?php if ($artist) : ?><p style="margin:0 0 12px;color:#c9c0ad"><?php echo esc_html($artist); ?></p><?php endif; ?>
+                    <audio controls preload="none" style="width:100%;margin:4px 0 10px"><source src="<?php echo esc_url($audio_url); ?>" type="audio/mpeg">مرورگر شما از پخش صوت پشتیبانی نمی‌کند.</audio>
+                    <?php $has_crew = false; foreach ($crew as $crew_name => $crew_value) { if ($crew_value !== '') { $has_crew = true; break; } } ?>
+                    <?php if ($has_crew) : ?>
+                        <details style="margin-top:8px;color:#e8d8b5">
+                            <summary style="cursor:pointer;color:#d7b56d">عوامل و نوازندگان</summary>
+                            <ul style="padding-right:20px;margin:10px 0 0">
+                                <?php foreach ($crew as $crew_name => $crew_value) : if ($crew_value !== '') : ?>
+                                    <li style="margin:5px 0"><?php echo esc_html($crew_name . ': ' . $crew_value); ?></li>
+                                <?php endif; endforeach; ?>
+                            </ul>
+                        </details>
+                    <?php endif; ?>
+                </article>
+            <?php endwhile; ?>
+            </div>
+        </section>
+        <?php
+        wp_reset_postdata();
+        return $content . ob_get_clean();
     }
 
     public function get_catalog($request) {
@@ -686,6 +811,10 @@ final class Avaye_Kavir_Music_Library {
                 'cover_url' => get_the_post_thumbnail_url($post, 'large') ?: null,
                 'play_count' => (int) get_post_meta($post->ID, '_avk_play_count', true),
                 'lyrics' => (string) get_post_meta($post->ID, '_avk_lyrics', true),
+                'keyboard_player' => (string) get_post_meta($post->ID, '_avk_keyboard_player', true),
+                'percussion_player' => (string) get_post_meta($post->ID, '_avk_percussion_player', true),
+                'drums_player' => (string) get_post_meta($post->ID, '_avk_drums_player', true),
+                'sound_engineer' => (string) get_post_meta($post->ID, '_avk_sound_engineer', true),
                 'category_id' => (string) get_post_meta($post->ID, '_avk_category_id', true),
             );
         }
