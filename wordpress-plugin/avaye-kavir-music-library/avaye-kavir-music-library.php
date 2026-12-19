@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Avaye Kavir Music Library
  * Description: Music, video, booking and manager APIs for the Avaye Kavir Android app.
- * Version: 1.3.0
+ * Version: 1.4.0
  * Author: Avaye Kavir
  * Text Domain: avaye-kavir
  */
@@ -179,6 +179,7 @@ final class Avaye_Kavir_Music_Library {
             return;
         }
         wp_enqueue_media();
+        wp_enqueue_script('jquery');
         wp_add_inline_script('jquery', "
             jQuery(function($) {
                 $(document).on('click', '#avk_select_audio', function(e) {
