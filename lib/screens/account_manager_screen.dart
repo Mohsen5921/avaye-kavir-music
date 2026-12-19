@@ -227,7 +227,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           TextButton(onPressed: uploading ? null : () => Navigator.pop(ctx, false), child: const Text('انصراف')),
           FilledButton(onPressed: uploading ? null : () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
         ],
-      )),
+      ))),
     );
     if (ok == true) {
       if (!form.currentState!.validate() || audioUrl == null || audioUrl!.isEmpty) {
@@ -471,7 +471,6 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
         ],
       )),
-      ),
     );
     if (ok == true) {
       final imageUrl = image.text.trim();
