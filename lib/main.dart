@@ -2514,7 +2514,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
               )
             else
               SizedBox(
-                height: 154,
+                height: 285,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: _homeVideos.length < 6 ? _homeVideos.length : 6,
@@ -2532,11 +2532,11 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     onTap: () => setState(() => selectedTab = 2),
     borderRadius: BorderRadius.circular(16),
     child: Container(
-      width: 220,
+      width: 150,
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: gold.withValues(alpha: .22)),
+        border: Border.all(color: gold.withValues(alpha: .28)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -2558,16 +2558,17 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                   child: CircleAvatar(
                     backgroundColor: gold,
                     foregroundColor: Colors.black,
-                    child: Icon(Icons.play_arrow_rounded),
+                    child: Icon(Icons.play_arrow_rounded, size: 27),
                   ),
                 ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Text(video.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+            child: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.4)),
           ),
         ],
       ),
