@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 import '../data/music_video_service.dart';
 
@@ -29,13 +30,27 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
-    final items = await _service.fetchVideos();
-    if (!mounted) return;
-    setState(() {
-      _videos = items;
-      _loading = false;
-    });
+    // First paint from the phone cache; do not hide existing videos behind a spinner.
+    if (_videos.isEmpty) {
+      final cached = await _service.fetchCachedVideos();
+      if (!mounted) return;
+      if (cached.isNotEmpty) {
+        setState(() {
+          _videos = cached;
+          _loading = false;
+        });
+      }
+    }
+    try {
+      final items = await _service.fetchVideos();
+      if (!mounted) return;
+      setState(() {
+        _videos = items;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _download(MusicVideo video) async {
@@ -88,7 +103,7 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
           const Text('پخش آنلاین و ذخیره برای تماشای آفلاین',
               style: TextStyle(color: _muted)),
           const SizedBox(height: 18),
-          if (_loading)
+          if (_loading && _videos.isEmpty)
             const Padding(
               padding: EdgeInsets.all(35),
               child: Center(child: CircularProgressIndicator(color: _gold)),
@@ -122,8 +137,13 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
               fit: StackFit.expand,
               children: [
                 if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
-                  Image.network(video.thumbnailUrl!, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _placeholder())
+                  CachedNetworkImage(
+                    imageUrl: video.thumbnailUrl!,
+                    fit: BoxFit.cover,
+                    fadeInDuration: Duration.zero,
+                    placeholder: (_, __) => _placeholder(),
+                    errorWidget: (_, __, ___) => _placeholder(),
+                  )
                 else
                   _placeholder(),
                 Center(
