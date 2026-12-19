@@ -119,6 +119,7 @@ class WordPressApiService {
     required Uint8List bytes,
     required String fileName,
     void Function(int sentBytes, int totalBytes)? onProgress,
+    void Function(void Function() cancel)? onCancelReady,
   }) async {
     final request = _ProgressMultipartRequest(
       'POST',
@@ -136,10 +137,25 @@ class WordPressApiService {
     );
     request.fields['alt_text'] = fileName;
 
-    final streamed = await _client.send(request).timeout(const Duration(minutes: 3));
-    final response = await http.Response.fromStream(streamed)
-        .timeout(const Duration(minutes: 2));
-    return _decode(response);
+    // Use a dedicated client so this upload can be cancelled without disrupting API calls.
+    final uploadClient = http.Client();
+    var cancelled = false;
+    void cancelUpload() {
+      cancelled = true;
+      uploadClient.close();
+    }
+    onCancelReady?.call(cancelUpload);
+    try {
+      final streamed = await uploadClient.send(request).timeout(const Duration(minutes: 3));
+      final response = await http.Response.fromStream(streamed)
+          .timeout(const Duration(minutes: 2));
+      return _decode(response);
+    } catch (error) {
+      if (cancelled) throw Exception('آپلود توسط کاربر لغو شد.');
+      rethrow;
+    } finally {
+      uploadClient.close();
+    }
   }
 
   Future<Map<String, dynamic>> saveTrack({
