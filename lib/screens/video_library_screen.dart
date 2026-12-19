@@ -131,9 +131,12 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Stack(
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 330),
+              child: AspectRatio(
+                aspectRatio: 9 / 16,
+                child: Stack(
               fit: StackFit.expand,
               children: [
                 if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
@@ -167,7 +170,8 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
                       visualDensity: VisualDensity.compact,
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
           ),
           Padding(
