@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../data/wordpress_api_service.dart';
 
 const _managerGold = Color(0xFFD6AD62);
@@ -88,6 +89,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
   Future<Map<String, dynamic>?> _upload(
     List<String> extensions, {
     void Function(int sentBytes, int totalBytes)? onProgress,
+    void Function(void Function() cancel)? onCancelReady,
   }) async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
@@ -102,12 +104,13 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
       bytes: bytes,
       fileName: file.name,
       onProgress: onProgress,
+      onCancelReady: onCancelReady,
     );
   }
 
   Future<void> _addTrack() async {
     final title = TextEditingController();
-    final artist = TextEditingController(text: 'آوای کویر');
+    final artist = TextEditingController(text: 'میلاد اولیایی');
     final album = TextEditingController();
     final duration = TextEditingController();
     final lyrics = TextEditingController();
@@ -118,6 +121,8 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     String? audioUrl, categoryId;
     int? coverId;
     bool uploading = false;
+    bool uploadCancelled = false;
+    VoidCallback? cancelUpload;
     double uploadProgress = 0;
     final form = GlobalKey<FormState>();
     final ok = await showDialog<bool>(
@@ -128,8 +133,8 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
         backgroundColor: _managerPanel,
         title: const Text('افزودن آهنگ'),
         content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          _input(title, 'نام آهنگ', required: true),
           _input(artist, 'نام خواننده'),
+          _input(title, 'نام آهنگ', required: true),
           _input(album, 'نام آلبوم'),
           _input(duration, 'مدت آهنگ'),
           const SizedBox(height: 8),
@@ -158,30 +163,57 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
               backgroundColor: Colors.white12,
             ),
             const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text(
+            Row(children: [
+              Expanded(child: Text(
                 'در حال آپلود: ${(uploadProgress * 100).round()}٪',
                 style: const TextStyle(color: _managerGold, fontSize: 12),
+              )),
+              TextButton.icon(
+                onPressed: cancelUpload == null ? null : () {
+                  uploadCancelled = true;
+                  cancelUpload?.call();
+                  refresh(() { uploading = false; uploadProgress = 0; cancelUpload = null; });
+                  _message('آپلود لغو شد.');
+                },
+                icon: const Icon(Icons.close, size: 18),
+                label: const Text('لغو آپلود'),
+                style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
               ),
-            ),
+            ]),
           ],
           OutlinedButton.icon(
             onPressed: uploading ? null : () async {
-              refresh(() { uploading = true; uploadProgress = 0; });
+              refresh(() { uploading = true; uploadProgress = 0; uploadCancelled = false; cancelUpload = null; });
               try {
                 final file = await _upload(
                   ['mp3','m4a','aac','wav'],
                   onProgress: (sent, total) {
                     if (ctx.mounted) refresh(() => uploadProgress = total > 0 ? (sent / total).clamp(0.0, 0.99) : 0);
                   },
+                  onCancelReady: (cancel) {
+                    if (ctx.mounted) refresh(() => cancelUpload = cancel);
+                  },
                 );
                 if (file != null) refresh(() { audioUrl = (file['source_url'] ?? '').toString(); uploadProgress = 1; });
-              } catch(e) { if(mounted) _message(e.toString()); }
-              finally { if (ctx.mounted) refresh(() => uploading = false); }
+              } catch(e) { if(mounted && !uploadCancelled) _message(e.toString()); }
+              finally { if (ctx.mounted) refresh(() { uploading = false; cancelUpload = null; }); }
             },
             icon: const Icon(Icons.audio_file), label: Text(audioUrl == null ? 'بارگذاری فایل آهنگ' : 'فایل صوتی انتخاب شد'),
           ),
+          if (audioUrl != null && audioUrl!.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Align(alignment: Alignment.centerRight, child: Text('آدرس فایل ذخیره‌شده', style: TextStyle(color: _managerGold, fontWeight: FontWeight.w600))),
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(border: Border.all(color: _managerGold.withOpacity(.55)), borderRadius: BorderRadius.circular(10)),
+              child: Row(children: [
+                Expanded(child: SelectableText(audioUrl!, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 11, color: Colors.white70))),
+                IconButton(tooltip: 'کپی آدرس', onPressed: () async { await Clipboard.setData(ClipboardData(text: audioUrl!)); if (ctx.mounted) _message('آدرس فایل کپی شد.'); }, icon: const Icon(Icons.copy, color: _managerGold)),
+              ]),
+            ),
+          ],
           OutlinedButton.icon(
             onPressed: uploading ? null : () async {
               try { final file = await _upload(['jpg','jpeg','png','webp']); if (file != null) refresh(() => coverId = int.tryParse(file['id'].toString())); }
