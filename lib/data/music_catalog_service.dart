@@ -14,6 +14,10 @@ class MusicTrack {
   final int playCount;
   final String lyrics;
   final String categoryId;
+  final String keyboardPlayer;
+  final String percussionPlayer;
+  final String drumsPlayer;
+  final String soundEngineer;
 
   const MusicTrack({
     required this.id,
@@ -26,6 +30,10 @@ class MusicTrack {
     this.playCount = 0,
     this.lyrics = '',
     this.categoryId = '',
+    this.keyboardPlayer = '',
+    this.percussionPlayer = '',
+    this.drumsPlayer = '',
+    this.soundEngineer = '',
   });
 
   factory MusicTrack.fromJson(Map<String, dynamic> json) {
@@ -40,6 +48,10 @@ class MusicTrack {
       playCount: int.tryParse((json['play_count'] ?? 0).toString()) ?? 0,
       lyrics: (json['lyrics'] ?? '').toString(),
       categoryId: (json['category_id'] ?? '').toString(),
+      keyboardPlayer: (json['keyboard_player'] ?? '').toString(),
+      percussionPlayer: (json['percussion_player'] ?? '').toString(),
+      drumsPlayer: (json['drums_player'] ?? '').toString(),
+      soundEngineer: (json['sound_engineer'] ?? '').toString(),
     );
   }
 }
