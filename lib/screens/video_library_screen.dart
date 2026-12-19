@@ -229,15 +229,22 @@ class _VideoPlayerPageState extends State<_VideoPlayerPage> {
   late final VideoPlayerController _controller;
   late final Future<void> _initialize;
 
+  String _time(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = value.inHours;
+    return hours > 0 ? '${hours.toString().padLeft(2, '0')}:$minutes:$seconds' : '$minutes:$seconds';
+  }
+
   @override
   void initState() {
     super.initState();
     _controller = widget.localPath != null
         ? VideoPlayerController.file(File(widget.localPath!))
         : VideoPlayerController.networkUrl(Uri.parse(widget.video.videoUrl));
-    _initialize = _controller.initialize().then((_) {
-      _controller.setLooping(false);
-      _controller.play();
+    _initialize = _controller.initialize().then((_) async {
+      await _controller.setLooping(false);
+      await _controller.play();
     });
   }
 
@@ -247,67 +254,136 @@ class _VideoPlayerPageState extends State<_VideoPlayerPage> {
     super.dispose();
   }
 
+  void _togglePlayback() {
+    if (!_controller.value.isInitialized) return;
+    setState(() {
+      if (_controller.value.isPlaying) {
+        _controller.pause();
+      } else {
+        if (_controller.value.position >= _controller.value.duration) {
+          _controller.seekTo(Duration.zero);
+        }
+        _controller.play();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.video.title)),
       backgroundColor: Colors.black,
-      body: Center(
+      body: SafeArea(
         child: FutureBuilder<void>(
           future: _initialize,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              if (snapshot.hasError) return const Text('پخش ویدئو ممکن نیست.');
-              return const CircularProgressIndicator(color: _gold);
-            }
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 430),
-                child: AspectRatio(
-                  aspectRatio: 9 / 16,
-                  child: Container(
-                    color: Colors.black,
-                    child: Stack(
-                      alignment: Alignment.bottomCenter,
-                      children: [
-                        Center(
-                          child: FittedBox(
-                            fit: BoxFit.contain,
-                            child: SizedBox(
-                              width: _controller.value.size.width,
-                              height: _controller.value.size.height,
-                              child: VideoPlayer(_controller),
-                            ),
-                          ),
-                        ),
-                        VideoProgressIndicator(
-                          _controller,
-                          allowScrubbing: true,
-                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-                          colors: const VideoProgressColors(
-                            playedColor: _gold,
-                            bufferedColor: Colors.white38,
-                            backgroundColor: Colors.white24,
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.center,
-                          child: IconButton(
-                            iconSize: 68,
-                            color: _gold,
-                            onPressed: () => setState(() {
-                              _controller.value.isPlaying ? _controller.pause() : _controller.play();
-                            }),
-                            icon: Icon(
-                              _controller.value.isPlaying ? Icons.pause_circle : Icons.play_circle,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+              if (snapshot.hasError) {
+                return Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.error_outline, color: _gold, size: 42),
+                      const SizedBox(height: 12),
+                      const Text('پخش ویدئو ممکن نیست.', style: TextStyle(color: Colors.white)),
+                      const SizedBox(height: 12),
+                      TextButton(onPressed: () => Navigator.pop(context),
+                          child: const Text('بازگشت', style: TextStyle(color: _gold))),
+                    ],
                   ),
-                ),
-              ),
+                );
+              }
+              return const Center(child: CircularProgressIndicator(color: _gold));
+            }
+
+            return ValueListenableBuilder<VideoPlayerValue>(
+              valueListenable: _controller,
+              builder: (context, value, _) {
+                final aspect = value.aspectRatio > 0 ? value.aspectRatio : 9 / 16;
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 4, 14, 12),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.arrow_back, color: _gold),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(widget.video.title,
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: AspectRatio(
+                            aspectRatio: aspect,
+                            child: GestureDetector(
+                              onTap: _togglePlayback,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  VideoPlayer(_controller),
+                                  if (!value.isPlaying)
+                                    Container(
+                                      color: Colors.black26,
+                                      child: Center(
+                                        child: Icon(Icons.play_circle_fill, color: _gold, size: 76),
+                                      ),
+                                    ),
+                                  if (value.isBuffering)
+                                    const Center(child: CircularProgressIndicator(color: _gold)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
+                      child: Column(
+                        children: [
+                          VideoProgressIndicator(
+                            _controller,
+                            allowScrubbing: true,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            colors: const VideoProgressColors(
+                              playedColor: _gold,
+                              bufferedColor: Colors.white38,
+                              backgroundColor: Colors.white24,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Text(_time(value.position),
+                                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                              const Spacer(),
+                              IconButton(
+                                onPressed: _togglePlayback,
+                                iconSize: 38,
+                                color: _gold,
+                                icon: Icon(value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill),
+                              ),
+                              const Spacer(),
+                              Text(_time(value.duration),
+                                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
             );
           },
         ),
