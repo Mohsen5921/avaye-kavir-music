@@ -227,7 +227,6 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           FilledButton(onPressed: uploading ? null : () => Navigator.pop(ctx, true), child: const Text('ذخیره')),
         ],
       )),
-      ),
     );
     if (ok == true) {
       if (!form.currentState!.validate() || audioUrl == null || audioUrl!.isEmpty) {
@@ -361,7 +360,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره تغییرات')),
         ],
-      )),
+      ))),
     );
     if (ok == true && form.currentState!.validate()) {
       await _perform(() => _api.saveTrack(
