@@ -146,9 +146,17 @@ class WordPressApiService {
     String? id, required String title, required String artist,
     required String album, required String duration, required String audioUrl,
     String lyrics = '', int? coverMediaId, String? categoryId,
+    String keyboardPlayer = 'محمد صادق ناجی',
+    String percussionPlayer = 'علی اصغر خاکزاد',
+    String drumsPlayer = 'مهدی توکل',
+    String soundEngineer = 'محسن فتاحی',
   }) => _post(id == null ? 'admin/tracks' : 'admin/tracks/' + id, {
     'title': title, 'artist': artist, 'album': album, 'duration': duration,
     'audio_url': audioUrl, 'lyrics': lyrics, 'category_id': categoryId ?? '',
+    'keyboard_player': keyboardPlayer,
+    'percussion_player': percussionPlayer,
+    'drums_player': drumsPlayer,
+    'sound_engineer': soundEngineer,
     if (coverMediaId != null) 'featured_media': coverMediaId,
   });
 
