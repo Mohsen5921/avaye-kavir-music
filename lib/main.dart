@@ -514,8 +514,6 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         if (confirm == true) await _downloadAndInstallUpdate(apkUrl);
       } else if (latestBuild != null && latestBuild > currentBuild) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('فایل نصب نسخه جدید در دسترس نیست؛ کمی بعد دوباره تلاش کنید.')));
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('برنامه شما به‌روز است.')));
       }
     } catch (_) {
       if (!mounted) return;
@@ -2652,10 +2650,12 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                 width: double.infinity,
                 height: 126,
                 child: song.coverUrl != null && song.coverUrl!.isNotEmpty
-                    ? Image.network(
-                        song.coverUrl!,
+                    ? CachedNetworkImage(
+                        imageUrl: song.coverUrl!,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _homeSongPlaceholder(),
+                        fadeInDuration: Duration.zero,
+                        placeholder: (_, __) => _homeSongPlaceholder(),
+                        errorWidget: (_, __, ___) => _homeSongPlaceholder(),
                       )
                     : _homeSongPlaceholder(),
               ),
