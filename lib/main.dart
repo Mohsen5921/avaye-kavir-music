@@ -951,10 +951,6 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           percussionPlayer: track.percussionPlayer,
           drumsPlayer: track.drumsPlayer,
           soundEngineer: track.soundEngineer,
-          keyboardPlayer: track.keyboardPlayer,
-          percussionPlayer: track.percussionPlayer,
-          drumsPlayer: track.drumsPlayer,
-          soundEngineer: track.soundEngineer,
         )).toList(growable: false);
         popularSongs = popularTracks.map((track) => Song(
           id: track.id,
@@ -966,6 +962,10 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           playCount: track.playCount,
           lyrics: track.lyrics,
           categoryId: track.categoryId,
+          keyboardPlayer: track.keyboardPlayer,
+          percussionPlayer: track.percussionPlayer,
+          drumsPlayer: track.drumsPlayer,
+          soundEngineer: track.soundEngineer,
         )).toList(growable: false);
         isLoadingCatalog = false;
       });
