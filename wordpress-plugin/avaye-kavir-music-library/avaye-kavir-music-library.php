@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Avaye Kavir Music Library
  * Description: Music, video, booking and manager APIs for the Avaye Kavir Android app.
- * Version: 1.4.0
+ * Version: 1.4.1
  * Author: Avaye Kavir
  * Text Domain: avaye-kavir
  */
@@ -207,10 +207,17 @@ final class Avaye_Kavir_Music_Library {
         $duration = get_post_meta($post->ID, '_avk_duration', true);
         $audio_url = get_post_meta($post->ID, '_avk_audio_url', true);
         $lyrics = get_post_meta($post->ID, '_avk_lyrics', true);
+        $is_new_track = ($post->post_status === 'auto-draft');
         $keyboard = get_post_meta($post->ID, '_avk_keyboard_player', true);
         $percussion = get_post_meta($post->ID, '_avk_percussion_player', true);
         $drums = get_post_meta($post->ID, '_avk_drums_player', true);
         $sound = get_post_meta($post->ID, '_avk_sound_engineer', true);
+        if ($is_new_track) {
+            $keyboard = $keyboard !== '' ? $keyboard : 'محمد صادق ناجی';
+            $percussion = $percussion !== '' ? $percussion : 'علی اصغر خاکزاد';
+            $drums = $drums !== '' ? $drums : 'مهدی توکل';
+            $sound = $sound !== '' ? $sound : 'محسن فتاحی';
+        }
         ?>
         <p><label for="avk_artist">نام خواننده</label><br>
         <input class="widefat" id="avk_artist" name="avk_artist" type="text" value="<?php echo esc_attr($artist); ?>"></p>
