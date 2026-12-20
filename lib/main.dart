@@ -1545,6 +1545,8 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                           onTap: () => _showLyrics(currentSong),
                         ),
                       ],
+                      const SizedBox(height: 18),
+                      _TrackCommentsSection(song: currentSong),
                     ],
                   ),
                 ],
@@ -3402,6 +3404,260 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     ),
   );
 
+}
+
+class _TrackCommentsSection extends StatefulWidget {
+  const _TrackCommentsSection({required this.song});
+
+  final Song song;
+
+  @override
+  State<_TrackCommentsSection> createState() => _TrackCommentsSectionState();
+}
+
+class _TrackCommentsSectionState extends State<_TrackCommentsSection> {
+  static const String _endpoint = 'https://avakv.ir/wp-json/avaye-kavir/v1/comments';
+  final TextEditingController _controller = TextEditingController();
+  List<Map<String, dynamic>> _comments = [];
+  bool _loading = true;
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadComments();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TrackCommentsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.song.id != widget.song.id) _loadComments();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadComments() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final trackId = int.tryParse(widget.song.id);
+      if (trackId == null) throw Exception('شناسه آهنگ معتبر نیست.');
+      final response = await http.get(
+        Uri.parse(_endpoint).replace(queryParameters: {'track_id': '$trackId'}),
+        headers: const {'Accept': 'application/json'},
+      ).timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (response.statusCode != 200) {
+        final message = decoded is Map ? (decoded['message'] ?? '').toString() : '';
+        throw Exception(message.isNotEmpty ? message : 'دریافت نظرها انجام نشد.');
+      }
+      final items = decoded is Map && decoded['comments'] is List
+          ? decoded['comments'] as List
+          : const [];
+      if (!mounted) return;
+      setState(() {
+        _comments = items.whereType<Map>().map((item) =>
+          Map<String, dynamic>.from(item)).toList(growable: false);
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  Future<void> _submitComment() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('برای ثبت نظر ابتدا از بخش حساب کاربری وارد شوید.')),
+      );
+      return;
+    }
+    final comment = _controller.text.trim();
+    if (comment.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لطفاً متن نظر را بنویسید.')),
+      );
+      return;
+    }
+    final trackId = int.tryParse(widget.song.id);
+    if (trackId == null) return;
+
+    setState(() => _sending = true);
+    try {
+      final token = await user.getIdToken();
+      if (token == null || token.isEmpty) throw Exception('اعتبار ورود دریافت نشد؛ دوباره وارد حساب شوید.');
+      final response = await http.post(
+        Uri.parse(_endpoint),
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json; charset=utf-8',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({'track_id': trackId, 'comment': comment}),
+      ).timeout(const Duration(seconds: 20));
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final message = decoded is Map ? (decoded['message'] ?? '').toString() : '';
+        throw Exception(message.isNotEmpty ? message : 'ثبت نظر انجام نشد.');
+      }
+      _controller.clear();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('نظر شما ثبت شد و پس از تأیید مدیر نمایش داده می‌شود.'),
+          duration: Duration(seconds: 4),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _openCommentForm() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('برای ثبت نظر ابتدا از بخش حساب کاربری وارد شوید.')),
+      );
+      return;
+    }
+    _controller.clear();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: const Color(0xFF201A12),
+          title: const Text('نظر شما درباره این آهنگ', style: TextStyle(color: gold)),
+          content: TextField(
+            controller: _controller,
+            autofocus: true,
+            minLines: 3,
+            maxLines: 6,
+            maxLength: 1000,
+            textDirection: TextDirection.rtl,
+            decoration: InputDecoration(
+              hintText: 'متن نظر خود را بنویسید...',
+              filled: true,
+              fillColor: const Color(0xFF15120D),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('انصراف'),
+            ),
+            FilledButton.icon(
+              onPressed: _sending ? null : () async {
+                Navigator.pop(dialogContext);
+                await _submitComment();
+              },
+              icon: const Icon(Icons.send_rounded, size: 18),
+              label: const Text('ارسال نظر'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: const Color(0xFF17130D),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: gold.withValues(alpha: .42)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.rate_review_outlined, color: gold, size: 21),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text('نظر کاربران', style: TextStyle(
+                  color: gold, fontWeight: FontWeight.bold, fontSize: 15)),
+              ),
+              IconButton(
+                tooltip: 'بارگذاری دوباره نظرها',
+                onPressed: _loading ? null : _loadComments,
+                icon: const Icon(Icons.refresh_rounded, color: gold, size: 21),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          SizedBox(
+            height: 42,
+            child: OutlinedButton.icon(
+              onPressed: _sending ? null : _openCommentForm,
+              icon: const Icon(Icons.edit_note_rounded, size: 20),
+              label: const Text('ثبت نظر درباره این آهنگ'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_loading)
+            const Center(child: Padding(
+              padding: EdgeInsets.all(12),
+              child: CircularProgressIndicator(color: gold, strokeWidth: 2),
+            ))
+          else if (_error != null)
+            Row(
+              children: [
+                const Icon(Icons.info_outline, color: muted, size: 17),
+                const SizedBox(width: 7),
+                Expanded(child: Text(_error!, style: const TextStyle(color: muted, fontSize: 12))),
+              ],
+            )
+          else if (_comments.isEmpty)
+            const Text('هنوز نظری برای این آهنگ منتشر نشده است.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: muted, fontSize: 12, height: 1.8))
+          else
+            ..._comments.map((item) => Container(
+              margin: const EdgeInsets.only(top: 9),
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: const Color(0xFF211B12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: gold.withValues(alpha: .16)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text((item['name'] ?? 'کاربر آوای کویر').toString(),
+                    style: const TextStyle(color: gold, fontWeight: FontWeight.w600, fontSize: 12)),
+                  const SizedBox(height: 6),
+                  Text((item['comment'] ?? '').toString(),
+                    style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.8)),
+                ],
+              ),
+            )),
+        ],
+      ),
+    );
+  }
 }
 
 class Song {
