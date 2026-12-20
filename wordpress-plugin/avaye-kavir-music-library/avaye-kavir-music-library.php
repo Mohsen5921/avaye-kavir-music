@@ -20,6 +20,7 @@ final class Avaye_Kavir_Music_Library {
 
     public function __construct() {
         add_action('init', array($this, 'register_post_type'));
+        add_action('init', array($this, 'register_comment_post_type'));
         add_action('admin_enqueue_scripts', array($this, 'enqueue_track_media')); 
         add_filter('the_content', array($this, 'append_home_music_catalog'));
         add_action('init', array($this, 'register_video_post_type'));
@@ -281,6 +282,20 @@ final class Avaye_Kavir_Music_Library {
     }
 
     public function register_routes() {
+        register_rest_route('avaye-kavir/v1', '/comments', array(
+            array('methods' => WP_REST_Server::READABLE, 'callback' => array($this, 'get_track_comments'), 'permission_callback' => '__return_true'),
+            array('methods' => 'POST', 'callback' => array($this, 'submit_track_comment'), 'permission_callback' => '__return_true'),
+        ));
+        register_rest_route('avaye-kavir/v1', '/admin/comments', array(
+            'methods' => WP_REST_Server::READABLE,
+            'callback' => array($this, 'admin_list_comments'),
+            'permission_callback' => array($this, 'admin_permission'),
+        ));
+        register_rest_route('avaye-kavir/v1', '/admin/comments/(?P<id>\\d+)', array(
+            'methods' => 'POST',
+            'callback' => array($this, 'admin_update_comment'),
+            'permission_callback' => array($this, 'admin_permission'),
+        ));
         register_rest_route('avaye-kavir/v1', '/tracks/(?P<id>\\d+)/play', array(
             'methods' => 'POST',
             'callback' => array($this, 'record_play'),
@@ -829,6 +844,165 @@ final class Avaye_Kavir_Music_Library {
 
         return rest_ensure_response(array('tracks' => $tracks));
     }
+    /**
+     * Comments are stored as pending WordPress posts. Only administrators can publish them.
+     */
+    public function register_comment_post_type() {
+        register_post_type('avk_comment', array(
+            'labels' => array(
+                'name' => 'نظرات آهنگ‌ها',
+                'singular_name' => 'نظر آهنگ',
+                'menu_name' => 'نظرات آهنگ‌ها',
+                'edit_item' => 'بررسی نظر',
+            ),
+            'public' => false,
+            'show_ui' => true,
+            'show_in_menu' => true,
+            'show_in_rest' => false,
+            'supports' => array('title', 'editor'),
+            'capability_type' => 'post',
+            'map_meta_cap' => true,
+        ));
+    }
+
+    private function verify_firebase_comment_user($request) {
+        $authorization = (string) $request->get_header('authorization');
+        if (!preg_match('/^Bearer\\s+(.+)$/i', $authorization, $matches)) {
+            return new WP_Error('avk_comment_auth', 'برای ثبت نظر ابتدا وارد حساب کاربری شوید.', array('status' => 401));
+        }
+        $id_token = trim($matches[1]);
+        if ($id_token === '' || strlen($id_token) > 5000) {
+            return new WP_Error('avk_comment_auth', 'نشست کاربری معتبر نیست.', array('status' => 401));
+        }
+        $response = wp_remote_post(
+            'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyCS6aRJyCjHNHbiESUPsA_fm_ZcwYWLbB8',
+            array(
+                'timeout' => 15,
+                'headers' => array('Content-Type' => 'application/json'),
+                'body' => wp_json_encode(array('idToken' => $id_token)),
+            )
+        );
+        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
+            return new WP_Error('avk_comment_auth', 'ورود شما منقضی شده است؛ دوباره وارد حساب شوید.', array('status' => 401));
+        }
+        $body = json_decode(wp_remote_retrieve_body($response), true);
+        $user = is_array($body) && !empty($body['users'][0]) ? $body['users'][0] : null;
+        if (!$user || empty($user['localId'])) {
+            return new WP_Error('avk_comment_auth', 'حساب کاربری تأیید نشد.', array('status' => 401));
+        }
+        return array(
+            'uid' => sanitize_text_field((string) $user['localId']),
+            'name' => sanitize_text_field((string) ($user['displayName'] ?? 'کاربر آوای کویر')),
+        );
+    }
+
+    public function submit_track_comment($request) {
+        $user = $this->verify_firebase_comment_user($request);
+        if (is_wp_error($user)) return $user;
+
+        $track_id = absint($request->get_param('track_id'));
+        $comment = trim((string) $request->get_param('comment'));
+        if (!$track_id || get_post_type($track_id) !== self::POST_TYPE || get_post_status($track_id) !== 'publish') {
+            return new WP_Error('avk_comment_track', 'آهنگ موردنظر پیدا نشد.', array('status' => 404));
+        }
+        if ($comment === '' || mb_strlen($comment, 'UTF-8') > 1000) {
+            return new WP_Error('avk_comment_length', 'متن نظر باید بین ۱ تا ۱۰۰۰ نویسه باشد.', array('status' => 400));
+        }
+
+        $rate_key = 'avk_comment_rate_' . md5($user['uid']);
+        if (get_transient($rate_key)) {
+            return new WP_Error('avk_comment_rate', 'لطفاً کمی صبر کنید و دوباره نظر بفرستید.', array('status' => 429));
+        }
+        set_transient($rate_key, 1, 8);
+
+        $comment_id = wp_insert_post(array(
+            'post_type' => 'avk_comment',
+            'post_status' => 'pending',
+            'post_title' => 'نظر برای ' . get_the_title($track_id),
+            'post_content' => sanitize_textarea_field($comment),
+        ), true);
+        if (is_wp_error($comment_id)) return $comment_id;
+
+        update_post_meta($comment_id, '_avk_comment_track_id', $track_id);
+        update_post_meta($comment_id, '_avk_comment_uid', $user['uid']);
+        update_post_meta($comment_id, '_avk_comment_author', $user['name'] ?: 'کاربر آوای کویر');
+
+        return rest_ensure_response(array(
+            'success' => true,
+            'status' => 'pending',
+            'message' => 'نظر شما ثبت شد و پس از تأیید مدیر نمایش داده می‌شود.',
+        ));
+    }
+
+    public function get_track_comments($request) {
+        $track_id = absint($request->get_param('track_id'));
+        if (!$track_id || get_post_type($track_id) !== self::POST_TYPE) {
+            return new WP_Error('avk_comment_track', 'آهنگ موردنظر پیدا نشد.', array('status' => 404));
+        }
+        $query = new WP_Query(array(
+            'post_type' => 'avk_comment',
+            'post_status' => 'publish',
+            'posts_per_page' => 100,
+            'orderby' => 'date',
+            'order' => 'ASC',
+            'meta_query' => array(array('key' => '_avk_comment_track_id', 'value' => $track_id, 'compare' => '=')),
+            'no_found_rows' => true,
+        ));
+        $comments = array();
+        foreach ($query->posts as $post) {
+            $comments[] = array(
+                'id' => (int) $post->ID,
+                'name' => (string) get_post_meta($post->ID, '_avk_comment_author', true),
+                'comment' => (string) $post->post_content,
+                'date' => get_post_time('c', true, $post),
+            );
+        }
+        return rest_ensure_response(array('comments' => $comments));
+    }
+
+    public function admin_list_comments($request) {
+        $query = new WP_Query(array(
+            'post_type' => 'avk_comment',
+            'post_status' => array('pending', 'publish'),
+            'posts_per_page' => 100,
+            'orderby' => 'date',
+            'order' => 'DESC',
+            'no_found_rows' => true,
+        ));
+        $items = array();
+        foreach ($query->posts as $post) {
+            $track_id = (int) get_post_meta($post->ID, '_avk_comment_track_id', true);
+            $items[] = array(
+                'id' => (int) $post->ID,
+                'track_id' => $track_id,
+                'track_title' => get_the_title($track_id),
+                'name' => (string) get_post_meta($post->ID, '_avk_comment_author', true),
+                'comment' => (string) $post->post_content,
+                'status' => $post->post_status,
+                'date' => get_post_time('c', true, $post),
+            );
+        }
+        return rest_ensure_response(array('items' => $items));
+    }
+
+    public function admin_update_comment($request) {
+        $comment_id = absint($request['id']);
+        $post = get_post($comment_id);
+        if (!$post || $post->post_type !== 'avk_comment') {
+            return new WP_Error('avk_comment_not_found', 'نظر پیدا نشد.', array('status' => 404));
+        }
+        $action = sanitize_key((string) $request->get_param('action'));
+        if ($action === 'approve') {
+            wp_update_post(array('ID' => $comment_id, 'post_status' => 'publish'));
+            return rest_ensure_response(array('success' => true, 'status' => 'publish'));
+        }
+        if ($action === 'delete') {
+            wp_delete_post($comment_id, true);
+            return rest_ensure_response(array('success' => true, 'deleted' => true));
+        }
+        return new WP_Error('avk_comment_action', 'عملیات نامعتبر است.', array('status' => 400));
+    }
+
 }
 
 new Avaye_Kavir_Music_Library();
