@@ -30,6 +30,8 @@ final class Avaye_Kavir_Music_Library {
         add_action('add_meta_boxes', array($this, 'add_video_meta_boxes'));
         add_action('save_post_' . self::VIDEO_POST_TYPE, array($this, 'save_video'), 10, 2);
         add_action('rest_api_init', array($this, 'register_routes'));
+        add_action('admin_menu', array($this, 'register_farazsms_settings_page'));
+        add_action('admin_init', array($this, 'register_farazsms_settings'));
         add_action('transition_post_status', array($this, 'notify_new_track'), 10, 3);
     }
 
@@ -135,6 +137,74 @@ final class Avaye_Kavir_Music_Library {
         if (is_wp_error($response) || wp_remote_retrieve_response_code($response) < 200 || wp_remote_retrieve_response_code($response) >= 300) {
             error_log('Avaye Kavir FCM: notification delivery failed.');
         }
+    }
+
+
+    /**
+     * Faraz SMS credentials are stored server-side in WordPress options.
+     * The API key is never exposed to the Android application or public REST responses.
+     */
+    public function register_farazsms_settings_page() {
+        add_options_page(
+            'تنظیمات پیامک آوای کویر',
+            'پیامک آوای کویر',
+            'manage_options',
+            'avk-farazsms',
+            array($this, 'render_farazsms_settings_page')
+        );
+    }
+
+    public function register_farazsms_settings() {
+        register_setting('avk_farazsms_group', 'avk_farazsms_settings', array(
+            'type' => 'array',
+            'sanitize_callback' => array($this, 'sanitize_farazsms_settings'),
+            'default' => array(),
+        ));
+    }
+
+    public function sanitize_farazsms_settings($input) {
+        $old = get_option('avk_farazsms_settings', array());
+        if (!is_array($old)) $old = array();
+        $input = is_array($input) ? $input : array();
+        $api_key = isset($input['api_key']) ? trim(sanitize_text_field($input['api_key'])) : '';
+        return array(
+            'api_key' => $api_key !== '' ? $api_key : (string) ($old['api_key'] ?? ''),
+            'pattern_code' => sanitize_text_field((string) ($input['pattern_code'] ?? ($old['pattern_code'] ?? 'obTvRPSFbQ'))),
+            'line_number' => sanitize_text_field((string) ($input['line_number'] ?? ($old['line_number'] ?? '90008361'))),
+        );
+    }
+
+    public function render_farazsms_settings_page() {
+        if (!current_user_can('manage_options')) return;
+        $settings = get_option('avk_farazsms_settings', array());
+        if (!is_array($settings)) $settings = array();
+        ?>
+        <div class="wrap" dir="rtl">
+            <h1>تنظیمات پیامک آوای کویر</h1>
+            <p>اطلاعات فراز اس‌ام‌اس فقط روی سرور ذخیره می‌شود و در اپلیکیشن نمایش داده نمی‌شود.</p>
+            <form method="post" action="options.php">
+                <?php settings_fields('avk_farazsms_group'); ?>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="avk_farazsms_api_key">کلید API فراز اس‌ام‌اس</label></th>
+                        <td>
+                            <input type="password" id="avk_farazsms_api_key" name="avk_farazsms_settings[api_key]" class="regular-text" autocomplete="new-password" value="" />
+                            <p class="description"><?php echo !empty($settings['api_key']) ? 'کلید قبلاً ذخیره شده است؛ برای حفظ آن این کادر را خالی بگذارید.' : 'کلید API ساخته‌شده در پنل فراز اس‌ام‌اس را وارد کنید.'; ?></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="avk_farazsms_pattern_code">کد پترن</label></th>
+                        <td><input type="text" id="avk_farazsms_pattern_code" name="avk_farazsms_settings[pattern_code]" class="regular-text" value="<?php echo esc_attr($settings['pattern_code'] ?? 'obTvRPSFbQ'); ?>" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="avk_farazsms_line_number">خط ارسال</label></th>
+                        <td><input type="text" id="avk_farazsms_line_number" name="avk_farazsms_settings[line_number]" class="regular-text" value="<?php echo esc_attr($settings['line_number'] ?? '90008361'); ?>" /></td>
+                    </tr>
+                </table>
+                <?php submit_button('ذخیره تنظیمات پیامک'); ?>
+            </form>
+        </div>
+        <?php
     }
 
     public function register_post_type() {
