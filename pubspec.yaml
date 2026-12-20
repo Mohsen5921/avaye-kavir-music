@@ -39,6 +39,7 @@ flutter:
   assets:
     - assets/images/avaye_kavir_logo.jpg
     - assets/images/avaye_kavir_bronze_gold_background.svg
+    - assets/images/avaye_kavir_gold_title.png
 
 flutter_launcher_icons:
   android: true
