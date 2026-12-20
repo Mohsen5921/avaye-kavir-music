@@ -32,6 +32,7 @@ final class Avaye_Kavir_Music_Library {
         add_action('rest_api_init', array($this, 'register_routes'));
         add_action('admin_menu', array($this, 'register_farazsms_settings_page'));
         add_action('admin_init', array($this, 'register_farazsms_settings'));
+        add_action('admin_post_avk_farazsms_test', array($this, 'handle_farazsms_test_send'));
         add_action('transition_post_status', array($this, 'notify_new_track'), 10, 3);
     }
 
@@ -203,8 +204,59 @@ final class Avaye_Kavir_Music_Library {
                 </table>
                 <?php submit_button('ذخیره تنظیمات پیامک'); ?>
             </form>
+            <?php
+            if (isset($_GET['avk_sms_test'])) {
+                $state = sanitize_key(wp_unslash($_GET['avk_sms_test']));
+                $messages = array(
+                    'sent' => 'درخواست پیامک آزمایشی به فراز اس‌ام‌اس ارسال شد؛ دریافت پیامک را بررسی کنید.',
+                    'invalid' => 'تنظیمات یا شماره موبایل معتبر نیست.',
+                    'connection_error' => 'ارتباط با سرویس فراز اس‌ام‌اس برقرار نشد.',
+                    'failed' => 'ارسال پذیرفته نشد؛ کد پترن و نام متغیر را بررسی کنید.',
+                );
+                if (isset($messages[$state])) echo '<div class="notice notice-' . ($state === 'sent' ? 'success' : 'error') . '"><p>' . esc_html($messages[$state]) . '</p></div>';
+            }
+            ?>
+            <hr /><h2>ارسال پیامک آزمایشی</h2>
+            <p>پس از ذخیره تنظیمات، شماره موبایل خود را وارد کنید. مقدار آزمایشی متغیر code برابر ۱۲۳۴ است.</p>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <input type="hidden" name="action" value="avk_farazsms_test" />
+                <?php wp_nonce_field('avk_farazsms_test_send'); ?>
+                <input type="tel" name="test_phone" class="regular-text" placeholder="09123456789" dir="ltr" required pattern="09[0-9]{9}" />
+                <?php submit_button('ارسال پیامک آزمایشی', 'secondary', 'submit', false); ?>
+            </form>
+            </form>
         </div>
         <?php
+    }
+
+
+    public function handle_farazsms_test_send() {
+        if (!current_user_can('manage_options')) wp_die('دسترسی غیرمجاز');
+        check_admin_referer('avk_farazsms_test_send');
+        $settings = get_option('avk_farazsms_settings', array());
+        $phone = isset($_POST['test_phone']) ? preg_replace('/[^0-9]/', '', wp_unslash($_POST['test_phone'])) : '';
+        $redirect = admin_url('options-general.php?page=avk-farazsms');
+        if (empty($settings['api_key']) || empty($settings['pattern_code']) || empty($settings['line_number']) || !preg_match('/^09[0-9]{9}$/', $phone)) {
+            wp_safe_redirect(add_query_arg('avk_sms_test', 'invalid', $redirect)); exit;
+        }
+        $response = wp_remote_post('https://api.iranpayamak.com/ws/v1/sms/pattern', array(
+            'timeout' => 20,
+            'headers' => array('Accept' => 'application/json', 'Api-Key' => $settings['api_key'], 'Content-Type' => 'application/json'),
+            'body' => wp_json_encode(array(
+                'code' => $settings['pattern_code'],
+                'attributes' => array('code' => '1234'),
+                'recipient' => $phone,
+                'line_number' => $settings['line_number'],
+                'number_format' => 'english',
+            )),
+        ));
+        if (is_wp_error($response)) {
+            wp_safe_redirect(add_query_arg('avk_sms_test', 'connection_error', $redirect)); exit;
+        }
+        $status = (int) wp_remote_retrieve_response_code($response);
+        $body = json_decode(wp_remote_retrieve_body($response), true);
+        $ok = $status >= 200 && $status < 300 && is_array($body) && (($body['status'] ?? '') === 'success');
+        wp_safe_redirect(add_query_arg('avk_sms_test', $ok ? 'sent' : 'failed', $redirect)); exit;
     }
 
     public function register_post_type() {
