@@ -2453,59 +2453,6 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(17, 14, 17, 128),
           children: [
-            // Luxury editorial-style brand header
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                gradient: const LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  colors: [Color(0xFF49351D), Color(0xFF21180E), Color(0xFF100D09)],
-                ),
-                border: Border.all(color: const Color(0xFFD8B66D).withValues(alpha: .72), width: 1.1),
-                boxShadow: [BoxShadow(color: gold.withValues(alpha: .14), blurRadius: 22, offset: const Offset(0, 7))],
-              ),
-              child: Row(
-                textDirection: TextDirection.rtl,
-                children: [
-                  Container(
-                    width: 68,
-                    height: 68,
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFFFD978), width: 1.3),
-                      boxShadow: [BoxShadow(color: gold.withValues(alpha: .22), blurRadius: 15)],
-                    ),
-                    child: ClipOval(child: Image.asset('assets/images/avaye_kavir_logo.jpg', fit: BoxFit.cover)),
-                  ),
-                  const SizedBox(width: 13),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('آوای کویر', style: TextStyle(color: Color(0xFFFFD978), fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: .4)),
-                        SizedBox(height: 5),
-                        Text('موسیقی برای لحظه‌های ماندگار', style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.5)),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 39,
-                    height: 39,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withValues(alpha: .35), border: Border.all(color: gold.withValues(alpha: .5))),
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      tooltip: 'جستجوی آهنگ‌ها',
-                      onPressed: () => setState(() => selectedTab = 1),
-                      icon: const Icon(Icons.search_rounded, color: Color(0xFFFFD978), size: 21),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 17),
             if (homeBanners.isNotEmpty) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(22),
