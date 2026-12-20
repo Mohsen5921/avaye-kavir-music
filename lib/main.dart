@@ -2058,13 +2058,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           backgroundColor: const Color(0xFF171717),
           foregroundColor: gold,
           elevation: 0,
-          title: Row(
-            children: [
-              Image.asset('assets/images/avaye_kavir_logo.jpg', width: 42, height: 42, fit: BoxFit.contain),
-              SizedBox(width: 9),
-              Text('آوای کویر', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-            ],
-          ),
+          title: const SizedBox.shrink(),
           actions: [
             IconButton(
               tooltip: 'فعال‌سازی اعلان‌ها',
@@ -2453,6 +2447,18 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(17, 14, 17, 128),
           children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Center(
+                child: Image.asset(
+                  'assets/images/avaye_kavir_gold_title.png',
+                  height: 104,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
             if (homeBanners.isNotEmpty) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(22),
