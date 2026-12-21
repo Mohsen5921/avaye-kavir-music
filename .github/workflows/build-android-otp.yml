@@ -92,6 +92,38 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Set Android plugin compileSdk to 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path.home() / '.pub-cache' / 'hosted'
+          changed = []
+          for gradle in root.rglob('android/build.gradle*'):
+              if gradle.suffix not in ('.gradle', '.kts'):
+                  continue
+              text = gradle.read_text()
+              updated, n = re.subn(
+                  r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)(?:flutter\.compileSdkVersion|[0-9]+)(\s*)        run: flutter build apk --debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: avaye-kavir-otp-test-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+,
+                  r'\g<1>36\g<2>', text
+              )
+              if n:
+                  gradle.write_text(updated)
+                  changed.append(str(gradle))
+          print(f'Updated compileSdk to 36 in {len(changed)} plugin Gradle files')
+          for path in changed:
+              print(path)
+          PY
+
       - name: Build test APK
         run: flutter build apk --debug
 
