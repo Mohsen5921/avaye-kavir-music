@@ -800,7 +800,17 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     });
   }
 
+  bool _requireUserLogin(String feature) {
+    if (UserAuthService.instance.currentUser != null) return true;
+    setState(() => selectedTab = 4);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('برای استفاده از $feature ابتدا وارد حساب شوید یا ثبت‌نام کنید.')),
+    );
+    return false;
+  }
+
   Future<void> _toggleFavorite(Song song) async {
+    if (!_requireUserLogin('علاقه‌مندی‌ها')) return;
     final wasFavorite = favoriteSongIds.contains(song.id);
     setState(() {
       if (wasFavorite) {
@@ -2445,6 +2455,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       trailing: Icon(Icons.chevron_left_rounded, color: selectedTab == index ? const Color(0xFFFFE3A0) : const Color(0xFF80663D), size: 20),
       onTap: () {
         Navigator.of(context).pop();
+        if (index == 3 && !_requireUserLogin('رزرو مراسم')) return;
         setState(() => selectedTab = index);
       },
     ),
@@ -3100,6 +3111,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
               selected: showHistoryOnly,
               selectedColor: gold.withValues(alpha: .22),
               onSelected: (_) {
+                if (!_requireUserLogin('تاریخچه پخش')) return;
                 setState(() { showHistoryOnly = true; showFavoritesOnly = false; showPlaylistsOnly = false; });
                 _loadPlayHistory();
               },
@@ -3115,7 +3127,10 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
               label: const Text('علاقه‌مندی‌ها'),
               selected: showFavoritesOnly,
               selectedColor: gold.withValues(alpha: .22),
-              onSelected: (_) => setState(() { showFavoritesOnly = true; showHistoryOnly = false; showPlaylistsOnly = false; }),
+              onSelected: (_) {
+                if (!_requireUserLogin('علاقه‌مندی‌ها')) return;
+                setState(() { showFavoritesOnly = true; showHistoryOnly = false; showPlaylistsOnly = false; });
+              },
             ),
           ],
         ),
