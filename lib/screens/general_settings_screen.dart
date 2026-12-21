@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import '../data/user_auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -121,7 +120,7 @@ class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final signedIn = FirebaseAuth.instance.currentUser != null;
+    final signedIn = UserAuthService.instance.currentUser != null;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: ListView(

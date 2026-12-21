@@ -1,0 +1,104 @@
+name: Build Android APK (OTP test)
+
+on:
+  push:
+    branches:
+      - feature/mobile-otp-faraz
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files
+        run: flutter create --platforms=android --org ir.avakv --project-name avaye_kavir .
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Configure Android SDK and desugaring
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          app_candidates = [Path('android/app/build.gradle.kts'), Path('android/app/build.gradle')]
+          app = next((p for p in app_candidates if p.exists()), None)
+          if app is None:
+              raise SystemExit('Android app Gradle file not found')
+          text = app.read_text()
+          if app.suffix == '.kts':
+              text, n = re.subn(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 36', text, count=1)
+          else:
+              text, n = re.subn(r'compileSdk(?:Version)?\s+\d+', 'compileSdkVersion 36', text, count=1)
+          if n != 1:
+              raise SystemExit('Could not set app compileSdk to 36')
+
+          if app.suffix == '.kts':
+              text, n = re.subn(r'(compileOptions\s*\{)', r'\1\n        isCoreLibraryDesugaringEnabled = true', text, count=1)
+              if n != 1:
+                  raise SystemExit('Could not find app compileOptions block')
+              dep = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
+              if dep not in text:
+                  if re.search(r'dependencies\s*\{', text):
+                      text = re.sub(r'(dependencies\s*\{)', r'\1\n    ' + dep, text, count=1)
+                  else:
+                      text += '\ndependencies {\n    ' + dep + '\n}\n'
+          else:
+              text, n = re.subn(r'(compileOptions\s*\{)', r'\1\n        coreLibraryDesugaringEnabled true', text, count=1)
+              if n != 1:
+                  raise SystemExit('Could not find app compileOptions block')
+              dep = "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+              if dep not in text:
+                  if re.search(r'dependencies\s*\{', text):
+                      text = re.sub(r'(dependencies\s*\{)', r'\1\n    ' + dep, text, count=1)
+                  else:
+                      text += "\ndependencies {\n    " + dep + "\n}\n"
+          app.write_text(text)
+          print(f'Configured app Gradle: {app}')
+
+          pub = Path.home() / '.pub-cache' / 'hosted'
+          changed = []
+          pattern = re.compile(r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)(?:flutter\.compileSdkVersion|[0-9]+)(\s*(?://.*)?)$')
+          for gradle in pub.rglob('android/build.gradle*'):
+              if gradle.suffix not in ('.gradle', '.kts'):
+                  continue
+              original = gradle.read_text()
+              updated, count = pattern.subn(r'\g<1>36\g<2>', original)
+              if count:
+                  gradle.write_text(updated)
+                  changed.append(str(gradle))
+          print(f'Updated compileSdk in {len(changed)} Android plugin(s)')
+          for item in changed:
+              print(item)
+          PY
+
+      - name: Build test APK
+        run: flutter build apk --debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: avaye-kavir-otp-test-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
