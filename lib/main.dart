@@ -7,7 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'data/user_auth_service.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -35,6 +35,7 @@ import 'data/wordpress_api_service.dart';
 @pragma('vm:entry-point')
 Future<void> avkFirebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
+  await UserAuthService.instance.restoreSession();
 }
 
 final FlutterLocalNotificationsPlugin avkLocalNotifications =
@@ -331,7 +332,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   late final AudioPlayer player;
   late final AnimationController _equalizerController;
   late final StreamSubscription<PlayerState> playerStateSubscription;
-  late final StreamSubscription<User?> authStateSubscription;
+  late final StreamSubscription<AvkUser?> authStateSubscription;
   late final StreamSubscription<RemoteMessage> notificationSubscription;
 
   final catalogService = MusicCatalogService();
@@ -345,8 +346,8 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   bool showPlaylistsOnly = false;
   bool showHistoryOnly = false;
   List<String> playHistoryIds = [];
-  String get _historyStorageKey => 'user_play_history_${FirebaseAuth.instance.currentUser?.uid ?? 'guest'}';
-  String get _favoriteStorageKey => 'favorite_song_ids_${FirebaseAuth.instance.currentUser?.uid ?? 'guest'}';
+  String get _historyStorageKey => 'user_play_history_${UserAuthService.instance.currentUser?.uid ?? 'guest'}';
+  String get _favoriteStorageKey => 'favorite_song_ids_${UserAuthService.instance.currentUser?.uid ?? 'guest'}';
   List<Map<String, dynamic>> playlists = [];
   final Set<String> downloadingSongIds = {};
   List<Song> songs = [];
@@ -392,7 +393,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         unawaited(_playNextSong().whenComplete(() => _isAdvancingQueue = false));
       }
     });
-    authStateSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
+    authStateSubscription = UserAuthService.instance.authStateChanges.listen((user) {
       if (!mounted) return;
       _loadPlayHistory();
       _loadPlaylists();
@@ -787,7 +788,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     if (!mounted) return;
     var savedFavorites = prefs.getStringList(_favoriteStorageKey);
     // Keep favorites saved by older app versions for guest users.
-    if (savedFavorites == null && FirebaseAuth.instance.currentUser == null) {
+    if (savedFavorites == null && UserAuthService.instance.currentUser == null) {
       savedFavorites = prefs.getStringList('favorite_song_ids') ?? const <String>[];
       await prefs.setStringList(_favoriteStorageKey, savedFavorites);
     }
@@ -817,7 +818,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   }
 
   String get _playlistStorageKey {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = UserAuthService.instance.currentUser?.uid;
     return 'user_playlists_${uid ?? 'signed_out'}';
   }
 
@@ -863,7 +864,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _createPlaylist() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = UserAuthService.instance.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('برای ساخت پلی‌لیست ابتدا وارد حساب کاربری شوید.')),
@@ -895,7 +896,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _addSongToPlaylist(Song song) async {
-    if (FirebaseAuth.instance.currentUser == null) {
+    if (UserAuthService.instance.currentUser == null) {
       setState(() {
         selectedTab = 4;
         showPlaylistsOnly = true;
@@ -2989,7 +2990,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
               child: OutlinedButton.icon(
                 onPressed: () {
                   setState(() { showPlaylistsOnly = true; showFavoritesOnly = false; showHistoryOnly = false; });
-                  if (FirebaseAuth.instance.currentUser != null) _loadPlaylists();
+                  if (UserAuthService.instance.currentUser != null) _loadPlaylists();
                 },
                 icon: const Icon(Icons.queue_music),
                 label: const Text('پلی‌لیست‌های من'),
@@ -2999,7 +3000,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         ),
         if (showPlaylistsOnly) ...[
           const SizedBox(height: 12),
-          if (FirebaseAuth.instance.currentUser == null)
+          if (UserAuthService.instance.currentUser == null)
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -3522,7 +3523,7 @@ class _TrackCommentsSectionState extends State<_TrackCommentsSection> {
   }
 
   Future<void> _submitComment() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = UserAuthService.instance.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('برای ثبت نظر ابتدا از بخش حساب کاربری وارد شوید.')),
@@ -3541,7 +3542,7 @@ class _TrackCommentsSectionState extends State<_TrackCommentsSection> {
 
     setState(() => _sending = true);
     try {
-      final token = await user.getIdToken();
+      final token = UserAuthService.instance.sessionToken;
       if (token == null || token.isEmpty) throw Exception('اعتبار ورود دریافت نشد؛ دوباره وارد حساب شوید.');
       final response = await http.post(
         Uri.parse(_endpoint),
@@ -3576,7 +3577,7 @@ class _TrackCommentsSectionState extends State<_TrackCommentsSection> {
   }
 
   Future<void> _openCommentForm() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = UserAuthService.instance.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('برای ثبت نظر ابتدا از بخش حساب کاربری وارد شوید.')),
