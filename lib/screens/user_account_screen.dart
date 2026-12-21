@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/user_auth_service.dart';
 
@@ -15,6 +16,8 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
   bool _codeSent = false, _busy = false, _error = false;
+  int _resendSeconds = 0;
+  Timer? _resendTimer;
   String? _message;
 
   @override
@@ -24,9 +27,24 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   }
 
   @override
-  void dispose() { _phone.dispose(); _code.dispose(); super.dispose(); }
+  void dispose() { _resendTimer?.cancel(); _phone.dispose(); _code.dispose(); super.dispose(); }
+
+  void _startResendCountdown() {
+    _resendTimer?.cancel();
+    setState(() => _resendSeconds = 120);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) { timer.cancel(); return; }
+      if (_resendSeconds <= 1) {
+        timer.cancel();
+        setState(() => _resendSeconds = 0);
+      } else {
+        setState(() => _resendSeconds--);
+      }
+    });
+  }
 
   Future<void> _sendCode() async {
+    if (_codeSent && _resendSeconds > 0) return;
     final phone = _phone.text.trim();
     if (!RegExp(r'^09[0-9]{9}$').hasMatch(phone)) {
       setState(() { _error = true; _message = 'شماره موبایل معتبر وارد کنید؛ مانند 09123456789.'; });
@@ -37,6 +55,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
       await UserAuthService.instance.requestOtp(phone);
       if (!mounted) return;
       setState(() { _codeSent = true; _error = false; _message = 'کد تأیید برای شما پیامک شد.'; });
+      _startResendCountdown();
     } catch (e) {
       if (!mounted) return;
       setState(() { _error = true; _message = e.toString().replaceFirst('Exception: ', ''); });
@@ -158,9 +177,17 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                 style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(vertical: 15)),
                 child: Text(_busy ? 'لطفاً صبر کنید...' : (_codeSent ? 'تأیید و ورود' : 'ارسال کد ورود'))),
-              if (_codeSent) TextButton(onPressed: _busy ? null : () => setState(() {
-                _codeSent = false; _code.clear(); _message = null;
-              }), child: const Text('تغییر شماره موبایل')),
+              if (_codeSent) ...[
+                TextButton(
+                  onPressed: (_busy || _resendSeconds > 0) ? null : _sendCode,
+                  child: Text(_resendSeconds > 0
+                    ? 'ارسال مجدد کد تا ${(_resendSeconds ~/ 60).toString().padLeft(2, '0')}:${(_resendSeconds % 60).toString().padLeft(2, '0')}'
+                    : 'ارسال مجدد کد'),
+                ),
+                TextButton(onPressed: _busy ? null : () => setState(() {
+                  _resendTimer?.cancel(); _resendSeconds = 0; _codeSent = false; _code.clear(); _message = null;
+                }), child: const Text('تغییر شماره موبایل')),
+              ],
             ])),
           if (_message != null) _messageBox(),
           const SizedBox(height: 14),
