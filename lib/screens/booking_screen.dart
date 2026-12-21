@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import '../data/user_auth_service.dart';
 import 'user_account_screen.dart';
 import '../data/wordpress_api_service.dart';
 
@@ -168,9 +168,9 @@ class _BookingScreenState extends State<BookingScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<User?>(
-    stream: FirebaseAuth.instance.authStateChanges(),
-    initialData: FirebaseAuth.instance.currentUser,
+  Widget build(BuildContext context) => StreamBuilder<AvkUser?>(
+    stream: UserAuthService.instance.authStateChanges,
+    initialData: UserAuthService.instance.currentUser,
     builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
         return const Center(child: CircularProgressIndicator(color: _bookingGold));
