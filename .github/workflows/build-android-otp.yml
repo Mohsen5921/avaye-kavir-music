@@ -44,7 +44,7 @@ jobs:
           text = gradle.read_text()
           # Newer AndroidX plugins require compileSdk 36; this does not change targetSdk.
           if gradle.suffix == '.kts':
-              text, sdk_n = re.subn(r'compileSdk\\s*=\\s*[^\\n]+', 'compileSdk = 36', text, count=1)
+              text, sdk_n = re.subn(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 36', text, count=1)
           else:
               text, sdk_n = re.subn(r'compileSdk(?:Version)?\\s+\\d+', 'compileSdkVersion 36', text, count=1)
           if sdk_n != 1:
