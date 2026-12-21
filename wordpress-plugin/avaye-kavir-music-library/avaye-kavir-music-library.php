@@ -33,7 +33,7 @@ final class Avaye_Kavir_Music_Library {
         add_action('admin_menu', array($this, 'register_farazsms_settings_page'));
         add_action('admin_init', array($this, 'register_farazsms_settings'));
         add_action('admin_post_avk_farazsms_test', array($this, 'handle_farazsms_test_send'));
-        add_action('transition_post_status', array($this, 'notify_new_track'), 10, 3);
+
     }
 
     /**
@@ -41,18 +41,20 @@ final class Avaye_Kavir_Music_Library {
      * The service-account JSON must live outside the public web root. Define
      * AVK_FIREBASE_SERVICE_ACCOUNT_PATH in wp-config.php with its absolute path.
      */
-    public function notify_new_track($new_status, $old_status, $post) {
-        if ($new_status !== 'publish' || $old_status === 'publish' || !($post instanceof WP_Post)) {
+    public function maybe_notify_new_track($post_id) {
+        $post = get_post($post_id);
+        if (!($post instanceof WP_Post) || $post->post_type !== self::POST_TYPE || $post->post_status !== 'publish') {
             return;
         }
-        if ($post->post_type !== self::POST_TYPE) {
+        if (get_post_meta($post_id, '_avk_fcm_notified', true)) {
             return;
         }
-        $audio_url = get_post_meta($post->ID, '_avk_audio_url', true);
-        if (!$audio_url) {
+        if (!get_post_meta($post_id, '_avk_audio_url', true)) {
             return;
         }
-        $this->send_new_release_notification($post);
+        if ($this->send_new_release_notification($post)) {
+            update_post_meta($post_id, '_avk_fcm_notified', '1');
+        }
     }
 
     private function avk_base64url($value) {
@@ -105,16 +107,18 @@ final class Avaye_Kavir_Music_Library {
 
     private function send_new_release_notification($post) {
         if (!defined('AVK_FIREBASE_SERVICE_ACCOUNT_PATH') || !is_readable(AVK_FIREBASE_SERVICE_ACCOUNT_PATH)) {
-            return;
+            error_log('Avaye Kavir FCM: service-account file is missing or unreadable.');
+            return false;
         }
         $service_account = json_decode(file_get_contents(AVK_FIREBASE_SERVICE_ACCOUNT_PATH), true);
         if (!is_array($service_account) || empty($service_account['project_id'])) {
-            return;
+            error_log('Avaye Kavir FCM: service-account JSON is invalid or has no project_id.');
+            return false;
         }
         $token = $this->avk_firebase_access_token($service_account);
         if (is_wp_error($token)) {
             error_log('Avaye Kavir FCM: ' . $token->get_error_message());
-            return;
+            return false;
         }
         $title = sanitize_text_field(get_the_title($post));
         $artist = sanitize_text_field((string) get_post_meta($post->ID, '_avk_artist', true));
@@ -135,9 +139,16 @@ final class Avaye_Kavir_Music_Library {
                 ),
             )),
         ));
-        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) < 200 || wp_remote_retrieve_response_code($response) >= 300) {
-            error_log('Avaye Kavir FCM: notification delivery failed.');
+        if (is_wp_error($response)) {
+            error_log('Avaye Kavir FCM: ' . $response->get_error_message());
+            return false;
         }
+        $status = wp_remote_retrieve_response_code($response);
+        if ($status < 200 || $status >= 300) {
+            error_log('Avaye Kavir FCM: notification delivery failed. HTTP ' . $status . ' ' . wp_remote_retrieve_body($response));
+            return false;
+        }
+        return true;
     }
 
 
@@ -401,6 +412,7 @@ final class Avaye_Kavir_Music_Library {
             $value = isset($_POST[$field]) ? sanitize_text_field(wp_unslash($_POST[$field])) : '';
             update_post_meta($post_id, $meta_key, $value);
         }
+        $this->maybe_notify_new_track($post_id);
     }
 
     public function register_routes() {
@@ -661,6 +673,7 @@ final class Avaye_Kavir_Music_Library {
         update_post_meta($saved, '_avk_category_id', sanitize_text_field((string) $request->get_param('category_id')));
         $featured = absint($request->get_param('featured_media'));
         if ($featured) set_post_thumbnail($saved, $featured);
+        $this->maybe_notify_new_track($saved);
         return rest_ensure_response(array('id' => (int) $saved, 'message' => 'آهنگ ذخیره شد.'));
     }
 
