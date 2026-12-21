@@ -107,6 +107,37 @@ jobs:
           else:
               raise SystemExit("Android app Gradle file not found")
           PY
+          # Enable Java API desugaring required by flutter_local_notifications on Android.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/build.gradle.kts")
+          content = path.read_text()
+          match = re.search(r'(?m)^(\s*)compileOptions\s*\{', content)
+          if not match:
+              raise SystemExit("Could not find compileOptions block in app/build.gradle.kts")
+          open_brace = content.find("{", match.start())
+          depth = 0
+          close_brace = None
+          for index in range(open_brace, len(content)):
+              if content[index] == "{":
+                  depth += 1
+              elif content[index] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      close_brace = index
+                      break
+          if close_brace is None:
+              raise SystemExit("compileOptions block is not balanced")
+          block = content[open_brace:close_brace]
+          if "isCoreLibraryDesugaringEnabled" not in block:
+              content = content[:close_brace] + "\n        isCoreLibraryDesugaringEnabled = true\n    " + content[close_brace:]
+          if "coreLibraryDesugaring(" not in content:
+              content += '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n}\n'
+          path.write_text(content)
+          print("Enabled core library desugaring for local notifications.")
+          PY
           python3 - <<'PY'
           from pathlib import Path
           import re
