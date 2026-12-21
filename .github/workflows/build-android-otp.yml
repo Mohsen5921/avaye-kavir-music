@@ -51,13 +51,15 @@ jobs:
               if n != 1:
                   raise SystemExit('Could not find compileOptions block in Kotlin Gradle file')
               if 'coreLibraryDesugaring(' not in text:
-                  text, n = re.subn(
-                      r'(dependencies\s*\{)',
-                      r'\1\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
-                      text, count=1
-                  )
-                  if n != 1:
-                      raise SystemExit('Could not find dependencies block in Kotlin Gradle file')
+                  dependency = 'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+                  if re.search(r'dependencies\s*\{', text):
+                      text = re.sub(
+                          r'(dependencies\s*\{)',
+                          r'\1\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
+                          text, count=1
+                      )
+                  else:
+                      text += '\n' + dependency
           else:
               text, n = re.subn(
                   r'(compileOptions\s*\{)',
@@ -67,13 +69,15 @@ jobs:
               if n != 1:
                   raise SystemExit('Could not find compileOptions block in Groovy Gradle file')
               if 'coreLibraryDesugaring' not in text:
-                  text, n = re.subn(
-                      r'(dependencies\s*\{)',
-                      r"\1\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'",
-                      text, count=1
-                  )
-                  if n != 1:
-                      raise SystemExit('Could not find dependencies block in Groovy Gradle file')
+                  dependency = "dependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+                  if re.search(r'dependencies\s*\{', text):
+                      text = re.sub(
+                          r'(dependencies\s*\{)',
+                          r"\1\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'",
+                          text, count=1
+                      )
+                  else:
+                      text += '\n' + dependency
           gradle.write_text(text)
           print(f'Enabled core library desugaring in {gradle}')
           PY
