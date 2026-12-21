@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -36,11 +37,54 @@ Future<void> avkFirebaseMessagingBackgroundHandler(RemoteMessage message) async 
   await Firebase.initializeApp();
 }
 
+final FlutterLocalNotificationsPlugin avkLocalNotifications =
+    FlutterLocalNotificationsPlugin();
+
+const AndroidNotificationChannel avkNewReleaseChannel = AndroidNotificationChannel(
+  'avk_new_releases',
+  'آهنگ‌های تازه آوای کویر',
+  description: 'اعلان انتشار آهنگ‌های تازه در آوای کویر',
+  importance: Importance.high,
+  playSound: true,
+);
+
+Future<void> _initializeAvkLocalNotifications() async {
+  const settings = InitializationSettings(
+    android: AndroidInitializationSettings('@drawable/avk_notification'),
+  );
+  await avkLocalNotifications.initialize(settings);
+  final android = avkLocalNotifications
+      .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+  await android?.createNotificationChannel(avkNewReleaseChannel);
+}
+
+Future<void> _showAvkForegroundNotification(RemoteMessage message) async {
+  final title = message.notification?.title ?? 'آهنگ تازه در آوای کویر';
+  final body = message.notification?.body ?? 'کتابخانه موسیقی به‌روزرسانی شد.';
+  await avkLocalNotifications.show(
+    DateTime.now().millisecondsSinceEpoch.remainder(1000000),
+    title,
+    body,
+    const NotificationDetails(
+      android: AndroidNotificationDetails(
+        'avk_new_releases',
+        'آهنگ‌های تازه آوای کویر',
+        channelDescription: 'اعلان انتشار آهنگ‌های تازه در آوای کویر',
+        importance: Importance.max,
+        priority: Priority.high,
+        icon: '@drawable/avk_notification',
+        playSound: true,
+      ),
+    ),
+  );
+}
+
 late final AvayeKavirAudioHandler avayeKavirAudioHandler;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+  await _initializeAvkLocalNotifications();
   FirebaseMessaging.onBackgroundMessage(avkFirebaseMessagingBackgroundHandler);
   avayeKavirAudioHandler = await AudioService.init<AvayeKavirAudioHandler>(
     builder: AvayeKavirAudioHandler.new,
@@ -328,6 +372,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     player = avayeKavirAudioHandler.player;
     _equalizerController = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
     notificationSubscription = FirebaseMessaging.onMessage.listen((message) {
+      unawaited(_showAvkForegroundNotification(message));
       if (!mounted) return;
       final title = message.notification?.title ?? 'آهنگ تازه در آوای کویر';
       final body = message.notification?.body ?? 'کتابخانه موسیقی به‌روزرسانی شد.';
