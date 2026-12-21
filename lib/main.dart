@@ -35,7 +35,6 @@ import 'data/wordpress_api_service.dart';
 @pragma('vm:entry-point')
 Future<void> avkFirebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
-  await UserAuthService.instance.restoreSession();
 }
 
 final FlutterLocalNotificationsPlugin avkLocalNotifications =
@@ -85,6 +84,7 @@ late final AvayeKavirAudioHandler avayeKavirAudioHandler;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+  await UserAuthService.instance.restoreSession();
   await _initializeAvkLocalNotifications();
   FirebaseMessaging.onBackgroundMessage(avkFirebaseMessagingBackgroundHandler);
   avayeKavirAudioHandler = await AudioService.init<AvayeKavirAudioHandler>(
