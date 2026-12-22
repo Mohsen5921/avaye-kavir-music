@@ -1180,6 +1180,36 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       // Awaiting just_audio's play() future can keep _openSong waiting,
       // leaving only the mini-player visible until playback ends.
       unawaited(avayeKavirAudioHandler.play());
+      // Temporary diagnostic: compare the player's state with the state
+      // published to Android by AudioService after playback starts.
+      unawaited(Future<void>.delayed(const Duration(seconds: 1)).then((_) async {
+        try {
+          final publishedState = await avayeKavirAudioHandler.playbackState
+              .first
+              .timeout(const Duration(seconds: 2));
+          if (!mounted) return;
+          final playerState = player.playerState;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 8),
+              content: Text(
+                'آزمایش اعلان پخش\\n'
+                'وضعیت پخش‌کننده: ${playerState.playing ? "فعال" : "غیرفعال"}\\n'
+                'وضعیت ارسالی به اندروید: ${publishedState.playing ? "فعال" : "غیرفعال"}\\n'
+                'مرحله پخش: ${publishedState.processingState.name}',
+              ),
+            ),
+          );
+        } catch (error) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 8),
+              content: Text('خواندن وضعیت ارسالی به اندروید ناموفق بود: $error'),
+            ),
+          );
+        }
+      }));
       unawaited(_recordPlayHistory(song));
       unawaited(
         catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}),
