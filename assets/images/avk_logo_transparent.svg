@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0a5"/><stop offset=".35" stop-color="#ffcf55"/><stop offset=".7" stop-color="#b87518"/><stop offset="1" stop-color="#ffe9a0"/></linearGradient><filter id="s"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<g fill="none" stroke="url(#g)" filter="url(#s)">
+<circle cx="80" cy="72" r="61" stroke-width="3.5"/><circle cx="80" cy="72" r="55" stroke-width="1.2" opacity=".8"/>
+<path d="M25 121 Q80 151 135 121 M36 130 Q80 148 124 130" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g fill="url(#g)" stroke="#75420d" stroke-width="1.2" paint-order="stroke">
+<text x="76" y="101" text-anchor="middle" font-family="serif" font-size="76" font-style="italic" font-weight="bold">A</text>
+<text x="104" y="102" text-anchor="middle" font-family="serif" font-size="57" font-style="italic" font-weight="bold">K</text>
+</g>
+<path d="M127 38 C145 28 142 58 128 66 C116 72 115 56 127 54 C137 53 138 69 130 78" fill="none" stroke="url(#g)" stroke-width="4" stroke-linecap="round"/>
+<circle cx="128" cy="82" r="5" fill="url(#g)"/>
+</svg>
