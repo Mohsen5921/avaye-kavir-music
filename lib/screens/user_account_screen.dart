@@ -127,10 +127,18 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
             borderRadius: BorderRadius.circular(24),
             gradient: const LinearGradient(colors: [Color(0xFF8A642D), Color(0xFF382713), Color(0xFF171109)]),
             border: Border.all(color: _gold.withValues(alpha: .7))),
-            child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(Icons.account_circle_rounded, color: _gold, size: 58),
-              Text('AVAYE KAVIR', style: TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: 3)),
-            ])),
+            child: Center(
+              child: Image.asset(
+                'assets/images/avaye_kavir_logo.jpg',
+                height: 88,
+                width: 120,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => const Text(
+                  'AVAYE KAVIR',
+                  style: TextStyle(color: Colors.white70, fontSize: 12, letterSpacing: 3),
+                ),
+              ),
+            )),
           const SizedBox(height: 22),
           const Text('به آوای کویر خوش آمدید', textAlign: TextAlign.center,
             style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
