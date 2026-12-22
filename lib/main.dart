@@ -2106,7 +2106,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           });
         },
         child: Scaffold(
-        appBar: AppBar(
+        appBar: UserAuthService.instance.currentUser == null ? null : AppBar(
           backgroundColor: const Color(0xFF171717),
           foregroundColor: gold,
           elevation: 0,
@@ -2124,7 +2124,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
             ),
           ],
         ),
-        drawer: Drawer(
+        drawer: UserAuthService.instance.currentUser == null ? null : Drawer(
           width: 318,
           backgroundColor: const Color(0xFF090909),
           child: SafeArea(
