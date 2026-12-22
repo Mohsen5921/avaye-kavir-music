@@ -168,7 +168,10 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
           Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
             gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
               colors: [Colors.black.withValues(alpha: .10), const Color(0xDD080706), Colors.black])))),
-          ListView(padding: const EdgeInsets.fromLTRB(24, 24, 24, 120), children: [
+          ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
+            padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.viewInsetsOf(context).bottom + 150),
+            children: [
           Center(child: Container(
             width: 112, height: 112,
             decoration: BoxDecoration(boxShadow: [BoxShadow(color: _gold.withValues(alpha: .22), blurRadius: 28, spreadRadius: 2)]),
