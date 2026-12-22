@@ -87,6 +87,20 @@ Future<void> main() async {
   await UserAuthService.instance.restoreSession();
   await _initializeAvkLocalNotifications();
   FirebaseMessaging.onBackgroundMessage(avkFirebaseMessagingBackgroundHandler);
+  // Create the media playback channel explicitly before AudioService starts.
+  // Android keeps notification channels once created, and AudioService uses
+  // this exact channel ID for its ongoing media notification.
+  final androidNotifications = avkLocalNotifications
+      .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+  await androidNotifications?.createNotificationChannel(
+    const AndroidNotificationChannel(
+      'ir.avkav.music.audio.v3',
+      'پخش موسیقی آوای کویر',
+      description: 'نمایش آهنگ در حال پخش و کنترل‌های موسیقی',
+      importance: Importance.low,
+      playSound: false,
+    ),
+  );
   avayeKavirAudioHandler = await AudioService.init<AvayeKavirAudioHandler>(
     builder: AvayeKavirAudioHandler.new,
     config: const AudioServiceConfig(
