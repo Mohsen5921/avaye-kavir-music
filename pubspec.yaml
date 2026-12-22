@@ -41,6 +41,8 @@ flutter:
     - assets/images/avaye_kavir_logo.jpg
     - assets/images/avaye_kavir_bronze_gold_background.svg
     - assets/images/avaye_kavir_gold_title.png
+    - assets/images/avk_login_orchestra_bg.svg
+    - assets/images/avk_logo_transparent.svg
 
 flutter_launcher_icons:
   android: true
