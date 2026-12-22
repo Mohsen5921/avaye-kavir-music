@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:smart_auth/smart_auth.dart';
 import 'package:pinput/pinput.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../data/user_auth_service.dart';
 
 const _gold = Color(0xFFFFD978);
@@ -162,26 +163,42 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
               style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black)),
           ]);
         }
-        return ListView(padding: const EdgeInsets.fromLTRB(24, 24, 24, 120), children: [
-          Container(height: 112, decoration: BoxDecoration(
+        return Stack(children: [
+          Positioned.fill(child: SvgPicture.asset('assets/images/avk_login_orchestra_bg.svg', fit: BoxFit.cover)),
+          Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [Colors.black.withValues(alpha: .10), const Color(0xDD080706), Colors.black])))),
+          ListView(padding: const EdgeInsets.fromLTRB(24, 24, 24, 120), children: [
+          Container(height: 132, decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            gradient: const LinearGradient(colors: [Color(0xFF8A642D), Color(0xFF382713), Color(0xFF171109)]),
-            border: Border.all(color: _gold.withValues(alpha: .7))),
+            gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft,
+              colors: [const Color(0xFFB77C32).withValues(alpha: .38), const Color(0xFF1B140C).withValues(alpha: .72), const Color(0xFF090807).withValues(alpha: .82)]),
+            border: Border.all(color: _gold.withValues(alpha: .72)),
+            boxShadow: [BoxShadow(color: _gold.withValues(alpha: .16), blurRadius: 28, spreadRadius: 1)]),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Image.asset('assets/images/avaye_kavir_logo.jpg', width: 72, height: 72,
+              Image.asset('assets/images/avaye_kavir_logo.jpg', width: 68, height: 68,
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const Icon(Icons.graphic_eq_rounded, color: _gold, size: 58)),
             ])),
-          const SizedBox(height: 26),
+          const SizedBox(height: 20),
+          const Text('آوای کویر', textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 29, fontWeight: FontWeight.bold, color: _gold, shadows: [Shadow(color: Color(0x99D99A43), blurRadius: 16)])),
+          const SizedBox(height: 4),
+          const Text('موسیقی، شور و خاطره', textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: Colors.white70, letterSpacing: 1.1)),
+          const SizedBox(height: 20),
           Text(_codeSent ? 'تأیید شماره همراه' : 'به آوای کویر خوش آمدید', textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold, color: Colors.white)),
           const SizedBox(height: 10),
           Text(_codeSent ? 'کد شش‌رقمی ارسال‌شده به شماره ${_phone.text} را وارد کنید.' : 'برای ورود یا ساخت حساب، شماره موبایل خود را وارد کنید.',
             textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, height: 1.8, fontSize: 14)),
           const SizedBox(height: 24),
-          Container(padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: _surface, borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: _gold.withValues(alpha: .24))),
+          Container(padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: const Color(0xD91B1711),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: _gold.withValues(alpha: .48)),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .45), blurRadius: 24, offset: const Offset(0, 12))]),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               TextField(controller: _phone, enabled: !_codeSent && !_busy,
                 keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, maxLength: 11,
@@ -224,6 +241,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
           const SizedBox(height: 14),
           const Text('ورود کاربران عادی فقط با شماره موبایل و کد پیامکی انجام می‌شود.',
             textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 11)),
+          ]),
         ]);
       },
     ),
