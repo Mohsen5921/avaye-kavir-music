@@ -1144,7 +1144,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         } else {
           // Do not wait for the entire track to finish; the full player
           // must open immediately after the user taps a song.
-          unawaited(player.play());
+          unawaited(avayeKavirAudioHandler.play());
         }
         return;
       }
@@ -1179,7 +1179,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       // Start playback without awaiting the track's completion.
       // Awaiting just_audio's play() future can keep _openSong waiting,
       // leaving only the mini-player visible until playback ends.
-      unawaited(player.play());
+      unawaited(avayeKavirAudioHandler.play());
       unawaited(_recordPlayHistory(song));
       unawaited(
         catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}),
