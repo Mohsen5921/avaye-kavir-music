@@ -16,8 +16,8 @@ class AvayeKavirAudioHandler extends BaseAudioHandler with SeekHandler {
     _playerStateSubscription = player.playerStateStream.listen((_) {
       _broadcastPlaybackState();
     });
-    _playbackEventSubscription = player.playbackEventStream.listen((_) {
-      _broadcastPlaybackState();
+    _playbackEventSubscription = player.playbackEventStream.listen((event) {
+      _broadcastPlaybackState(event);
     });
     _broadcastPlaybackState();
   }
@@ -45,7 +45,7 @@ class AvayeKavirAudioHandler extends BaseAudioHandler with SeekHandler {
     _broadcastPlaybackState();
   }
 
-  void _broadcastPlaybackState() {
+  void _broadcastPlaybackState([PlaybackEvent? event]) {
     final currentState = player.playerState;
     final audioProcessingState = switch (currentState.processingState) {
       ProcessingState.idle => AudioProcessingState.idle,
@@ -69,9 +69,10 @@ class AvayeKavirAudioHandler extends BaseAudioHandler with SeekHandler {
         },
         processingState: audioProcessingState,
         playing: currentState.playing,
-        updatePosition: player.position,
-        bufferedPosition: player.bufferedPosition,
-        speed: player.speed,
+        updatePosition: event?.updatePosition ?? player.position,
+        bufferedPosition: event?.bufferedPosition ?? player.bufferedPosition,
+        speed: event?.speed ?? player.speed,
+        updateTime: DateTime.now(),
         queueIndex: 0,
       ),
     );
