@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:smart_auth/smart_auth.dart';
 import '../data/user_auth_service.dart';
 
 const _gold = Color(0xFFFFD978);
@@ -26,6 +28,21 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   @override
   void dispose() { _phone.dispose(); _code.dispose(); super.dispose(); }
 
+  Future<void> _listenForOtp(Future<SmartAuthResult> consentFuture) async {
+    try {
+      final result = await consentFuture;
+      if (!mounted || !result.hasData) return;
+      final code = result.requireData.code;
+      if (code == null) return;
+      final match = RegExp(r'(?<![0-9])[0-9]{6}(?![0-9])').firstMatch(code);
+      if (match == null) return;
+      _code.text = match.group(0)!;
+      await _verify();
+    } catch (_) {
+      // If SMS consent is unavailable or declined, manual code entry remains available.
+    }
+  }
+
   Future<void> _sendCode() async {
     final phone = _phone.text.trim();
     if (!RegExp(r'^09[0-9]{9}$').hasMatch(phone)) {
@@ -34,9 +51,12 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     }
     setState(() { _busy = true; _message = null; });
     try {
+      // Start listening before asking the server to send the OTP.
+      final consentFuture = SmartAuth.instance.getSmsWithUserConsentApi();
       await UserAuthService.instance.requestOtp(phone);
       if (!mounted) return;
-      setState(() { _codeSent = true; _error = false; _message = 'کد تأیید برای شما پیامک شد.'; });
+      setState(() { _codeSent = true; _error = false; _message = 'کد تأیید برای شما پیامک شد. با اجازه شما، کد به‌صورت خودکار خوانده می‌شود.'; });
+      unawaited(_listenForOtp(consentFuture));
     } catch (e) {
       if (!mounted) return;
       setState(() { _error = true; _message = e.toString().replaceFirst('Exception: ', ''); });
