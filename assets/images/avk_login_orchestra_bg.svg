@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 760">
+<defs>
+ <radialGradient id="glow"><stop stop-color="#b77b2e" stop-opacity=".55"/><stop offset="1" stop-color="#100c08" stop-opacity="0"/></radialGradient>
+ <linearGradient id="fade" x2="0" y2="1"><stop stop-color="#080706" stop-opacity=".12"/><stop offset=".58" stop-color="#080706" stop-opacity=".4"/><stop offset="1" stop-color="#080706"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="13"/></filter>
+</defs>
+<rect width="420" height="760" fill="#100d09"/>
+<circle cx="80" cy="170" r="115" fill="url(#glow)" filter="url(#blur)"/>
+<circle cx="350" cy="120" r="100" fill="url(#glow)" filter="url(#blur)"/>
+<g fill="#d99a43" opacity=".5" filter="url(#blur)">
+ <circle cx="58" cy="210" r="15"/><circle cx="125" cy="145" r="10"/><circle cx="342" cy="190" r="17"/><circle cx="280" cy="110" r="9"/>
+</g>
+<!-- stage and orchestra silhouettes -->
+<path d="M0 520 Q90 485 165 515 T420 505 V760 H0Z" fill="#1c1710"/>
+<g fill="#080706" opacity=".95">
+ <path d="M186 410 Q210 372 234 410 L250 525 H170Z"/>
+ <circle cx="210" cy="382" r="20"/>
+ <path d="M194 405 L145 475 L160 485 L205 438 L245 486 L260 474 L226 405Z"/>
+ <path d="M227 400 Q274 348 286 300" fill="none" stroke="#080706" stroke-width="8" stroke-linecap="round"/>
+ <path d="M280 300 L315 260" stroke="#c69a55" stroke-width="3" opacity=".6"/>
+ <path d="M20 495 Q40 455 60 495 L72 545 H8Z"/><circle cx="45" cy="470" r="16"/>
+ <path d="M350 485 Q370 445 390 485 L405 545 H338Z"/><circle cx="372" cy="462" r="16"/>
+ <path d="M100 515 Q118 480 136 515 L145 555 H92Z"/><circle cx="118" cy="492" r="14"/>
+ <path d="M280 520 Q296 482 315 520 L325 560 H270Z"/><circle cx="298" cy="495" r="14"/>
+</g>
+<rect width="420" height="760" fill="url(#fade)"/>
+<path d="M0 575 Q110 540 210 575 T420 570" fill="none" stroke="#bd873d" stroke-opacity=".22" stroke-width="2"/>
+</svg>
