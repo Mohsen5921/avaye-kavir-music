@@ -71,7 +71,7 @@ class AvayeKavirAudioHandler extends BaseAudioHandler with SeekHandler {
         playing: currentState.playing,
         updatePosition: event?.updatePosition ?? player.position,
         bufferedPosition: event?.bufferedPosition ?? player.bufferedPosition,
-        speed: event?.speed ?? player.speed,
+        speed: player.speed,
         updateTime: DateTime.now(),
         queueIndex: 0,
       ),
