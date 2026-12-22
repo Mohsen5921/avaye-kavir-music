@@ -395,6 +395,10 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     });
     authStateSubscription = UserAuthService.instance.authStateChanges.listen((user) {
       if (!mounted) return;
+      setState(() {
+        if (user == null) selectedTab = 4;
+        else selectedTab = 0;
+      });
       _loadPlayHistory();
       _loadPlaylists();
       _loadFavorites();
@@ -2321,9 +2325,11 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           ),
         ),
         body: SafeArea(
-          child: IndexedStack(index: selectedTab, children: pages),
+          child: UserAuthService.instance.currentUser == null
+              ? _profilePage()
+              : IndexedStack(index: selectedTab, children: pages),
         ),
-        bottomNavigationBar: Column(
+        bottomNavigationBar: UserAuthService.instance.currentUser == null ? null : Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (hasActiveSong) _buildMiniPlayer(),
