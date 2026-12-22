@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:smart_auth/smart_auth.dart';
+import 'package:pinput/pinput.dart';
 import '../data/user_auth_service.dart';
 
 const _gold = Color(0xFFFFD978);
@@ -17,6 +18,8 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
   bool _codeSent = false, _busy = false, _error = false;
+  Timer? _countdownTimer;
+  int _remainingSeconds = 0;
   String? _message;
 
   @override
@@ -26,7 +29,23 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   }
 
   @override
-  void dispose() { _phone.dispose(); _code.dispose(); super.dispose(); }
+  void dispose() { _countdownTimer?.cancel(); _phone.dispose(); _code.dispose(); super.dispose(); }
+
+  void _startCountdown() {
+    _countdownTimer?.cancel();
+    setState(() => _remainingSeconds = 120);
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) { timer.cancel(); return; }
+      if (_remainingSeconds <= 1) {
+        timer.cancel();
+        setState(() => _remainingSeconds = 0);
+      } else {
+        setState(() => _remainingSeconds--);
+      }
+    });
+  }
+
+  String get _countdownText => '${(_remainingSeconds ~/ 60).toString().padLeft(2, '0')}:${(_remainingSeconds % 60).toString().padLeft(2, '0')}';
 
   Future<void> _listenForOtp(Future<SmartAuthResult<SmartAuthSms>> consentFuture) async {
     try {
@@ -55,7 +74,8 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
       final consentFuture = SmartAuth.instance.getSmsWithUserConsentApi();
       await UserAuthService.instance.requestOtp(phone);
       if (!mounted) return;
-      setState(() { _codeSent = true; _error = false; _message = 'کد تأیید برای شما پیامک شد. با اجازه شما، کد به‌صورت خودکار خوانده می‌شود.'; });
+      setState(() { _codeSent = true; _error = false; _message = 'کد تأیید برای شما پیامک شد.'; });
+      _startCountdown();
       unawaited(_listenForOtp(consentFuture));
     } catch (e) {
       if (!mounted) return;
@@ -169,19 +189,29 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                   prefixIcon: Icon(Icons.phone_android), border: OutlineInputBorder(), counterText: '')),
               if (_codeSent) ...[
                 const SizedBox(height: 14),
-                TextField(controller: _code, keyboardType: TextInputType.number,
-                  textDirection: TextDirection.ltr, maxLength: 6,
-                  decoration: const InputDecoration(labelText: 'کد تأیید پیامک‌شده',
-                    prefixIcon: Icon(Icons.sms_outlined), border: OutlineInputBorder(), counterText: '')),
+                Directionality(textDirection: TextDirection.ltr, child: Pinput(
+                  controller: _code, length: 6, keyboardType: TextInputType.number,
+                  autofocus: true, onCompleted: (_) { if (!_busy) _verify(); },
+                  defaultPinTheme: PinTheme(width: 44, height: 54,
+                    textStyle: const TextStyle(fontSize: 21, color: _gold, fontWeight: FontWeight.bold),
+                    decoration: BoxDecoration(border: Border.all(color: _gold.withValues(alpha: .55)), borderRadius: BorderRadius.circular(10))),
+                  focusedPinTheme: PinTheme(width: 44, height: 54,
+                    textStyle: const TextStyle(fontSize: 21, color: _gold, fontWeight: FontWeight.bold),
+                    decoration: BoxDecoration(border: Border.all(color: _gold, width: 2), borderRadius: BorderRadius.circular(10))),
+                )),
+                const SizedBox(height: 12),
+                Text(_remainingSeconds > 0 ? 'کد تا $_countdownText معتبر است.' : 'مهلت کد تمام شد؛ می‌توانید دوباره کد بگیرید.',
+                  textAlign: TextAlign.center, style: TextStyle(color: _remainingSeconds > 0 ? _gold : Colors.orangeAccent)),
               ],
               const SizedBox(height: 18),
               FilledButton(onPressed: _busy ? null : (_codeSent ? _verify : _sendCode),
                 style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(vertical: 15)),
                 child: Text(_busy ? 'لطفاً صبر کنید...' : (_codeSent ? 'تأیید و ورود' : 'ارسال کد ورود'))),
-              if (_codeSent) TextButton(onPressed: _busy ? null : () => setState(() {
-                _codeSent = false; _code.clear(); _message = null;
-              }), child: const Text('تغییر شماره موبایل')),
+              if (_codeSent) TextButton(onPressed: _busy ? null : () async {
+                if (_remainingSeconds == 0) { _countdownTimer?.cancel(); setState(() { _codeSent = false; _code.clear(); _message = null; }); await _sendCode(); }
+                else { setState(() { _codeSent = false; _code.clear(); _message = null; }); _countdownTimer?.cancel(); }
+              }, child: Text(_remainingSeconds == 0 ? 'ارسال دوباره کد' : 'تغییر شماره موبایل')),
             ])),
           if (_message != null) _messageBox(),
           const SizedBox(height: 14),
