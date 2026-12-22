@@ -28,7 +28,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   @override
   void dispose() { _phone.dispose(); _code.dispose(); super.dispose(); }
 
-  Future<void> _listenForOtp(Future<SmartAuthResult> consentFuture) async {
+  Future<void> _listenForOtp(Future<SmartAuthResult<SmartAuthSms>> consentFuture) async {
     try {
       final result = await consentFuture;
       if (!mounted || !result.hasData) return;
