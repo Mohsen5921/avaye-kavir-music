@@ -187,6 +187,14 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 28, 20, 120),
             children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Row(children: [
+                  Icon(Icons.account_circle_rounded, color: _gold, size: 25),
+                  SizedBox(width: 9),
+                  Text('پروفایل من', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: _gold)),
+                ]),
+              ),
               Container(
                 padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),
                 decoration: BoxDecoration(
