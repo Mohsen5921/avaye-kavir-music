@@ -1202,7 +1202,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
-  Future<void> _toggleSong(int index) async {
+  Future<void> _toggleSong(int index, {bool forceLoad = false}) async {
     final song = songs[index];
     if (song.audioUrl == null || song.audioUrl!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1217,7 +1217,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       } else {
         playQueueIndex = playQueueIds.indexOf(song.id);
       }
-      if (hasActiveSong && selectedSong == index) {
+      if (!forceLoad && hasActiveSong && selectedSong == index) {
         if (player.playing) {
           await player.pause();
         } else {
@@ -1308,10 +1308,17 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       await _showFullPlayer();
       return;
     }
-    await _toggleSong(index);
-    if (mounted && hasActiveSong && selectedSong == index) {
-      await _showFullPlayer();
+
+    // Open the full player immediately; prepare the selected audio source
+    // in the background so network and file checks do not delay the UI.
+    if (mounted) {
+      setState(() {
+        selectedSong = index;
+        hasActiveSong = true;
+      });
     }
+    unawaited(_toggleSong(index, forceLoad: true));
+    await _showFullPlayer();
   }
 
   Future<void> _downloadSong(Song song) async {
