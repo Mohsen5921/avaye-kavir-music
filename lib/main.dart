@@ -605,9 +605,30 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('فایل نصب نسخه جدید در دسترس نیست؛ کمی بعد دوباره تلاش کنید.')));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('برنامه شما به‌روز است؛ نسخه جدیدی منتشر نشده است.'),
-            duration: Duration(seconds: 4),
+          SnackBar(
+            backgroundColor: const Color(0xFF21190F),
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: gold.withValues(alpha: .75), width: 1),
+            ),
+            content: const Row(
+              textDirection: TextDirection.rtl,
+              children: [
+                Icon(Icons.check_circle_rounded, color: Color(0xFFFFD477), size: 23),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'برنامه شما به‌روز است؛ نسخه جدیدی منتشر نشده است.',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: Color(0xFFFFE2A0), fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            duration: const Duration(seconds: 4),
           ),
         );
       }
