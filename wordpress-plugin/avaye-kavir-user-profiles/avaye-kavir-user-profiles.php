@@ -1,0 +1,193 @@
+<?php
+/**
+ * Plugin Name: Avaye Kavir User Profiles
+ * Description: Persistent profile, avatar and notification preferences for Avaye Kavir phone-authenticated users.
+ * Version: 1.0.0
+ * Author: Avaye Kavir
+ * Text Domain: avaye-kavir-user-profiles
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+final class AVK_User_Profiles {
+    const OPTION = 'avk_phone_profiles';
+
+    public function __construct() {
+        add_action('rest_api_init', array($this, 'register_routes'));
+    }
+
+    public function register_routes() {
+        register_rest_route('avaye-kavir/v1', '/auth/profile', array(
+            array(
+                'methods' => WP_REST_Server::READABLE,
+                'callback' => array($this, 'get_profile'),
+                'permission_callback' => '__return_true',
+            ),
+            array(
+                'methods' => WP_REST_Server::EDITABLE,
+                'callback' => array($this, 'update_profile'),
+                'permission_callback' => '__return_true',
+            ),
+        ));
+        register_rest_route('avaye-kavir/v1', '/auth/avatar', array(
+            array(
+                'methods' => 'POST',
+                'callback' => array($this, 'upload_avatar'),
+                'permission_callback' => '__return_true',
+            ),
+            array(
+                'methods' => 'DELETE',
+                'callback' => array($this, 'delete_avatar'),
+                'permission_callback' => '__return_true',
+            ),
+        ));
+    }
+
+    private function session(WP_REST_Request $request) {
+        $header = (string) $request->get_header('authorization');
+        if (!$header && isset($_SERVER['HTTP_AUTHORIZATION'])) {
+            $header = (string) $_SERVER['HTTP_AUTHORIZATION'];
+        }
+        if (!preg_match('/Bearer\s+([a-f0-9]{64})/i', $header, $matches)) {
+            return new WP_Error('avk_profile_auth', 'نشست ورود معتبر نیست؛ دوباره وارد حساب شوید.', array('status' => 401));
+        }
+        $token = strtolower($matches[1]);
+        $key = 'avk_phone_session_' . hash_hmac('sha256', $token, wp_salt('auth'));
+        $session = get_transient($key);
+        if (!is_array($session) || empty($session['uid']) || empty($session['phone'])) {
+            return new WP_Error('avk_profile_session_expired', 'اعتبار ورود پایان یافته است؛ دوباره وارد شوید.', array('status' => 401));
+        }
+        return $session;
+    }
+
+    private function profile_key($session) {
+        return sanitize_key((string) $session['uid']);
+    }
+
+    private function profiles() {
+        $profiles = get_option(self::OPTION, array());
+        return is_array($profiles) ? $profiles : array();
+    }
+
+    private function profile_for($session) {
+        $profiles = $this->profiles();
+        $key = $this->profile_key($session);
+        $saved = isset($profiles[$key]) && is_array($profiles[$key]) ? $profiles[$key] : array();
+        return array(
+            'uid' => (string) $session['uid'],
+            'phone' => (string) $session['phone'],
+            'name' => (string) ($saved['name'] ?? $session['name'] ?? 'کاربر آوای کویر'),
+            'avatar_url' => (string) ($saved['avatar_url'] ?? ''),
+            'notify_new_tracks' => isset($saved['notify_new_tracks']) ? (bool) $saved['notify_new_tracks'] : true,
+            'notify_bookings' => isset($saved['notify_bookings']) ? (bool) $saved['notify_bookings'] : true,
+        );
+    }
+
+    public function get_profile(WP_REST_Request $request) {
+        $session = $this->session($request);
+        if (is_wp_error($session)) return $session;
+        return rest_ensure_response(array('success' => true, 'user' => $this->profile_for($session)));
+    }
+
+    public function update_profile(WP_REST_Request $request) {
+        $session = $this->session($request);
+        if (is_wp_error($session)) return $session;
+
+        $current = $this->profile_for($session);
+        $name = $request->get_param('name');
+        if ($name !== null) {
+            $name = sanitize_text_field(wp_unslash($name));
+            $length = function_exists('mb_strlen') ? mb_strlen($name) : strlen($name);
+            if ($length < 2 || $length > 40) {
+                return new WP_Error('avk_profile_name', 'نام باید بین ۲ تا ۴۰ نویسه باشد.', array('status' => 400));
+            }
+            $current['name'] = $name;
+        }
+
+        foreach (array('notify_new_tracks', 'notify_bookings') as $field) {
+            $value = $request->get_param($field);
+            if ($value !== null) {
+                $current[$field] = rest_sanitize_boolean($value);
+            }
+        }
+
+        $profiles = $this->profiles();
+        $profiles[$this->profile_key($session)] = array(
+            'name' => $current['name'],
+            'avatar_url' => $current['avatar_url'],
+            'notify_new_tracks' => $current['notify_new_tracks'],
+            'notify_bookings' => $current['notify_bookings'],
+            'updated_at' => time(),
+        );
+        update_option(self::OPTION, $profiles, false);
+        return rest_ensure_response(array('success' => true, 'user' => $current));
+    }
+
+    public function upload_avatar(WP_REST_Request $request) {
+        $session = $this->session($request);
+        if (is_wp_error($session)) return $session;
+        $files = $request->get_file_params();
+        if (empty($files['avatar']) || !is_array($files['avatar'])) {
+            return new WP_Error('avk_avatar_missing', 'فایل تصویر انتخاب نشده است.', array('status' => 400));
+        }
+        $file = $files['avatar'];
+        if (!empty($file['error'])) {
+            return new WP_Error('avk_avatar_upload', 'بارگذاری تصویر انجام نشد.', array('status' => 400));
+        }
+        if (empty($file['size']) || (int) $file['size'] > 3 * MB_IN_BYTES) {
+            return new WP_Error('avk_avatar_size', 'حجم تصویر باید حداکثر ۳ مگابایت باشد.', array('status' => 400));
+        }
+
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+        $overrides = array(
+            'test_form' => false,
+            'mimes' => array(
+                'jpg|jpeg|jpe' => 'image/jpeg',
+                'png' => 'image/png',
+                'webp' => 'image/webp',
+            ),
+        );
+        $checked = wp_check_filetype_and_ext($file['tmp_name'], $file['name'], $overrides['mimes']);
+        if (empty($checked['type']) || strpos($checked['type'], 'image/') !== 0) {
+            return new WP_Error('avk_avatar_type', 'فقط تصویر JPG، PNG یا WebP مجاز است.', array('status' => 400));
+        }
+        $uploaded = wp_handle_upload($file, $overrides);
+        if (isset($uploaded['error'])) {
+            return new WP_Error('avk_avatar_upload', sanitize_text_field($uploaded['error']), array('status' => 400));
+        }
+
+        $current = $this->profile_for($session);
+        $current['avatar_url'] = esc_url_raw($uploaded['url']);
+        $profiles = $this->profiles();
+        $profiles[$this->profile_key($session)] = array(
+            'name' => $current['name'],
+            'avatar_url' => $current['avatar_url'],
+            'notify_new_tracks' => $current['notify_new_tracks'],
+            'notify_bookings' => $current['notify_bookings'],
+            'updated_at' => time(),
+        );
+        update_option(self::OPTION, $profiles, false);
+        return rest_ensure_response(array('success' => true, 'user' => $current));
+    }
+
+    public function delete_avatar(WP_REST_Request $request) {
+        $session = $this->session($request);
+        if (is_wp_error($session)) return $session;
+        $current = $this->profile_for($session);
+        $current['avatar_url'] = '';
+        $profiles = $this->profiles();
+        $profiles[$this->profile_key($session)] = array(
+            'name' => $current['name'],
+            'avatar_url' => '',
+            'notify_new_tracks' => $current['notify_new_tracks'],
+            'notify_bookings' => $current['notify_bookings'],
+            'updated_at' => time(),
+        );
+        update_option(self::OPTION, $profiles, false);
+        return rest_ensure_response(array('success' => true, 'user' => $current));
+    }
+}
+
+new AVK_User_Profiles();
