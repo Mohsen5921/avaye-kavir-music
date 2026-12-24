@@ -1088,10 +1088,36 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       await prefs.setString(key, newestId);
       if (previousId != null && previousId.isNotEmpty && previousId != newestId && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: const Text('آهنگ تازه‌ای در آوای کویر منتشر شده است.'),
-          action: SnackBarAction(label: 'مشاهده', onPressed: () {
-            setState(() { selectedTab = 1; showFavoritesOnly = false; showHistoryOnly = false; showPlaylistsOnly = false; });
-          }),
+          backgroundColor: const Color(0xFF21190F),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: gold.withValues(alpha: .75), width: 1),
+          ),
+          content: const Row(
+            textDirection: TextDirection.rtl,
+            children: [
+              Icon(Icons.music_note_rounded, color: Color(0xFFFFD477), size: 25),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'آهنگ تازه‌ای در آوای کویر منتشر شده است.',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: Color(0xFFFFE2A0), fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          action: SnackBarAction(
+            label: 'مشاهده',
+            textColor: Color(0xFFFFD477),
+            onPressed: () {
+              setState(() { selectedTab = 1; showFavoritesOnly = false; showHistoryOnly = false; showPlaylistsOnly = false; });
+            },
+          ),
+          duration: const Duration(seconds: 5),
         ));
       }
     } catch (_) {}
