@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:file_picker/file_picker.dart';
 import 'package:smart_auth/smart_auth.dart';
 import 'package:pinput/pinput.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -121,6 +122,66 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     if (mounted) setState(() { _busy = false; _codeSent = false; _message = 'از حساب خارج شدید.'; });
   }
 
+  Future<void> _editName(AvkUser user) async {
+    final controller = TextEditingController(text: user.name);
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF17130D),
+        title: const Text('ویرایش نام', style: TextStyle(color: _gold)),
+        content: TextField(
+          controller: controller,
+          maxLength: 40,
+          autofocus: true,
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            labelText: 'نام نمایشی',
+            labelStyle: const TextStyle(color: _gold),
+            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: _gold.withValues(alpha: .5))),
+            focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: _gold)),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black),
+            child: const Text('ذخیره')),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted) return;
+    try {
+      await UserAuthService.instance.updateProfile(name: controller.text);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام حساب ذخیره شد.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> _pickAvatar() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: false);
+      if (result == null || result.files.single.path == null || !mounted) return;
+      await UserAuthService.instance.uploadAvatar(result.files.single.path!);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تصویر پروفایل ذخیره شد.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
+  Future<void> _setNotification({required bool tracks, required bool value}) async {
+    try {
+      await UserAuthService.instance.updateProfile(
+        notifyNewTracks: tracks ? value : null,
+        notifyBookings: tracks ? null : value,
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
   Widget _accountTile(IconData icon, String title, String subtitle, String section) =>
       Material(
         color: _surface,
@@ -211,10 +272,13 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _gold, width: 1.5)),
-                    child: const CircleAvatar(
+                    child: CircleAvatar(
                       radius: 43,
                       backgroundColor: _surface,
-                      child: Icon(Icons.person_rounded, color: _gold, size: 54),
+                      backgroundImage: user.avatarUrl.isNotEmpty ? NetworkImage(user.avatarUrl) : null,
+                      child: user.avatarUrl.isEmpty
+                          ? const Icon(Icons.person_rounded, color: _gold, size: 54)
+                          : null,
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -233,6 +297,58 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                       border: Border.all(color: _gold.withValues(alpha: .30)),
                     ),
                     child: const Text('عضو آوای کویر', style: TextStyle(color: _gold, fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _editName(user),
+                        icon: const Icon(Icons.edit_rounded, size: 17),
+                        label: const Text('ویرایش نام'),
+                        style: OutlinedButton.styleFrom(foregroundColor: _gold, side: BorderSide(color: _gold.withValues(alpha: .5))),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _pickAvatar,
+                        icon: const Icon(Icons.add_a_photo_outlined, size: 17),
+                        label: const Text('تغییر عکس'),
+                        style: OutlinedButton.styleFrom(foregroundColor: _gold, side: BorderSide(color: _gold.withValues(alpha: .5))),
+                      ),
+                    ],
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 22),
+              const Align(
+                alignment: Alignment.centerRight,
+                child: Text('تنظیمات حساب و اعلان‌ها', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                decoration: BoxDecoration(
+                  color: _surface,
+                  borderRadius: BorderRadius.circular(17),
+                  border: Border.all(color: _gold.withValues(alpha: .22)),
+                ),
+                child: Column(children: [
+                  SwitchListTile(
+                    value: user.notifyNewTracks,
+                    onChanged: (value) => _setNotification(tracks: true, value: value),
+                    activeColor: _gold,
+                    title: const Text('اعلان آهنگ‌های تازه'),
+                    subtitle: const Text('با انتشار آهنگ جدید باخبر شوید', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                    secondary: const Icon(Icons.music_note_rounded, color: _gold),
+                  ),
+                  Divider(height: 1, color: _gold.withValues(alpha: .15)),
+                  SwitchListTile(
+                    value: user.notifyBookings,
+                    onChanged: (value) => _setNotification(tracks: false, value: value),
+                    activeColor: _gold,
+                    title: const Text('اعلان‌های رزرو'),
+                    subtitle: const Text('دریافت خبرهای مربوط به رزروها', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                    secondary: const Icon(Icons.event_available_rounded, color: _gold),
                   ),
                 ]),
               ),
