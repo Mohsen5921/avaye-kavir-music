@@ -381,9 +381,6 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     _loadAppVersion();
-    Future<void>.delayed(const Duration(seconds: 2), () {
-      if (mounted) unawaited(_openAppUpdates());
-    });
     player = avayeKavirAudioHandler.player;
     _equalizerController = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
     notificationSubscription = FirebaseMessaging.onMessage.listen((message) {
@@ -392,7 +389,35 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       final title = message.notification?.title ?? 'آهنگ تازه در آوای کویر';
       final body = message.notification?.body ?? 'کتابخانه موسیقی به‌روزرسانی شد.';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$title\n$body'), duration: const Duration(seconds: 5)),
+        SnackBar(
+          content: Row(
+            textDirection: TextDirection.rtl,
+            children: [
+              const Icon(Icons.music_note_rounded, color: gold, size: 25),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '$title\n$body',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    color: Color(0xFFFFE2A0),
+                    fontWeight: FontWeight.w600,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: const Color(0xFF21190F),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: gold.withValues(alpha: .75), width: 1),
+          ),
+          duration: const Duration(seconds: 5),
+        ),
       );
     });
     playerStateSubscription = player.playerStateStream.listen((state) {
@@ -578,6 +603,13 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         if (confirm == true) await _downloadAndInstallUpdate(apkUrl);
       } else if (latestBuild != null && latestBuild > currentBuild) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('فایل نصب نسخه جدید در دسترس نیست؛ کمی بعد دوباره تلاش کنید.')));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('برنامه شما به‌روز است؛ نسخه جدیدی منتشر نشده است.'),
+            duration: Duration(seconds: 4),
+          ),
+        );
       }
     } catch (_) {
       if (!mounted) return;
