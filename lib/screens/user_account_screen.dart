@@ -108,28 +108,29 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     if (mounted) setState(() { _busy = false; _codeSent = false; _message = 'از حساب خارج شدید.'; });
   }
 
+  Widget _messageBox() => Container(
+    margin: const EdgeInsets.only(top: 14),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: (_error ? Colors.red : _gold).withValues(alpha: .10), borderRadius: BorderRadius.circular(12)),
+    child: Text(_message!, textAlign: TextAlign.center,
+      style: TextStyle(color: _error ? Colors.redAccent : _gold, height: 1.6)),
+  );
 
-  Widget _accountTile(IconData icon, String title, String subtitle, String section) =>
-      Material(
-        color: _surface,
-        borderRadius: BorderRadius.circular(17),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(17),
-          onTap: () => widget.onOpenLibrary?.call(section),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(17),
-              border: Border.all(color: _gold.withValues(alpha: .22)),
-            ),
-            child: Row(children: [
-              Container(
-                width: 44, height: 44,
-                decoration: BoxDecoration(color: _gold.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)),
-                child: Icon(icon, color: _gold, size: 23),
-              ),
-              const SizedBox(width: 13),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, childre        if (user != null) {
+  Widget _libraryAction(IconData icon, String title, String section) => ListTile(
+    contentPadding: EdgeInsets.zero, leading: Icon(icon, color: _gold), title: Text(title),
+    trailing: const Icon(Icons.chevron_left, color: Colors.white54),
+    onTap: () => widget.onOpenLibrary?.call(section),
+  );
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: StreamBuilder<AvkUser?>(
+      stream: UserAuthService.instance.authStateChanges,
+      initialData: UserAuthService.instance.currentUser,
+      builder: (context, snapshot) {
+        final user = snapshot.data;
+        if (user != null) {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 28, 20, 120),
             children: [
@@ -200,29 +201,6 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
               ),
             ],
           );
-        }
-Weight: FontWeight.w600)),
-            const SizedBox(height: 6),
-            Text(user.phone, textAlign: TextAlign.center, textDirection: TextDirection.ltr,
-              style: const TextStyle(color: Colors.white70)),
-            const SizedBox(height: 22),
-            Container(padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: _surface, borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: _gold.withValues(alpha: .35))),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('کتابخانه شخصی من', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                _libraryAction(Icons.favorite_border, 'علاقه‌مندی‌ها', 'favorites'),
-                const Divider(color: Colors.white12),
-                _libraryAction(Icons.queue_music, 'پلی‌لیست‌های من', 'playlists'),
-                const Divider(color: Colors.white12),
-                _libraryAction(Icons.history, 'تاریخچه پخش', 'history'),
-              ])),
-            if (_message != null) _messageBox(),
-            const SizedBox(height: 18),
-            FilledButton.icon(onPressed: _busy ? null : _signOut,
-              icon: const Icon(Icons.logout), label: const Text('خروج از حساب کاربری'),
-              style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black)),
-          ]);
         }
         return Stack(children: [
           Positioned.fill(child: SvgPicture.asset('assets/images/avk_login_orchestra_bg.svg', fit: BoxFit.cover)),
