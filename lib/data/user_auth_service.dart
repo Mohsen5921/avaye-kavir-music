@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 class AvkUser {
   const AvkUser({
@@ -81,6 +82,20 @@ class UserAuthService {
   void _publishUser(AvkUser user) {
     currentUser = user;
     _changes.add(user);
+    _syncReleaseNotifications(user.notifyNewTracks);
+  }
+
+  Future<void> _syncReleaseNotifications(bool enabled) async {
+    try {
+      final messaging = FirebaseMessaging.instance;
+      if (enabled) {
+        await messaging.subscribeToTopic('avaye-kavir-new-releases');
+      } else {
+        await messaging.unsubscribeFromTopic('avaye-kavir-new-releases');
+      }
+    } catch (_) {
+      // Profile settings remain saved on the server; messaging can sync next time.
+    }
   }
 
   Future<void> restoreSession() async {
@@ -205,5 +220,6 @@ class UserAuthService {
     currentUser = null;
     await _storage.delete(key: 'avk_phone_session');
     _changes.add(null);
+    await _syncReleaseNotifications(true);
   }
 }
