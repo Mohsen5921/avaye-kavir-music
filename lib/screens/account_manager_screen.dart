@@ -388,6 +388,9 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
     final soundEngineer = TextEditingController(text: (item['sound_engineer'] ?? 'محسن فتاحی').toString());
     final form = GlobalKey<FormState>();
     int? coverId;
+    bool coverUploading = false;
+    double coverUploadProgress = 0;
+    String? selectedCoverUrl;
     String? categoryId = (item['category_id'] ?? '').toString().isEmpty ? null : item['category_id'].toString();
     if (!_categories.any((value) => value['id'].toString() == categoryId)) categoryId = null;
     final ok = await showDialog<bool>(
@@ -421,17 +424,92 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
           const SizedBox(height: 10),
           _input(audio, 'آدرس فایل صوتی', required: true),
           _input(lyrics, 'متن ترانه', multiline: true),
+          if (selectedCoverUrl != null) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                selectedCoverUrl!,
+                height: 130,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox(
+                  height: 60,
+                  child: Center(child: Text('پیش‌نمایش کاور در دسترس نیست')),
+                ),
+              ),
+            ),
+          ],
           OutlinedButton.icon(
-            onPressed: () async {
-              try { final file = await _upload(['jpg','jpeg','png','webp']); if (file != null) coverId = int.tryParse(file['id'].toString()); }
-              catch(e) { if(mounted) _message(e.toString()); }
+            onPressed: coverUploading ? null : () async {
+              try {
+                final picked = await FilePicker.platform.pickFiles(
+                  type: FileType.custom,
+                  allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
+                  withData: true,
+                );
+                if (picked == null || picked.files.isEmpty) return;
+                final selected = picked.files.single;
+                final bytes = selected.bytes;
+                if (bytes == null) throw Exception('خواندن تصویر انتخاب‌شده ممکن نشد.');
+                refresh(() { coverUploading = true; coverUploadProgress = 0; });
+                final file = await _api.uploadMedia(
+                  bytes: bytes,
+                  fileName: selected.name,
+                  onProgress: (sent, total) {
+                    if (ctx.mounted) refresh(() {
+                      coverUploadProgress = total > 0 ? (sent / total).clamp(0.0, 1.0) : 0;
+                    });
+                  },
+                );
+                if (ctx.mounted) {
+                  refresh(() {
+                    coverId = int.tryParse(file['id'].toString());
+                    selectedCoverUrl = (file['source_url'] ?? '').toString();
+                    coverUploadProgress = 1;
+                  });
+                  if (coverId != null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('کاور با موفقیت آپلود شد؛ برای ثبت نهایی ذخیره تغییرات را بزن.')),
+                    );
+                  } else {
+                    throw Exception('سرور شناسه کاور را برنگرداند.');
+                  }
+                }
+              } catch(e) {
+                if (ctx.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('آپلود کاور ناموفق بود: ' + e.toString())),
+                  );
+                }
+              } finally {
+                if (ctx.mounted) refresh(() => coverUploading = false);
+              }
             },
-            icon: const Icon(Icons.image), label: const Text('تغییر کاور آهنگ'),
+            icon: coverUploading
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.image),
+            label: Text(coverUploading ? 'در حال آپلود کاور...' : coverId == null ? 'تغییر کاور آهنگ' : 'کاور آپلود شد؛ تغییر دوباره'),
           ),
+          if (coverUploading) ...[
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: coverUploadProgress,
+              color: _managerGold,
+              backgroundColor: Colors.white12,
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                'در حال آپلود کاور: ${(coverUploadProgress * 100).round()}٪',
+                style: const TextStyle(color: _managerGold, fontSize: 12),
+              ),
+            ),
+          ],
         ]))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ذخیره تغییرات')),
+          TextButton(onPressed: coverUploading ? null : () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+          FilledButton(onPressed: coverUploading ? null : () => Navigator.pop(ctx, true), child: const Text('ذخیره تغییرات')),
         ],
       ))),
     );
