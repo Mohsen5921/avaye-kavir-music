@@ -108,6 +108,46 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     if (mounted) setState(() { _busy = false; _codeSent = false; _message = 'از حساب خارج شدید.'; });
   }
 
+  Widget _accountTile(IconData icon, String title, String subtitle, String section) =>
+      Material(
+        color: _surface,
+        borderRadius: BorderRadius.circular(17),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(17),
+          onTap: () => widget.onOpenLibrary?.call(section),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: _gold.withValues(alpha: .22)),
+            ),
+            child: Row(children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: _gold.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, color: _gold, size: 23),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    const SizedBox(height: 4),
+                    Text(subtitle, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_left_rounded, color: _gold),
+            ]),
+          ),
+        ),
+      );
+
   Widget _messageBox() => Container(
     margin: const EdgeInsets.only(top: 14),
     padding: const EdgeInsets.all(12),
