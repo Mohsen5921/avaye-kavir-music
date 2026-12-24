@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:smart_auth/smart_auth.dart';
 import 'package:pinput/pinput.dart';
@@ -63,6 +64,17 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     }
   }
 
+  String _friendlyNetworkMessage(Object error) {
+    if (error is SocketException ||
+        error is HttpException ||
+        error is HandshakeException ||
+        error is TimeoutException ||
+        error is http.ClientException) {
+      return 'اتصال اینترنت برقرار نیست. لطفاً اینترنت خود را روشن کنید و دوباره تلاش کنید.';
+    }
+    return error.toString().replaceFirst('Exception: ', '');
+  }
+
   Future<void> _sendCode() async {
     final phone = _phone.text.trim();
     if (!RegExp(r'^09[0-9]{9}$').hasMatch(phone)) {
@@ -80,7 +92,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
       unawaited(_listenForOtp(consentFuture));
     } catch (e) {
       if (!mounted) return;
-      setState(() { _error = true; _message = e.toString().replaceFirst('Exception: ', ''); });
+      setState(() { _error = true; _message = _friendlyNetworkMessage(e); });
     } finally { if (mounted) setState(() => _busy = false); }
   }
 
