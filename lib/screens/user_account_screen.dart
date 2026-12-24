@@ -108,39 +108,100 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     if (mounted) setState(() { _busy = false; _codeSent = false; _message = 'از حساب خارج شدید.'; });
   }
 
-  Widget _messageBox() => Container(
-    margin: const EdgeInsets.only(top: 14),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: (_error ? Colors.red : _gold).withValues(alpha: .10), borderRadius: BorderRadius.circular(12)),
-    child: Text(_message!, textAlign: TextAlign.center,
-      style: TextStyle(color: _error ? Colors.redAccent : _gold, height: 1.6)),
-  );
 
-  Widget _libraryAction(IconData icon, String title, String section) => ListTile(
-    contentPadding: EdgeInsets.zero, leading: Icon(icon, color: _gold), title: Text(title),
-    trailing: const Icon(Icons.chevron_left, color: Colors.white54),
-    onTap: () => widget.onOpenLibrary?.call(section),
-  );
-
-  @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
-    child: StreamBuilder<AvkUser?>(
-      stream: UserAuthService.instance.authStateChanges,
-      initialData: UserAuthService.instance.currentUser,
-      builder: (context, snapshot) {
-        final user = snapshot.data;
-        if (user != null) {
-          return ListView(padding: const EdgeInsets.fromLTRB(24, 36, 24, 120), children: [
-            const SizedBox(height: 20),
-            const CircleAvatar(radius: 48, backgroundColor: _surface,
-              child: Icon(Icons.account_circle_outlined, color: _gold, size: 76)),
-            const SizedBox(height: 18),
-            const Text('حساب کاربری شما', textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            const Text('کاربر آوای کویر', textAlign: TextAlign.center,
-              style: TextStyle(color: _gold, fontSize: 18, fontWeight: FontWeight.w600)),
+  Widget _accountTile(IconData icon, String title, String subtitle, String section) =>
+      Material(
+        color: _surface,
+        borderRadius: BorderRadius.circular(17),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(17),
+          onTap: () => widget.onOpenLibrary?.call(section),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: _gold.withValues(alpha: .22)),
+            ),
+            child: Row(children: [
+              Container(
+                width: 44, height: 44,
+                decoration: BoxDecoration(color: _gold.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)),
+                child: Icon(icon, color: _gold, size: 23),
+              ),
+              const SizedBox(width: 13),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, childre        if (user != null) {
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 28, 20, 120),
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(26),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [Color(0xFF302516), Color(0xFF17130D), Color(0xFF100E0B)],
+                  ),
+                  border: Border.all(color: _gold.withValues(alpha: .55)),
+                  boxShadow: [BoxShadow(color: _gold.withValues(alpha: .10), blurRadius: 24, offset: const Offset(0, 10))],
+                ),
+                child: Column(children: [
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _gold, width: 1.5)),
+                    child: const CircleAvatar(
+                      radius: 43,
+                      backgroundColor: _surface,
+                      child: Icon(Icons.person_rounded, color: _gold, size: 54),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(user.name.isNotEmpty ? user.name : 'کاربر آوای کویر',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _gold)),
+                  const SizedBox(height: 7),
+                  Text(user.phone, textDirection: TextDirection.ltr,
+                    style: const TextStyle(color: Colors.white70, fontSize: 15)),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _gold.withValues(alpha: .10),
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(color: _gold.withValues(alpha: .30)),
+                    ),
+                    child: const Text('عضو آوای کویر', style: TextStyle(color: _gold, fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 22),
+              const Align(
+                alignment: Alignment.centerRight,
+                child: Text('کتابخانه شخصی من', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 12),
+              _accountTile(Icons.favorite_rounded, 'علاقه‌مندی‌ها', 'آهنگ‌هایی که ذخیره کرده‌اید', 'favorites'),
+              const SizedBox(height: 10),
+              _accountTile(Icons.queue_music_rounded, 'پلی‌لیست‌های من', 'ساخت و مدیریت فهرست آهنگ‌ها', 'playlists'),
+              const SizedBox(height: 10),
+              _accountTile(Icons.history_rounded, 'تاریخچه پخش', 'بازگشت به آهنگ‌های شنیده‌شده', 'history'),
+              if (_message != null) _messageBox(),
+              const SizedBox(height: 22),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _signOut,
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text('خروج از حساب کاربری'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _gold,
+                  side: BorderSide(color: _gold.withValues(alpha: .55)),
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                ),
+              ),
+            ],
+          );
+        }
+Weight: FontWeight.w600)),
             const SizedBox(height: 6),
             Text(user.phone, textAlign: TextAlign.center, textDirection: TextDirection.ltr,
               style: const TextStyle(color: Colors.white70)),
