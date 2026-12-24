@@ -341,15 +341,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                     subtitle: const Text('با انتشار آهنگ جدید باخبر شوید', style: TextStyle(color: Colors.white54, fontSize: 12)),
                     secondary: const Icon(Icons.music_note_rounded, color: _gold),
                   ),
-                  Divider(height: 1, color: _gold.withValues(alpha: .15)),
-                  SwitchListTile(
-                    value: user.notifyBookings,
-                    onChanged: (value) => _setNotification(tracks: false, value: value),
-                    activeColor: _gold,
-                    title: const Text('اعلان‌های رزرو'),
-                    subtitle: const Text('دریافت خبرهای مربوط به رزروها', style: TextStyle(color: Colors.white54, fontSize: 12)),
-                    secondary: const Icon(Icons.event_available_rounded, color: _gold),
-                  ),
+
                 ]),
               ),
               const SizedBox(height: 22),
