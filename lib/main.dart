@@ -448,6 +448,13 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     _loadPlayHistory();
     _loadHomeConfig();
     _loadHomeVideos();
+
+    // Check for a newer published build after the home screen is ready.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(seconds: 2), () {
+        if (mounted) unawaited(_checkForUpdatesOnStartup());
+      });
+    });
   }
 
   bool _hasCheckedStartupUpdate = false;
@@ -571,8 +578,13 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     try {
       final response = await http.get(
         Uri.parse('https://api.github.com/repos/Mohsen5921/avaye-kavir-music/releases/latest'),
-        headers: const {'Accept': 'application/vnd.github+json'},
-      ).timeout(const Duration(seconds: 15));
+        headers: const {
+          'Accept': 'application/vnd.github+json',
+          'User-Agent': 'AvayeKavir-Android',
+          'Cache-Control': 'no-cache',
+          'Pragma': 'no-cache',
+        },
+      ).timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) throw Exception('release lookup failed');
       final release = jsonDecode(response.body) as Map<String, dynamic>;
       final tag = (release['tag_name'] ?? '').toString();
@@ -707,7 +719,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         throw HttpException('سرور فایل نصب را ارسال نکرد (کد ${response.statusCode}).');
       }
 
-      totalBytes = response.contentLength ?? 0;
+      totalBytes = response.contentLength ??
+          int.tryParse(response.headers['content-length'] ?? '') ??
+          0;
       final directory = await getTemporaryDirectory();
       final apkFile = File('${directory.path}/avaye-kavir-update.apk');
       if (await apkFile.exists()) await apkFile.delete();
@@ -1259,36 +1273,6 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       // Awaiting just_audio's play() future can keep _openSong waiting,
       // leaving only the mini-player visible until playback ends.
       unawaited(avayeKavirAudioHandler.play());
-      // Temporary diagnostic: compare the player's state with the state
-      // published to Android by AudioService after playback starts.
-      unawaited(Future<void>.delayed(const Duration(seconds: 1)).then((_) async {
-        try {
-          final publishedState = await avayeKavirAudioHandler.playbackState
-              .first
-              .timeout(const Duration(seconds: 2));
-          if (!mounted) return;
-          final playerState = player.playerState;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              duration: const Duration(seconds: 8),
-              content: Text(
-                'آزمایش اعلان پخش\\n'
-                'وضعیت پخش‌کننده: ${playerState.playing ? "فعال" : "غیرفعال"}\\n'
-                'وضعیت ارسالی به اندروید: ${publishedState.playing ? "فعال" : "غیرفعال"}\\n'
-                'مرحله پخش: ${publishedState.processingState.name}',
-              ),
-            ),
-          );
-        } catch (error) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              duration: const Duration(seconds: 8),
-              content: Text('خواندن وضعیت ارسالی به اندروید ناموفق بود: $error'),
-            ),
-          );
-        }
-      }));
       unawaited(_recordPlayHistory(song));
       unawaited(
         catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}),
