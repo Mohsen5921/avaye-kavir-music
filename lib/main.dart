@@ -359,6 +359,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   bool showFavoritesOnly = false;
   bool showPlaylistsOnly = false;
   bool showHistoryOnly = false;
+  bool showDownloadedOnly = false;
   List<String> playHistoryIds = [];
   String get _historyStorageKey => 'user_play_history_${UserAuthService.instance.currentUser?.uid ?? 'guest'}';
   String get _favoriteStorageKey => 'favorite_song_ids_${UserAuthService.instance.currentUser?.uid ?? 'guest'}';
@@ -2597,6 +2598,43 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     }
   }
 
+  Widget _homeLibraryShortcut({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, color: gold, size: 20),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: const Color(0xFFFFE2A0),
+        side: BorderSide(color: gold.withValues(alpha: .65)),
+        backgroundColor: const Color(0xFF17120B).withValues(alpha: .88),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 15),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+  }
+
+  void _openLibraryShortcut({
+    bool playlists = false,
+    bool favorites = false,
+    bool history = false,
+    bool downloads = false,
+  }) {
+    setState(() {
+      selectedTab = 1;
+      showPlaylistsOnly = playlists;
+      showFavoritesOnly = favorites;
+      showHistoryOnly = history;
+      showDownloadedOnly = downloads;
+      if (!playlists) searchQuery = '';
+    });
+    if (playlists) _loadPlaylists();
+    if (history) _loadPlayHistory();
+  }
+
   Widget _homePage() => Stack(
     fit: StackFit.expand,
     children: [
@@ -2679,8 +2717,47 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                   )),
                 ),
               ],
-              const SizedBox(height: 23),
+              const SizedBox(height: 12),
             ],
+            Padding(
+              padding: const EdgeInsets.only(bottom: 22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: _homeLibraryShortcut(
+                        icon: Icons.queue_music_rounded,
+                        label: 'پلی‌لیست‌های من',
+                        onTap: () => _openLibraryShortcut(playlists: true),
+                      )),
+                      const SizedBox(width: 9),
+                      Expanded(child: _homeLibraryShortcut(
+                        icon: Icons.favorite_rounded,
+                        label: 'آهنگ‌های لایک‌شده',
+                        onTap: () => _openLibraryShortcut(favorites: true),
+                      )),
+                    ],
+                  ),
+                  const SizedBox(height: 9),
+                  Row(
+                    children: [
+                      Expanded(child: _homeLibraryShortcut(
+                        icon: Icons.history_rounded,
+                        label: 'اخیراً شنیده‌شده',
+                        onTap: () => _openLibraryShortcut(history: true),
+                      )),
+                      const SizedBox(width: 9),
+                      Expanded(child: _homeLibraryShortcut(
+                        icon: Icons.download_done_rounded,
+                        label: 'آهنگ‌های دانلودشده',
+                        onTap: () => _openLibraryShortcut(downloads: true),
+                      )),
+                    ],
+                  ),
+                ],
+              ),
+            ),
             if (songs.isNotEmpty) ...[
               _sectionTitle('انتخاب ویژه امروز', 'پخش آهنگ', () {
                 final day = DateTime.now().difference(DateTime(2020, 1, 1)).inDays;
@@ -3063,8 +3140,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           song.subtitle.toLowerCase().contains(query);
       final matchesFavorite = !showFavoritesOnly || favoriteSongIds.contains(song.id);
       final matchesHistory = !showHistoryOnly || playHistoryIds.contains(song.id);
+      final matchesDownloaded = !showDownloadedOnly || downloadedSongIds.contains(song.id);
       final matchesCategory = selectedCategoryId == null || song.categoryId == selectedCategoryId;
-      return matchesQuery && matchesFavorite && matchesHistory && matchesCategory;
+      return matchesQuery && matchesFavorite && matchesHistory && matchesDownloaded && matchesCategory;
     }).toList();
     if (showHistoryOnly) {
       filteredSongs.sort((a, b) => playHistoryIds.indexOf(a.id).compareTo(playHistoryIds.indexOf(b.id)));
@@ -3096,28 +3174,6 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           ),
           const SizedBox(height: 12),
         ],
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => setState(() { showPlaylistsOnly = false; showFavoritesOnly = false; showHistoryOnly = false; }),
-                icon: const Icon(Icons.library_music),
-                label: const Text('همه آهنگ‌ها'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  setState(() { showPlaylistsOnly = true; showFavoritesOnly = false; showHistoryOnly = false; });
-                  if (UserAuthService.instance.currentUser != null) _loadPlaylists();
-                },
-                icon: const Icon(Icons.queue_music),
-                label: const Text('پلی‌لیست‌های من'),
-              ),
-            ),
-          ],
-        ),
         if (showPlaylistsOnly) ...[
           const SizedBox(height: 12),
           if (UserAuthService.instance.currentUser == null)
@@ -3211,34 +3267,6 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           ],
         ],
         const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          children: [
-            ChoiceChip(
-              avatar: const Icon(Icons.history, size: 16),
-              label: const Text('تاریخچه پخش'),
-              selected: showHistoryOnly,
-              selectedColor: gold.withValues(alpha: .22),
-              onSelected: (_) {
-                setState(() { showHistoryOnly = true; showFavoritesOnly = false; showPlaylistsOnly = false; });
-                _loadPlayHistory();
-              },
-            ),
-            ChoiceChip(
-              label: const Text('همه آهنگ‌ها'),
-              selected: !showFavoritesOnly && !showHistoryOnly,
-              selectedColor: gold.withValues(alpha: .22),
-              onSelected: (_) => setState(() { showFavoritesOnly = false; showHistoryOnly = false; showPlaylistsOnly = false; }),
-            ),
-            ChoiceChip(
-              avatar: const Icon(Icons.favorite, size: 16),
-              label: const Text('علاقه‌مندی‌ها'),
-              selected: showFavoritesOnly,
-              selectedColor: gold.withValues(alpha: .22),
-              onSelected: (_) => setState(() { showFavoritesOnly = true; showHistoryOnly = false; showPlaylistsOnly = false; }),
-            ),
-          ],
-        ),
         const SizedBox(height: 12),
         TextField(
           textDirection: TextDirection.rtl,
@@ -3272,7 +3300,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           Center(child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              showHistoryOnly ? 'هنوز آهنگی پخش نکرده‌اید.' : showFavoritesOnly ? 'هنوز آهنگی به علاقه‌مندی‌ها اضافه نکرده‌اید.' : 'نتیجه‌ای برای جستجوی شما پیدا نشد.',
+              showHistoryOnly ? 'هنوز آهنگی پخش نکرده‌اید.' : showFavoritesOnly ? 'هنوز آهنگی به علاقه‌مندی‌ها اضافه نکرده‌اید.' : showDownloadedOnly ? 'هنوز آهنگی دانلود نکرده‌اید.' : 'نتیجه‌ای برای جستجوی شما پیدا نشد.',
               style: const TextStyle(color: muted),
               textAlign: TextAlign.center,
             ),
