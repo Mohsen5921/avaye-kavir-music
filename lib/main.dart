@@ -1312,12 +1312,29 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         'playing_observed=${firstPlayingState.playing}',
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'زمان آماده‌سازی: ${sourceSetupMs}ms | شروع پلیر: ${totalStartMs}ms',
+        // The full-screen player is a Dialog route, so a Scaffold SnackBar
+        // can be hidden behind it. Show diagnostics above the player instead.
+        await showDialog<void>(
+          context: context,
+          builder: (diagnosticContext) => AlertDialog(
+            backgroundColor: const Color(0xFF201A12),
+            title: const Text(
+              'گزارش شروع پخش',
+              style: TextStyle(color: gold, fontWeight: FontWeight.bold),
             ),
-            duration: const Duration(seconds: 4),
+            content: Text(
+              'زمان آماده‌سازی: ${sourceSetupMs} میلی‌ثانیه\n'
+              'زمان تا وضعیت پخش: ${totalStartMs} میلی‌ثانیه\n'
+              'وضعیت پلیر: ${firstPlayingState.playing ? 'در حال پخش' : 'شروع نشده'}',
+              style: const TextStyle(color: Colors.white, height: 1.8),
+              textDirection: TextDirection.rtl,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(diagnosticContext).pop(),
+                child: const Text('متوجه شدم', style: TextStyle(color: gold)),
+              ),
+            ],
           ),
         );
       }
