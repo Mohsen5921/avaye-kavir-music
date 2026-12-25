@@ -1275,6 +1275,11 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         tag: mediaTag,
       );
 
+      // Measure source setup separately from the player's transition to
+      // playing. This helps identify whether the delay is in source loading
+      // or in the first network buffer, without changing online playback.
+      final playbackStopwatch = Stopwatch()..start();
+
       // Android may still be restoring the audio session immediately after
       // an APK update. Retry source preparation once before reporting failure.
       try {
@@ -1287,14 +1292,35 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         await Future<void>.delayed(const Duration(milliseconds: 350));
         await player.setAudioSource(audioSource, preload: false);
       }
+      final sourceSetupMs = playbackStopwatch.elapsedMilliseconds;
 
       avayeKavirAudioHandler.publishMediaItem(mediaTag);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
 
-      // Start playback without awaiting the track's completion.
-      // Awaiting just_audio's play() future can keep _openSong waiting,
-      // leaving only the mini-player visible until playback ends.
+      // Listen before requesting playback so the first playing transition
+      // is captured reliably. The timeout prevents diagnostics hanging.
+      final firstPlaying = player.playerStateStream
+          .firstWhere((state) => state.playing)
+          .timeout(const Duration(seconds: 25), onTimeout: () => player.playerState);
       unawaited(avayeKavirAudioHandler.play());
+      final firstPlayingState = await firstPlaying;
+      final totalStartMs = playbackStopwatch.elapsedMilliseconds;
+      debugPrint(
+        'AVK_PLAYBACK_DIAG song_id=${song.id} '
+        'source_setup_ms=$sourceSetupMs '
+        'first_playing_ms=$totalStartMs '
+        'playing_observed=${firstPlayingState.playing}',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'زمان آماده‌سازی: ${sourceSetupMs}ms | شروع پلیر: ${totalStartMs}ms',
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
       unawaited(_recordPlayHistory(song));
       unawaited(
         catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}),
