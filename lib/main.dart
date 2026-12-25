@@ -1297,23 +1297,33 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       avayeKavirAudioHandler.publishMediaItem(mediaTag);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
 
-      // Listen before requesting playback so the first playing transition
-      // is captured reliably. The timeout prevents diagnostics hanging.
+      // A "playing" state can be reported before audio data is ready.
+      // Measure actual playback progress by waiting for the position to advance.
       final firstPlaying = player.playerStateStream
           .firstWhere((state) => state.playing)
           .timeout(const Duration(seconds: 25), onTimeout: () => player.playerState);
+      final firstPositionProgress = player.positionStream
+          .firstWhere((position) => position > Duration.zero)
+          .timeout(
+            const Duration(seconds: 30),
+            onTimeout: () => player.position,
+          );
       unawaited(avayeKavirAudioHandler.play());
       final firstPlayingState = await firstPlaying;
-      final totalStartMs = playbackStopwatch.elapsedMilliseconds;
+      final firstProgressPosition = await firstPositionProgress;
+      final progressStartMs = playbackStopwatch.elapsedMilliseconds;
+      final progressObserved = firstProgressPosition > Duration.zero;
       debugPrint(
         'AVK_PLAYBACK_DIAG song_id=${song.id} '
         'source_setup_ms=$sourceSetupMs '
-        'first_playing_ms=$totalStartMs '
+        'first_playing_ms=${playbackStopwatch.elapsedMilliseconds} '
+        'first_position_progress_ms=$progressStartMs '
+        'progress_observed=$progressObserved '
         'playing_observed=${firstPlayingState.playing}',
       );
       if (mounted) {
-        // The full-screen player is a Dialog route, so a Scaffold SnackBar
-        // can be hidden behind it. Show diagnostics above the player instead.
+        // The full-screen player is a Dialog route, so show diagnostics
+        // in a second dialog above it rather than behind the player.
         await showDialog<void>(
           context: context,
           builder: (diagnosticContext) => AlertDialog(
@@ -1323,9 +1333,10 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
               style: TextStyle(color: gold, fontWeight: FontWeight.bold),
             ),
             content: Text(
-              'زمان آماده‌سازی: ${sourceSetupMs} میلی‌ثانیه\n'
-              'زمان تا وضعیت پخش: ${totalStartMs} میلی‌ثانیه\n'
-              'وضعیت پلیر: ${firstPlayingState.playing ? 'در حال پخش' : 'شروع نشده'}',
+              'زمان آماده‌سازی منبع: ${sourceSetupMs} میلی‌ثانیه\n'
+              'زمان تغییر وضعیت پلیر: ${playbackStopwatch.elapsedMilliseconds} میلی‌ثانیه\n'
+              'زمان تا جلو رفتن آهنگ: ${progressStartMs} میلی‌ثانیه\n'
+              'وضعیت پیشرفت صدا: ${progressObserved ? 'شروع شده' : 'هنوز شروع نشده'}',
               style: const TextStyle(color: Colors.white, height: 1.8),
               textDirection: TextDirection.rtl,
             ),
