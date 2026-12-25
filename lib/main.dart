@@ -1275,80 +1275,11 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         tag: mediaTag,
       );
 
-      // Measure source setup separately from the player's transition to
-      // playing. This helps identify whether the delay is in source loading
-      // or in the first network buffer, without changing online playback.
-      final playbackStopwatch = Stopwatch()..start();
-
-      // Android may still be restoring the audio session immediately after
-      // an APK update. Retry source preparation once before reporting failure.
-      try {
-        await player.setAudioSource(audioSource, preload: false);
-      } catch (firstError) {
-        debugPrint('AVK first audio source attempt failed: $firstError');
-        try {
-          await player.stop();
-        } catch (_) {}
-        await Future<void>.delayed(const Duration(milliseconds: 350));
-        await player.setAudioSource(audioSource, preload: false);
-      }
-      final sourceSetupMs = playbackStopwatch.elapsedMilliseconds;
-
+      // Start playback immediately after assigning the online source.
+      // Do not wait for position diagnostics or show a blocking diagnostic dialog.
       avayeKavirAudioHandler.publishMediaItem(mediaTag);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
-
-      // A "playing" state can be reported before audio data is ready.
-      // Measure actual playback progress by waiting for the position to advance.
-      final firstPlaying = player.playerStateStream
-          .firstWhere((state) => state.playing)
-          .timeout(const Duration(seconds: 25), onTimeout: () => player.playerState);
-      final firstPositionProgress = player.positionStream
-          .firstWhere((position) => position > Duration.zero)
-          .timeout(
-            const Duration(seconds: 30),
-            onTimeout: () => player.position,
-          );
       unawaited(avayeKavirAudioHandler.play());
-      final firstPlayingState = await firstPlaying;
-      final firstProgressPosition = await firstPositionProgress;
-      final progressStartMs = playbackStopwatch.elapsedMilliseconds;
-      final progressObserved = firstProgressPosition > Duration.zero;
-      debugPrint(
-        'AVK_PLAYBACK_DIAG song_id=${song.id} '
-        'source_setup_ms=$sourceSetupMs '
-        'first_playing_ms=${playbackStopwatch.elapsedMilliseconds} '
-        'first_position_progress_ms=$progressStartMs '
-        'progress_observed=$progressObserved '
-        'playing_observed=${firstPlayingState.playing}',
-      );
-      if (mounted) {
-        // The full-screen player is a Dialog route, so show diagnostics
-        // in a second dialog above it rather than behind the player.
-        await showDialog<void>(
-          context: context,
-          builder: (diagnosticContext) => AlertDialog(
-            backgroundColor: const Color(0xFF201A12),
-            title: const Text(
-              'گزارش شروع پخش',
-              style: TextStyle(color: gold, fontWeight: FontWeight.bold),
-            ),
-            content: Text(
-              'زمان آماده‌سازی منبع: ${sourceSetupMs} میلی‌ثانیه\n'
-              'زمان تغییر وضعیت پلیر: ${playbackStopwatch.elapsedMilliseconds} میلی‌ثانیه\n'
-              'زمان تا جلو رفتن آهنگ: ${progressStartMs} میلی‌ثانیه\n'
-              'وضعیت پیشرفت صدا: ${progressObserved ? 'شروع شده' : 'هنوز شروع نشده'}',
-              style: const TextStyle(color: Colors.white, height: 1.8),
-              textDirection: TextDirection.rtl,
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(diagnosticContext).pop(),
-                child: const Text('متوجه شدم', style: TextStyle(color: gold)),
-              ),
-            ],
-          ),
-        );
-      }
       unawaited(_recordPlayHistory(song));
       unawaited(
         catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}),
