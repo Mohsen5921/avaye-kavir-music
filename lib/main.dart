@@ -911,13 +911,17 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   Future<void> _loadPlayHistory() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getStringList(_historyStorageKey) ?? const <String>[];
+    final latestOnly = saved.isEmpty ? <String>[] : <String>[saved.first];
+    if (saved.length != latestOnly.length) {
+      await prefs.setStringList(_historyStorageKey, latestOnly);
+    }
     if (!mounted) return;
-    setState(() => playHistoryIds = saved);
+    setState(() => playHistoryIds = latestOnly);
   }
 
   Future<void> _recordPlayHistory(Song song) async {
-    final updated = <String>[song.id, ...playHistoryIds.where((id) => id != song.id)];
-    if (updated.length > 100) updated.removeRange(100, updated.length);
+    // Keep only the most recently played song in the history shortcut.
+    final updated = <String>[song.id];
     if (mounted) setState(() => playHistoryIds = updated);
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -2488,7 +2492,17 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         label: label,
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => setState(() => selectedTab = index),
+          onTap: () => setState(() {
+            selectedTab = index;
+            if (index == 1) {
+              showPlaylistsOnly = false;
+              showFavoritesOnly = false;
+              showHistoryOnly = false;
+              showDownloadedOnly = false;
+              selectedCategoryId = null;
+              searchQuery = '';
+            }
+          }),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Column(
@@ -3151,10 +3165,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('کتابخانه موسیقی', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        const Text('آهنگ‌های آوای کویر', style: TextStyle(color: muted)),
-        const SizedBox(height: 14),
+        const SizedBox(height: 4),
         if (homeCategories.isNotEmpty) ...[
           SizedBox(
             height: 104,
