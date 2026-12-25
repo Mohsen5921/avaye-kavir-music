@@ -1283,14 +1283,14 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       // Android may still be restoring the audio session immediately after
       // an APK update. Retry source preparation once before reporting failure.
       try {
-        await player.setAudioSource(audioSource, preload: true);
+        await player.setAudioSource(audioSource, preload: false);
       } catch (firstError) {
         debugPrint('AVK first audio source attempt failed: $firstError');
         try {
           await player.stop();
         } catch (_) {}
         await Future<void>.delayed(const Duration(milliseconds: 350));
-        await player.setAudioSource(audioSource, preload: true);
+        await player.setAudioSource(audioSource, preload: false);
       }
       final sourceSetupMs = playbackStopwatch.elapsedMilliseconds;
 
