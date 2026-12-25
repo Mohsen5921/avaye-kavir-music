@@ -1262,16 +1262,18 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         return;
       }
 
-      final offlineFile = await downloadService.downloadedFile(song.id, song.audioUrl!);
+      // Playback stays online: never inspect or select a local download here.
+      // Manual downloads remain available through the separate download action.
       final mediaTag = MediaItem(
         id: 'avaye-kavir-${song.id}',
         title: song.title,
         artist: song.subtitle,
         artUri: song.coverUrl == null ? null : Uri.tryParse(song.coverUrl!),
       );
-      final audioSource = offlineFile != null
-          ? AudioSource.file(offlineFile.path, tag: mediaTag)
-          : AudioSource.uri(Uri.parse(song.audioUrl!), tag: mediaTag);
+      final audioSource = AudioSource.uri(
+        Uri.parse(song.audioUrl!),
+        tag: mediaTag,
+      );
 
       // Android may still be restoring the audio session immediately after
       // an APK update. Retry source preparation once before reporting failure.
