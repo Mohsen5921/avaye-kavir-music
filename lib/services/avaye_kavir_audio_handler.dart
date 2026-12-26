@@ -19,6 +19,8 @@ class AvayeKavirAudioHandler extends BaseAudioHandler with SeekHandler {
 
   late final StreamSubscription<PlayerState> _playerStateSubscription;
   late final StreamSubscription<PlaybackEvent> _playbackEventSubscription;
+  List<MediaItem> _publishedQueue = <MediaItem>[];
+  int _queueIndex = 0;
 
   AvayeKavirAudioHandler() {
     _playerStateSubscription = player.playerStateStream.listen((_) {
@@ -30,9 +32,20 @@ class AvayeKavirAudioHandler extends BaseAudioHandler with SeekHandler {
     _broadcastPlaybackState();
   }
 
-  void publishMediaItem(MediaItem item) {
-    mediaItem.add(item);
-    queue.add(<MediaItem>[item]);
+  void publishQueue(List<MediaItem> items, int currentIndex) {
+    _publishedQueue = List<MediaItem>.unmodifiable(items);
+    _queueIndex = _publishedQueue.isEmpty
+        ? 0
+        : currentIndex.clamp(0, _publishedQueue.length - 1).toInt();
+    queue.add(_publishedQueue);
+    mediaItem.add(_publishedQueue.isEmpty ? null : _publishedQueue[_queueIndex]);
+    _broadcastPlaybackState();
+  }
+
+  void publishCurrentIndex(int? index) {
+    if (index == null || index < 0 || index >= _publishedQueue.length) return;
+    _queueIndex = index;
+    mediaItem.add(_publishedQueue[index]);
     _broadcastPlaybackState();
   }
 
@@ -48,6 +61,8 @@ class AvayeKavirAudioHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> stop() async {
     await player.stop();
+    _publishedQueue = <MediaItem>[];
+    _queueIndex = 0;
     mediaItem.add(null);
     queue.add(<MediaItem>[]);
     _broadcastPlaybackState();
@@ -81,7 +96,7 @@ class AvayeKavirAudioHandler extends BaseAudioHandler with SeekHandler {
         bufferedPosition: event?.bufferedPosition ?? player.bufferedPosition,
         speed: player.speed,
         updateTime: DateTime.now(),
-        queueIndex: 0,
+        queueIndex: _queueIndex,
       ),
     );
   }
