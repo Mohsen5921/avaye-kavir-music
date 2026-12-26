@@ -1344,7 +1344,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       queuedSongs.map(_audioSourceForSong).toList(),
       initialIndex: safeIndex,
       initialPosition: Duration.zero,
-      useLazyPreparation: true,
+      preload: true,
     );
     avayeKavirAudioHandler.publishQueue(items, safeIndex);
     if (mounted) {
