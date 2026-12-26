@@ -1275,13 +1275,29 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         tag: mediaTag,
       );
 
-      // Attach the selected online source before asking the player to play it.
-      // preload:false keeps source assignment lightweight; play() starts loading
-      // and buffering without waiting for the full track to download.
+      // Measure source assignment and actual playback start without changing
+      // buffering, preload, URL selection, or the online playback path.
+      final playbackTimer = Stopwatch()..start();
       await player.setAudioSource(audioSource, preload: false);
+      final sourceSetupMs = playbackTimer.elapsedMilliseconds;
       avayeKavirAudioHandler.publishMediaItem(mediaTag);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
+
+      final playbackStarted = player.playingStream
+          .firstWhere((isPlaying) => isPlaying)
+          .timeout(const Duration(seconds: 30));
       unawaited(avayeKavirAudioHandler.play());
+      await playbackStarted;
+      final totalStartMs = playbackTimer.elapsedMilliseconds;
+      debugPrint('AVK_PLAY_TIMING song=${song.id} source_setup_ms=$sourceSetupMs total_start_ms=$totalStartMs');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('زمان آماده‌سازی: ${(sourceSetupMs / 1000).toStringAsFixed(1)} ثانیه | شروع پخش: ${(totalStartMs / 1000).toStringAsFixed(1)} ثانیه'),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
       unawaited(_recordPlayHistory(song));
       unawaited(
         catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}),
