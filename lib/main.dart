@@ -1275,13 +1275,14 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         tag: mediaTag,
       );
 
-      // Attach the selected online source before asking the player to play it.
-      // preload:false keeps source assignment lightweight; play() starts loading
-      // and buffering without waiting for the full track to download.
-      await player.setAudioSource(audioSource, preload: false);
+      // Start preparing the new source and request playback immediately.
+      // just_audio will begin audible playback as soon as its initial buffer is ready,
+      // rather than waiting here for setAudioSource to finish loading metadata.
+      final sourceLoading = player.setAudioSource(audioSource, preload: true);
       avayeKavirAudioHandler.publishMediaItem(mediaTag);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
       unawaited(avayeKavirAudioHandler.play());
+      await sourceLoading;
       unawaited(_recordPlayHistory(song));
       unawaited(
         catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}),
