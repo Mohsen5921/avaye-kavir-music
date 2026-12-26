@@ -342,10 +342,10 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   int selectedSong = 0;
   List<String> playQueueIds = [];
   int playQueueIndex = 0;
-  bool _isAdvancingQueue = false;
   late final AudioPlayer player;
   late final AnimationController _equalizerController;
   late final StreamSubscription<PlayerState> playerStateSubscription;
+  late final StreamSubscription<int?> currentIndexSubscription;
   late final StreamSubscription<AvkUser?> authStateSubscription;
   late final StreamSubscription<RemoteMessage> notificationSubscription;
 
@@ -429,10 +429,24 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       } else {
         _equalizerController.stop();
       }
-      if (state.processingState == ProcessingState.completed && !_isAdvancingQueue) {
-        _isAdvancingQueue = true;
-        unawaited(_playNextSong().whenComplete(() => _isAdvancingQueue = false));
+    });
+    currentIndexSubscription = player.currentIndexStream.listen((index) {
+      if (index == null || index < 0 || index >= playQueueIds.length) return;
+      final songId = playQueueIds[index];
+      final songIndex = songs.indexWhere((song) => song.id == songId);
+      if (songIndex < 0) return;
+      if (mounted) {
+        setState(() {
+          playQueueIndex = index;
+          selectedSong = songIndex;
+          hasActiveSong = true;
+        });
+      } else {
+        playQueueIndex = index;
+        selectedSong = songIndex;
+        hasActiveSong = true;
       }
+      avayeKavirAudioHandler.publishCurrentIndex(index);
     });
     authStateSubscription = UserAuthService.instance.authStateChanges.listen((user) {
       if (!mounted) return;
@@ -1228,6 +1242,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     _equalizerController.dispose();
     bannerPageController.dispose();
     playerStateSubscription.cancel();
+    currentIndexSubscription.cancel();
     authStateSubscription.cancel();
     notificationSubscription.cancel();
     catalogService.close();
@@ -1236,7 +1251,33 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
+  MediaItem _mediaItemForSong(Song song) => MediaItem(
+    id: 'avaye-kavir-${song.id}',
+    title: song.title,
+    artist: song.subtitle,
+    artUri: song.coverUrl == null ? null : Uri.tryParse(song.coverUrl!),
+  );
+
+  AudioSource _audioSourceForSong(Song song) => AudioSource.uri(
+    Uri.parse(song.audioUrl!),
+    tag: _mediaItemForSong(song),
+  );
+
+  List<Song> _songsInPlayQueue() => playQueueIds
+      .map((id) => songs.where((song) => song.id == id).firstOrNull)
+      .whereType<Song>()
+      .where((song) => song.audioUrl != null && song.audioUrl!.isNotEmpty)
+      .toList();
+
+  void _publishPlayQueue() {
+    final queuedSongs = _songsInPlayQueue();
+    final items = queuedSongs.map(_mediaItemForSong).toList();
+    final currentIndex = playQueueIndex.clamp(0, items.isEmpty ? 0 : items.length - 1).toInt();
+    avayeKavirAudioHandler.publishQueue(items, currentIndex);
+  }
+
   Future<void> _toggleSong(int index, {bool forceLoad = false}) async {
+    if (index < 0 || index >= songs.length) return;
     final song = songs[index];
     if (song.audioUrl == null || song.audioUrl!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1245,56 +1286,77 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       return;
     }
     try {
-      if (playQueueIds.isEmpty || !playQueueIds.contains(song.id)) {
-        playQueueIds = songs.skip(index).map((item) => item.id).toList();
-        playQueueIndex = 0;
-      } else {
-        playQueueIndex = playQueueIds.indexOf(song.id);
-      }
       if (!forceLoad && hasActiveSong && selectedSong == index) {
         if (player.playing) {
           await player.pause();
         } else {
-          // Do not wait for the entire track to finish; the full player
-          // must open immediately after the user taps a song.
           unawaited(avayeKavirAudioHandler.play());
         }
         return;
       }
 
-      // Playback stays online: never inspect or select a local download here.
-      // Manual downloads remain available through the separate download action.
-      final mediaTag = MediaItem(
-        id: 'avaye-kavir-${song.id}',
-        title: song.title,
-        artist: song.subtitle,
-        artUri: song.coverUrl == null ? null : Uri.tryParse(song.coverUrl!),
-      );
-      final audioSource = AudioSource.uri(
-        Uri.parse(song.audioUrl!),
-        tag: mediaTag,
-      );
+      if (playQueueIds.contains(song.id)) {
+        playQueueIndex = playQueueIds.indexOf(song.id);
+        if (player.audioSources.length == playQueueIds.length && player.currentIndex != null) {
+          await player.seek(Duration.zero, index: playQueueIndex);
+          unawaited(avayeKavirAudioHandler.play());
+        } else {
+          await _replacePlayerQueue(initialIndex: playQueueIndex);
+        }
+      } else {
+        playQueueIds = songs
+            .skip(index)
+            .where((item) => item.audioUrl != null && item.audioUrl!.isNotEmpty)
+            .map((item) => item.id)
+            .toList();
+        playQueueIndex = 0;
+        await _replacePlayerQueue(initialIndex: 0);
+      }
 
-      // Start preparing the new source and request playback immediately.
-      // just_audio will begin audible playback as soon as its initial buffer is ready,
-      // rather than waiting here for setAudioSource to finish loading metadata.
-      final sourceLoading = player.setAudioSource(audioSource, preload: true);
-      avayeKavirAudioHandler.publishMediaItem(mediaTag);
-      if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
-      unawaited(avayeKavirAudioHandler.play());
-      await sourceLoading;
+      if (mounted) setState(() {
+        selectedSong = index;
+        hasActiveSong = true;
+      });
       unawaited(_recordPlayHistory(song));
       unawaited(
         catalogService.recordPlay(song.id).then((_) => _refreshPopular()).catchError((_) {}),
       );
     } catch (error, stackTrace) {
-      debugPrint('AVK song playback failed: $error\n$stackTrace');
+      debugPrint('AVK song playback failed: $error\\n$stackTrace');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('پخش آهنگ انجام نشد؛ دوباره تلاش کنید. اگر تکرار شد، خطا را برای پشتیبانی ارسال کنید.')),
         );
       }
     }
+  }
+
+  Future<void> _replacePlayerQueue({required int initialIndex}) async {
+    final queuedSongs = _songsInPlayQueue();
+    if (queuedSongs.isEmpty) {
+      await player.clearAudioSources();
+      avayeKavirAudioHandler.publishQueue(const <MediaItem>[], 0);
+      return;
+    }
+    final safeIndex = initialIndex.clamp(0, queuedSongs.length - 1).toInt();
+    final items = queuedSongs.map(_mediaItemForSong).toList();
+    final loading = player.setAudioSources(
+      queuedSongs.map(_audioSourceForSong).toList(),
+      initialIndex: safeIndex,
+      initialPosition: Duration.zero,
+      useLazyPreparation: true,
+    );
+    avayeKavirAudioHandler.publishQueue(items, safeIndex);
+    if (mounted) {
+      final currentSongIndex = songs.indexWhere((song) => song.id == queuedSongs[safeIndex].id);
+      setState(() {
+        playQueueIndex = safeIndex;
+        if (currentSongIndex >= 0) selectedSong = currentSongIndex;
+        hasActiveSong = true;
+      });
+    }
+    unawaited(avayeKavirAudioHandler.play());
+    await loading;
   }
 
   Future<void> _openSong(int index) async {
@@ -1819,36 +1881,55 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
 
   Future<void> _playQueueAt(int queueIndex) async {
     if (queueIndex < 0 || queueIndex >= playQueueIds.length) return;
-    final songId = playQueueIds[queueIndex];
-    final songIndex = songs.indexWhere((song) => song.id == songId);
-    if (songIndex < 0) return;
-    setState(() => playQueueIndex = queueIndex);
-    if (hasActiveSong && selectedSong == songIndex) {
-      await player.seek(Duration.zero);
-      await player.play();
-    } else {
-      await _toggleSong(songIndex);
+    if (player.audioSources.length != playQueueIds.length) {
+      await _replacePlayerQueue(initialIndex: queueIndex);
+      return;
     }
+    setState(() => playQueueIndex = queueIndex);
+    await player.seek(Duration.zero, index: queueIndex);
+    unawaited(avayeKavirAudioHandler.play());
   }
 
-  void _addSongToQueue(Song song) {
+  Future<void> _addSongToQueue(Song song) async {
     if (playQueueIds.contains(song.id)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('این آهنگ از قبل در صف پخش قرار دارد.')),
       );
       return;
     }
+    if (song.audioUrl == null || song.audioUrl!.isEmpty) return;
+    final insertAt = playQueueIds.isEmpty
+        ? 0
+        : (playQueueIndex + 1).clamp(0, playQueueIds.length).toInt();
+    final hadQueue = playQueueIds.isNotEmpty;
     setState(() {
-      if (playQueueIds.isEmpty) {
-        playQueueIds.add(song.id);
-        playQueueIndex = 0;
-      } else {
-        playQueueIds.insert((playQueueIndex + 1).clamp(0, playQueueIds.length).toInt(), song.id);
-      }
+      playQueueIds.insert(insertAt, song.id);
+      if (!hadQueue) playQueueIndex = 0;
     });
+    if (hadQueue && player.audioSources.length == playQueueIds.length - 1) {
+      await player.insertAudioSource(insertAt, _audioSourceForSong(song));
+      _publishPlayQueue();
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('«${song.title}» به صف پخش اضافه شد.')),
     );
+  }
+
+  Future<void> _reorderPlayQueue(int oldIndex, int newIndex) async {
+    if (newIndex > oldIndex) newIndex--;
+    if (oldIndex < 0 || oldIndex >= playQueueIds.length ||
+        newIndex < 0 || newIndex >= playQueueIds.length || oldIndex == newIndex) return;
+    final currentId = playQueueIds.isNotEmpty && playQueueIndex < playQueueIds.length
+        ? playQueueIds[playQueueIndex] : null;
+    setState(() {
+      final moved = playQueueIds.removeAt(oldIndex);
+      playQueueIds.insert(newIndex, moved);
+      if (currentId != null) playQueueIndex = playQueueIds.indexOf(currentId);
+    });
+    if (player.audioSources.length == playQueueIds.length) {
+      await player.moveAudioSource(oldIndex, newIndex);
+    }
+    _publishPlayQueue();
   }
 
   Future<void> _showPlayQueue() async {
@@ -1882,12 +1963,16 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                         ),
                         TextButton(
                           onPressed: playQueueIds.isEmpty ? null : () {
+                            final keepCount = (playQueueIndex + 1).clamp(0, playQueueIds.length).toInt();
+                            final oldLength = playQueueIds.length;
                             setState(() {
-                              playQueueIds = playQueueIndex < playQueueIds.length
-                                  ? playQueueIds.sublist(playQueueIndex)
-                                  : <String>[];
-                              playQueueIndex = 0;
+                              playQueueIds = playQueueIds.take(keepCount).toList();
                             });
+                            if (player.audioSources.length == oldLength && oldLength > keepCount) {
+                              unawaited(player.removeAudioSourceRange(keepCount, oldLength).then((_) => _publishPlayQueue()));
+                            } else {
+                              _publishPlayQueue();
+                            }
                             refreshSheet(() {});
                           },
                           child: const Text('پاک‌کردن آهنگ‌های بعدی'),
@@ -1904,14 +1989,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         itemCount: queuedSongs.length,
                         onReorder: (oldIndex, newIndex) {
-                          setState(() {
-                            final currentId = playQueueIds.isNotEmpty && playQueueIndex < playQueueIds.length
-                                ? playQueueIds[playQueueIndex] : null;
-                            if (newIndex > oldIndex) newIndex--;
-                            final moved = playQueueIds.removeAt(oldIndex);
-                            playQueueIds.insert(newIndex, moved);
-                            if (currentId != null) playQueueIndex = playQueueIds.indexOf(currentId).clamp(0, playQueueIds.length - 1).toInt();
-                          });
+                          unawaited(_reorderPlayQueue(oldIndex, newIndex));
                           refreshSheet(() {});
                         },
                         itemBuilder: (context, index) {
@@ -1937,25 +2015,31 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                                   tooltip: 'حذف از صف',
                                   onPressed: () async {
                                     final removedIndex = playQueueIds.indexOf(song.id);
+                                    if (removedIndex < 0) return;
                                     final wasCurrent = removedIndex == playQueueIndex;
                                     setState(() {
-                                      playQueueIds.remove(song.id);
+                                      playQueueIds.removeAt(removedIndex);
                                       if (playQueueIds.isEmpty) {
                                         playQueueIndex = 0;
                                       } else if (removedIndex < playQueueIndex) {
                                         playQueueIndex--;
                                       } else if (wasCurrent) {
-                                        playQueueIndex = playQueueIndex.clamp(0, playQueueIds.length - 1).toInt();
+                                        playQueueIndex = removedIndex.clamp(0, playQueueIds.length - 1).toInt();
                                       }
                                     });
                                     refreshSheet(() {});
-                                    if (wasCurrent) {
-                                      if (playQueueIds.isEmpty) {
-                                        await player.pause();
-                                        if (mounted) setState(() => hasActiveSong = false);
-                                      } else {
-                                        await _playQueueAt(playQueueIndex);
-                                      }
+                                    if (player.audioSources.length > removedIndex) {
+                                      await player.removeAudioSourceAt(removedIndex);
+                                    }
+                                    if (playQueueIds.isEmpty) {
+                                      await player.clearAudioSources();
+                                      await player.pause();
+                                      if (mounted) setState(() => hasActiveSong = false);
+                                      avayeKavirAudioHandler.publishQueue(const <MediaItem>[], 0);
+                                    } else if (wasCurrent) {
+                                      await _playQueueAt(playQueueIndex);
+                                    } else {
+                                      _publishPlayQueue();
                                     }
                                   },
                                   icon: const Icon(Icons.remove_circle_outline, color: Colors.white54),
@@ -2006,15 +2090,8 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _playNextSong() async {
-    if (!hasActiveSong) return;
-    if (playQueueIds.isEmpty) {
-      if (songs.isEmpty || selectedSong + 1 >= songs.length) return;
-      await _toggleSong(selectedSong + 1);
-      return;
-    }
-    if (playQueueIndex + 1 < playQueueIds.length) {
-      await _playQueueAt(playQueueIndex + 1);
-    }
+    if (!hasActiveSong || playQueueIndex + 1 >= playQueueIds.length) return;
+    await _playQueueAt(playQueueIndex + 1);
   }
 
   Future<void> _playPreviousSong() async {
