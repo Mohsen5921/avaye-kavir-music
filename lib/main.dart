@@ -2705,7 +2705,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                       final imageUrl = (banner['image_url'] ?? '').toString();
                       final optimizedImageUrl = imageUrl.replaceFirst(
                         RegExp(r'\.(jpe?g|png|webp)(\?.*)?$'),
-                        '-768x432.$1$2',
+                        r'-768x432.$1$2',
                       );
                       return InkWell(
                         onTap: () => _openBannerLink(banner),
