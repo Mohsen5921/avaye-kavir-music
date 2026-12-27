@@ -71,14 +71,49 @@ final class AVK_User_Profiles {
         return is_array($profiles) ? $profiles : array();
     }
 
+    /** Create or find a least-privilege WordPress account for a verified phone session. */
+    private function ensure_wordpress_user($session, $display_name) {
+        $phone = preg_replace('/\\D+/', '', (string) $session['phone']);
+        if (!$phone) return 0;
+
+        $username = 'avk_' . substr(hash('sha256', $phone), 0, 24);
+        $user = get_user_by('login', $username);
+        if (!$user) {
+            $user_id = wp_insert_user(array(
+                'user_login' => $username,
+                'user_pass' => wp_generate_password(48, true, true),
+                'display_name' => $display_name ?: 'کاربر آوای کویر',
+                'role' => 'subscriber',
+            ));
+            if (is_wp_error($user_id)) {
+                error_log('AVK phone user creation failed: ' . $user_id->get_error_message());
+                return 0;
+            }
+            $user = get_user_by('id', $user_id);
+        }
+        if (!$user) return 0;
+
+        update_user_meta($user->ID, '_avk_verified_phone', $phone);
+        if ($display_name && $user->display_name !== $display_name) {
+            wp_update_user(array('ID' => $user->ID, 'display_name' => $display_name));
+        }
+        return (int) $user->ID;
+    }
+
     private function profile_for($session) {
         $profiles = $this->profiles();
         $key = $this->profile_key($session);
         $saved = isset($profiles[$key]) && is_array($profiles[$key]) ? $profiles[$key] : array();
+        $name = (string) ($saved['name'] ?? $session['name'] ?? 'کاربر آوای کویر');
+        $wordpress_user_id = $this->ensure_wordpress_user($session, $name);
+        if ($wordpress_user_id && (!isset($saved['wordpress_user_id']) || (int) $saved['wordpress_user_id'] !== $wordpress_user_id)) {
+            $profiles[$key]['wordpress_user_id'] = $wordpress_user_id;
+            update_option(self::OPTION, $profiles, false);
+        }
         return array(
             'uid' => (string) $session['uid'],
             'phone' => (string) $session['phone'],
-            'name' => (string) ($saved['name'] ?? $session['name'] ?? 'کاربر آوای کویر'),
+            'name' => $name,
             'avatar_url' => (string) ($saved['avatar_url'] ?? ''),
             'notify_new_tracks' => isset($saved['notify_new_tracks']) ? (bool) $saved['notify_new_tracks'] : true,
             'notify_bookings' => isset($saved['notify_bookings']) ? (bool) $saved['notify_bookings'] : true,
