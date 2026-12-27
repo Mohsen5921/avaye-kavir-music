@@ -151,7 +151,6 @@ jobs:
           ET.register_namespace("tools", "http://schemas.android.com/tools")
           root = ET.fromstring(text)
 
-          # Ensure permissions exist exactly once.
           permissions = [
               "android.permission.INTERNET",
               "android.permission.WAKE_LOCK",
@@ -168,7 +167,6 @@ jobs:
           app = root.find("application")
           if app is None:
               raise SystemExit("AndroidManifest has no application element")
-          # Set the default Firebase push channel and its small status-bar icon.
           metadata = {node.get(ANDROID + "name"): node for node in app.findall("meta-data")}
           channel_key = "com.google.firebase.messaging.default_notification_channel_id"
           channel_node = metadata.get(channel_key)
@@ -180,10 +178,8 @@ jobs:
           if icon_node is None:
               icon_node = ET.SubElement(app, "meta-data", {ANDROID + "name": icon_key})
           icon_node.set(ANDROID + "resource", "@drawable/avk_notification")
-          # Set the Persian app name shown under the launcher icon.
           app.set(ANDROID + "label", "آوای کویر")
 
-          # Replace the actual launcher activity, not merely a presumed class name.
           launcher = None
           for activity in list(app):
               if activity.tag not in ("activity", "activity-alias"):
@@ -195,39 +191,21 @@ jobs:
                   break
           if launcher is None:
               raise SystemExit("Could not find Android launcher activity")
-          # Keep the generated MainActivity as the launcher so Flutter automatically
-          # registers every pub plugin. MainActivity must inherit AudioServiceActivity
-          # to retain background audio support.
           kotlin_files = list(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
           java_files = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
           if kotlin_files:
               activity_path = kotlin_files[0]
               activity_text = activity_path.read_text()
-              activity_text = re.sub(
-                  r"import io\.flutter\.embedding\.android\.FlutterActivity",
-                  "import com.ryanheise.audioservice.AudioServiceActivity",
-                  activity_text
-              )
-              activity_text, count = re.subn(
-                  r"(class\s+MainActivity\s*:\s*)FlutterActivity",
-                  r"\1AudioServiceActivity",
-                  activity_text
-              )
+              activity_text = re.sub(r"import io\.flutter\.embedding\.android\.FlutterActivity", "import com.ryanheise.audioservice.AudioServiceActivity", activity_text)
+              activity_text, count = re.subn(r"(class\s+MainActivity\s*:\s*)FlutterActivity", r"\1AudioServiceActivity", activity_text)
               if count == 0:
                   raise SystemExit("Could not change MainActivity to AudioServiceActivity")
               activity_path.write_text(activity_text)
           elif java_files:
               activity_path = java_files[0]
               activity_text = activity_path.read_text()
-              activity_text = activity_text.replace(
-                  "import io.flutter.embedding.android.FlutterActivity;",
-                  "import com.ryanheise.audioservice.AudioServiceActivity;"
-              )
-              activity_text, count = re.subn(
-                  r"(class\s+MainActivity\s+extends\s+)FlutterActivity",
-                  r"\1AudioServiceActivity",
-                  activity_text
-              )
+              activity_text = activity_text.replace("import io.flutter.embedding.android.FlutterActivity;", "import com.ryanheise.audioservice.AudioServiceActivity;")
+              activity_text, count = re.subn(r"(class\s+MainActivity\s+extends\s+)FlutterActivity", r"\1AudioServiceActivity", activity_text)
               if count == 0:
                   raise SystemExit("Could not change MainActivity to AudioServiceActivity")
               activity_path.write_text(activity_text)
@@ -236,33 +214,21 @@ jobs:
 
           launcher.set(ANDROID + "name", ".MainActivity")
           launcher.set(ANDROID + "exported", "true")
-
-          # Add AudioService and media button receiver if not already present.
           service_name = "com.ryanheise.audioservice.AudioService"
           receiver_name = "com.ryanheise.audioservice.MediaButtonReceiver"
           services = [x for x in app.findall("service") if x.get(ANDROID + "name") == service_name]
           if not services:
-              service = ET.SubElement(app, "service", {
-                  ANDROID + "name": service_name,
-                  ANDROID + "foregroundServiceType": "mediaPlayback",
-                  ANDROID + "exported": "true",
-                  TOOLS + "ignore": "Instantiatable",
-              })
+              service = ET.SubElement(app, "service", {ANDROID + "name": service_name, ANDROID + "foregroundServiceType": "mediaPlayback", ANDROID + "exported": "true", TOOLS + "ignore": "Instantiatable"})
               intent = ET.SubElement(service, "intent-filter")
               ET.SubElement(intent, "action", {ANDROID + "name": "android.media.browse.MediaBrowserService"})
           receivers = [x for x in app.findall("receiver") if x.get(ANDROID + "name") == receiver_name]
           if not receivers:
-              receiver = ET.SubElement(app, "receiver", {
-                  ANDROID + "name": receiver_name,
-                  ANDROID + "exported": "true",
-                  TOOLS + "ignore": "Instantiatable",
-              })
+              receiver = ET.SubElement(app, "receiver", {ANDROID + "name": receiver_name, ANDROID + "exported": "true", TOOLS + "ignore": "Instantiatable"})
               intent = ET.SubElement(receiver, "intent-filter")
               ET.SubElement(intent, "action", {ANDROID + "name": "android.intent.action.MEDIA_BUTTON"})
 
           ET.indent(root, space="    ")
           path.write_text(ET.tostring(root, encoding="unicode", xml_declaration=True))
-          # Fail the build unless the critical media components are truly present.
           check = ET.parse(path).getroot()
           app = check.find("application")
           names = {x.get(ANDROID + "name") for x in app.findall("activity")}
@@ -288,11 +254,7 @@ jobs:
           changed = []
           for path in root.glob("*/android/build.gradle*"):
               content = path.read_text()
-              updated, count = re.subn(
-                  r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)(?:flutter\.compileSdkVersion|[0-9]+)',
-                  r'\g<1>36',
-                  content
-              )
+              updated, count = re.subn(r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)(?:flutter\.compileSdkVersion|[0-9]+)', r'\g<1>36', content)
               if count:
                   path.write_text(updated)
                   changed.append(str(path))
@@ -325,10 +287,7 @@ jobs:
           """
           if "signingConfigs {" not in content:
               content = content.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
-          content = content.replace(
-              'signingConfig = signingConfigs.getByName("debug")',
-              'signingConfig = signingConfigs.getByName("release")'
-          )
+          content = content.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
           path.write_text(content)
           PY
 
@@ -343,11 +302,7 @@ jobs:
           echo "Checking keystore password and available aliases..."
           keytool -list -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD"
           echo "Checking private-key alias and key password..."
-          keytool -certreq -alias "$ANDROID_KEY_ALIAS" \
-            -keystore android/app/upload-keystore.jks \
-            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
-            -keypass "$ANDROID_KEY_PASSWORD" \
-            -file /tmp/avaye-kavir-key-check.csr
+          keytool -certreq -alias "$ANDROID_KEY_ALIAS" -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD" -file /tmp/avaye-kavir-key-check.csr
           echo "Release signing key and passwords validated."
           echo "Release certificate SHA-1 fingerprint:"
           keytool -list -v -alias "$ANDROID_KEY_ALIAS" -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA-1:"
@@ -364,27 +319,18 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
-
           base = Path("build/app")
           candidates = sorted(base.rglob("AndroidManifest.xml"))
           if not candidates:
               raise SystemExit("Gradle produced no AndroidManifest.xml files")
-
           android = "{http://schemas.android.com/apk/res/android}"
           expected_activity_suffix = ".MainActivity"
           expected_service = "com.ryanheise.audioservice.AudioService"
           expected_receiver = "com.ryanheise.audioservice.MediaButtonReceiver"
-          required_permissions = {
-              "android.permission.WAKE_LOCK",
-              "android.permission.FOREGROUND_SERVICE",
-              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-              "android.permission.POST_NOTIFICATIONS",
-          }
-
+          required_permissions = {"android.permission.WAKE_LOCK", "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK", "android.permission.POST_NOTIFICATIONS"}
           print("Android manifest files produced by Gradle:")
           for path in candidates:
               print(path)
-
           checked = []
           for path in candidates:
               try:
@@ -400,10 +346,8 @@ jobs:
               permissions = {x.get(android + "name") for x in root.findall("uses-permission")}
               if any(name and (name == "MainActivity" or name.endswith(expected_activity_suffix)) for name in activities):
                   checked.append((path, services, receivers, permissions))
-
           if not checked:
               raise SystemExit("No built manifest contains MainActivity")
-
           path, services, receivers, permissions = checked[-1]
           print(f"Checking manifest: {path}")
           print("Services:", sorted(services))
@@ -415,10 +359,7 @@ jobs:
               missing.append(expected_receiver)
           missing_permissions = required_permissions - permissions
           if missing or missing_permissions:
-              raise SystemExit(
-                  f"Media manifest incomplete. Components={missing}; "
-                  f"permissions={sorted(missing_permissions)}"
-              )
+              raise SystemExit(f"Media manifest incomplete. Components={missing}; permissions={sorted(missing_permissions)}")
           print("PASS: media activity, service, receiver, and permissions verified.")
           PY
 
@@ -452,10 +393,7 @@ jobs:
         run: |
           VERSION=$(sed -n 's/^version: *//p' pubspec.yaml | head -n 1)
           TAG="avk-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" \
-            build/app/outputs/flutter-apk/app-release.apk \
-            build/plugin-package/avaye-kavir-music-library.zip \
-            --title "آوای کویر ${VERSION}" \
-            --generate-notes
+          gh release create "$TAG" build/app/outputs/flutter-apk/app-release.apk build/plugin-package/avaye-kavir-music-library.zip --title "آوای کویر ${VERSION}" --generate-notes
 
 # Release workflow: push to main publishes a versioned APK for in-app update checks.
+# Test release 370: trigger a fresh APK for automatic update verification.
