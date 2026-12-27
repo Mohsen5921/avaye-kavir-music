@@ -3934,3 +3934,4 @@ class _CircularEqualizerPainter extends CustomPainter {
 
 
 // Build trigger: verify startup update prompt from installed build 228.
+// Trigger a test APK build for optimized banner image loading.
