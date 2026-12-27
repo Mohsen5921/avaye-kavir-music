@@ -471,111 +471,12 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _checkForUpdatesOnStartup() async {
-    if (_hasCheckedStartupUpdate) return;
+    if (_hasCheckedStartupUpdate || !mounted) return;
 
-    try {
-      const repository = 'Mohsen5921/avaye-kavir-music';
-      // Use the same GitHub Releases API as the working manual update check.
-      final response = await http.get(
-        Uri.parse('https://api.github.com/repos/$repository/releases/latest'),
-        headers: const {
-          'Accept': 'application/vnd.github+json',
-          'User-Agent': 'AvayeKavir-Android',
-          'Cache-Control': 'no-cache',
-        },
-      ).timeout(const Duration(seconds: 20));
-
-      if (response.statusCode != 200) {
-        throw HttpException('GitHub release check returned ${response.statusCode}');
-      }
-
-      final release = jsonDecode(response.body) as Map<String, dynamic>;
-      final tag = (release['tag_name'] ?? '').toString();
-      final buildMatch = RegExp(r'^avk-build-(\d+)$').firstMatch(tag);
-      final latestBuild = buildMatch == null ? null : int.tryParse(buildMatch.group(1)!);
-      final info = await PackageInfo.fromPlatform();
-      final currentBuild = int.tryParse(info.buildNumber) ?? 0;
-
-      if (!mounted || latestBuild == null || latestBuild <= currentBuild) return;
-
-      final assets = release['assets'] as List<dynamic>? ?? const [];
-      Map<String, dynamic>? apkAsset;
-      for (final item in assets) {
-        if (item is Map<String, dynamic> &&
-            (item['name'] ?? '').toString().toLowerCase() == 'app-release.apk') {
-          apkAsset = item;
-          break;
-        }
-      }
-      final apkUrl = (apkAsset?['browser_download_url'] ?? '').toString();
-      if (apkUrl.isEmpty) {
-        throw Exception('Latest GitHub release has no downloadable app-release.apk asset');
-      }
-      _hasCheckedStartupUpdate = true;
-
-      final latestVersion = (release['name'] ?? tag).toString();
-      final rawNotes = (release['body'] ?? '').toString().trim();
-      final notes = rawNotes.isEmpty
-          ? 'بهبود عملکرد برنامه و اضافه شدن قابلیت‌های جدید.'
-          : rawNotes
-              .replaceAll(RegExp(r'(?m)^#{1,6}\\s*'), '')
-              .replaceAll(RegExp(r'(?m)^[-*]\\s*'), '• ')
-              .trim();
-      if (!mounted) return;
-      final shouldInstall = await showDialog<bool>(
-        context: context,
-        barrierDismissible: true,
-        builder: (dialogContext) => AlertDialog(
-          backgroundColor: const Color(0xFF242019),
-          title: const Text(
-            'نسخه جدید آوای کویر آماده است',
-            style: TextStyle(color: gold, fontWeight: FontWeight.bold),
-            textAlign: TextAlign.right,
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  latestVersion,
-                  style: const TextStyle(color: gold, fontWeight: FontWeight.w600),
-                  textAlign: TextAlign.right,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'امکانات و تغییرات این نسخه:',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.right,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  notes,
-                  style: const TextStyle(color: Colors.white70, height: 1.7),
-                  textAlign: TextAlign.right,
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('بعداً'),
-            ),
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              icon: const Icon(Icons.download_rounded),
-              label: const Text('دانلود و نصب'),
-            ),
-          ],
-        ),
-      );
-      if (shouldInstall == true) {
-        await _downloadAndInstallUpdate(apkUrl);
-      }
-    } catch (error) {
-      debugPrint('Avaye Kavir startup update check failed: $error');
-    }
+    // Use the exact same update flow as the manual check, which also handles
+    // API headers, version comparison, user prompt, and error feedback.
+    _hasCheckedStartupUpdate = true;
+    await _openAppUpdates();
   }
 
   Future<void> _loadAppVersion() async {
