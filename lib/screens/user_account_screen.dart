@@ -29,7 +29,15 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   @override
   void initState() {
     super.initState();
-    UserAuthService.instance.restoreSession();
+    _restoreAuthAndPrompt();
+  }
+
+  Future<void> _restoreAuthAndPrompt() async {
+    await UserAuthService.instance.restoreSession();
+    if (!mounted || !UserAuthService.instance.needsProfileCompletion) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && UserAuthService.instance.needsProfileCompletion) _askForName();
+    });
   }
 
   @override
@@ -174,6 +182,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
       await UserAuthService.instance.verifyOtp(phone: _phone.text.trim(), code: code);
       if (!mounted) return;
       if (UserAuthService.instance.needsProfileCompletion) {
+        setState(() => _busy = false);
         await _askForName();
         if (!mounted) return;
         if (UserAuthService.instance.currentUser == null) {
