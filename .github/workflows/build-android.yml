@@ -158,6 +158,7 @@ jobs:
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
               "android.permission.POST_NOTIFICATIONS",
+              "android.permission.REQUEST_INSTALL_PACKAGES",
           ]
           existing = {node.get(ANDROID + "name") for node in root.findall("uses-permission")}
           for permission in permissions:
