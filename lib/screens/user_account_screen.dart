@@ -98,6 +98,71 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     } finally { if (mounted) setState(() => _busy = false); }
   }
 
+  Future<void> _askForName() async {
+    final firstName = TextEditingController();
+    final lastName = TextEditingController();
+    String? error;
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, refreshDialog) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            backgroundColor: const Color(0xFF17130D),
+            title: const Text('تکمیل اطلاعات حساب', style: TextStyle(color: _gold)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('برای ورود به آوای کویر، نام و نام خانوادگی خود را وارد کنید.',
+                    style: TextStyle(color: Colors.white70, height: 1.7)),
+                const SizedBox(height: 14),
+                TextField(controller: firstName, textDirection: TextDirection.rtl,
+                  decoration: const InputDecoration(labelText: 'نام', border: OutlineInputBorder())),
+                const SizedBox(height: 12),
+                TextField(controller: lastName, textDirection: TextDirection.rtl,
+                  decoration: const InputDecoration(labelText: 'نام خانوادگی', border: OutlineInputBorder())),
+                if (error != null) ...[
+                  const SizedBox(height: 10),
+                  Text(error!, style: const TextStyle(color: Colors.redAccent)),
+                ],
+              ],
+            ),
+            actions: [
+              FilledButton(
+                onPressed: _busy ? null : () async {
+                  if (firstName.text.trim().length < 2 || lastName.text.trim().length < 2) {
+                    refreshDialog(() => error = 'نام و نام خانوادگی را کامل وارد کنید.');
+                    return;
+                  }
+                  refreshDialog(() => error = null);
+                  setState(() => _busy = true);
+                  try {
+                    await UserAuthService.instance.completeProfile(
+                      firstName: firstName.text, lastName: lastName.text,
+                    );
+                    if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                  } catch (e) {
+                    refreshDialog(() => error = e.toString().replaceFirst('Exception: ', ''));
+                  } finally {
+                    if (mounted) setState(() => _busy = false);
+                  }
+                },
+                style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black),
+                child: const Text('ثبت و ورود به برنامه'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    firstName.dispose();
+    lastName.dispose();
+    if (saved == true && mounted) {
+      setState(() { _error = false; _message = 'اطلاعات شما ذخیره شد.'; });
+    }
+  }
+
   Future<void> _verify() async {
     final code = _code.text.trim();
     if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
@@ -108,6 +173,14 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     try {
       await UserAuthService.instance.verifyOtp(phone: _phone.text.trim(), code: code);
       if (!mounted) return;
+      if (UserAuthService.instance.needsProfileCompletion) {
+        await _askForName();
+        if (!mounted) return;
+        if (UserAuthService.instance.currentUser == null) {
+          setState(() { _error = true; _message = 'برای ورود، ثبت نام و نام خانوادگی الزامی است.'; });
+          return;
+        }
+      }
       setState(() { _error = false; _message = 'با موفقیت وارد حساب خود شدید.'; });
       _code.clear();
     } catch (e) {
