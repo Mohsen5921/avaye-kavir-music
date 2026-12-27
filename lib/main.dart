@@ -1549,8 +1549,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                                 colors: [Color(0xFFFFE6A3), Color(0xFF9A7137), Color(0xFFFFD978), Color(0xFF5A3D1D)],
                                 begin: Alignment.topLeft, end: Alignment.bottomRight)),
                               child: ClipOval(child: currentSong.coverUrl != null && currentSong.coverUrl!.isNotEmpty
-                                ? Image.network(currentSong.coverUrl!, fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF241D13),
+                                ? CachedNetworkImage(imageUrl: currentSong.coverUrl!, fit: BoxFit.cover,
+                                  fadeInDuration: Duration.zero,
+                                  errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF241D13),
                                     child: Center(child: Icon(Icons.mic_rounded, color: gold, size: 86))))
                                 : const ColoredBox(color: Color(0xFF241D13),
                                   child: Center(child: Icon(Icons.mic_rounded, color: gold, size: 86)))),
@@ -1689,8 +1690,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                                   child: Row(children: [
                                     ClipRRect(borderRadius: BorderRadius.circular(8),
                                       child: queueSong.coverUrl != null && queueSong.coverUrl!.isNotEmpty
-                                        ? Image.network(queueSong.coverUrl!, width: 42, height: 42, fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => const SizedBox(width: 42, height: 42,
+                                        ? CachedNetworkImage(imageUrl: queueSong.coverUrl!, width: 42, height: 42, fit: BoxFit.cover,
+                                          fadeInDuration: Duration.zero,
+                                          errorWidget: (_, __, ___) => const SizedBox(width: 42, height: 42,
                                             child: Icon(Icons.music_note, color: gold)))
                                         : const SizedBox(width: 42, height: 42, child: Icon(Icons.music_note, color: gold))),
                                     const SizedBox(width: 11),
@@ -1921,7 +1923,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                             leading: CircleAvatar(
                               backgroundColor: const Color(0xFF3A2D1C),
                               backgroundImage: song.coverUrl != null && song.coverUrl!.isNotEmpty
-                                  ? NetworkImage(song.coverUrl!) : null,
+                                  ? CachedNetworkImageProvider(song.coverUrl!) : null,
                               child: song.coverUrl == null || song.coverUrl!.isEmpty
                                   ? const Icon(Icons.music_note, color: gold) : null,
                             ),
@@ -2066,8 +2068,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                       width: 43,
                       height: 43,
                       child: currentSong.coverUrl != null && currentSong.coverUrl!.isNotEmpty
-                          ? Image.network(currentSong.coverUrl!, fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const ColoredBox(
+                          ? CachedNetworkImage(imageUrl: currentSong.coverUrl!, fit: BoxFit.cover,
+                              fadeInDuration: Duration.zero,
+                              errorWidget: (_, __, ___) => const ColoredBox(
                                 color: Color(0xFF302719),
                                 child: Icon(Icons.music_note, color: gold),
                               ))
@@ -2703,15 +2706,25 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                     itemBuilder: (context, index) {
                       final banner = homeBanners[index];
                       final imageUrl = (banner['image_url'] ?? '').toString();
+                      final optimizedImageUrl = imageUrl.replaceFirst(
+                        RegExp(r'\.(jpe?g|png|webp)(\?.*)?$'),
+                        r'-768x432.$1$2',
+                      );
                       return InkWell(
                         onTap: () => _openBannerLink(banner),
                         child: imageUrl.isNotEmpty
                             ? CachedNetworkImage(
-                                imageUrl: imageUrl,
+                                imageUrl: optimizedImageUrl,
                                 fit: BoxFit.cover,
                                 fadeInDuration: Duration.zero,
                                 placeholder: (_, __) => const ColoredBox(color: Color(0xFF302719)),
-                                errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF302719)),
+                                errorWidget: (_, __, ___) => CachedNetworkImage(
+                                  imageUrl: imageUrl,
+                                  fit: BoxFit.cover,
+                                  fadeInDuration: Duration.zero,
+                                  placeholder: (_, __) => const ColoredBox(color: Color(0xFF302719)),
+                                  errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF302719)),
+                                ),
                               )
                             : const ColoredBox(color: Color(0xFF302719)),
                       );
@@ -2952,8 +2965,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                 width: 66,
                 height: 66,
                 child: featured.coverUrl != null && featured.coverUrl!.isNotEmpty
-                    ? Image.network(featured.coverUrl!, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _homeSongPlaceholder())
+                    ? CachedNetworkImage(imageUrl: featured.coverUrl!, fit: BoxFit.cover,
+                        fadeInDuration: Duration.zero,
+                        errorWidget: (_, __, ___) => _homeSongPlaceholder())
                     : _homeSongPlaceholder(),
               ),
             ),
@@ -3506,10 +3520,11 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: song.coverUrl != null && song.coverUrl!.isNotEmpty
-                    ? Image.network(
-                        song.coverUrl!,
+                    ? CachedNetworkImage(
+                        imageUrl: song.coverUrl!,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.music_note, color: gold, size: 28),
+                        fadeInDuration: Duration.zero,
+                        errorWidget: (_, __, ___) => const Icon(Icons.music_note, color: gold, size: 28),
                       )
                     : const Icon(Icons.music_note, color: gold, size: 28),
               ),
@@ -3924,3 +3939,4 @@ class _CircularEqualizerPainter extends CustomPainter {
 
 
 // Build trigger: verify startup update prompt from installed build 228.
+// Trigger a test APK build for optimized banner image loading.

@@ -6,7 +6,7 @@ permissions:
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, test/optimized-banner-image-fallback]
     paths:
       - 'lib/**'
       - 'pubspec.yaml'
