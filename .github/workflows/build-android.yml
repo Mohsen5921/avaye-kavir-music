@@ -457,3 +457,5 @@ jobs:
             build/plugin-package/avaye-kavir-music-library.zip \
             --title "آوای کویر ${VERSION}" \
             --generate-notes
+
+# Release workflow: push to main publishes a versioned APK for in-app update checks.
