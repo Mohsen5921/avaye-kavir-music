@@ -32,6 +32,7 @@ class UserAuthService {
   AvkUser? currentUser;
   String? sessionToken;
   bool _restored = false;
+  bool needsProfileCompletion = false;
   Stream<AvkUser?> get authStateChanges => _changes.stream;
 
   Future<Map<String, dynamic>> _decode(http.Response response) async {
@@ -110,7 +111,8 @@ class UserAuthService {
       final data = await _decode(response);
       sessionToken = token;
       final user = await _loadProfile(token, fallback: data['user']);
-      _publishUser(user);
+      needsProfileCompletion = user.name.trim().isEmpty || user.name == 'کاربر آوای کویر';
+      if (!needsProfileCompletion) _publishUser(user);
     } catch (_) {
       await _storage.delete(key: 'avk_phone_session');
       sessionToken = null;
@@ -148,7 +150,17 @@ class UserAuthService {
     sessionToken = token;
     await _storage.write(key: 'avk_phone_session', value: token);
     final user = await _loadProfile(token, fallback: data['user']);
-    _publishUser(user);
+    needsProfileCompletion = user.name.trim().isEmpty || user.name == 'کاربر آوای کویر';
+    if (!needsProfileCompletion) _publishUser(user);
+  }
+
+  Future<AvkUser> completeProfile({required String firstName, required String lastName}) async {
+    final first = firstName.trim();
+    final last = lastName.trim();
+    if (first.length < 2 || last.length < 2) throw Exception('نام و نام خانوادگی را کامل وارد کنید.');
+    final user = await updateProfile(name: '$first $last');
+    needsProfileCompletion = false;
+    return user;
   }
 
   Future<AvkUser> updateProfile({
@@ -218,6 +230,7 @@ class UserAuthService {
     }
     sessionToken = null;
     currentUser = null;
+    needsProfileCompletion = false;
     await _storage.delete(key: 'avk_phone_session');
     _changes.add(null);
     await _syncReleaseNotifications(true);
