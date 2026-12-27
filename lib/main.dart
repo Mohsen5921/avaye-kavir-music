@@ -826,17 +826,21 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   Future<void> _loadPlayHistory() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getStringList(_historyStorageKey) ?? const <String>[];
-    final latestOnly = saved.isEmpty ? <String>[] : <String>[saved.first];
-    if (saved.length != latestOnly.length) {
-      await prefs.setStringList(_historyStorageKey, latestOnly);
+    // Keep the 30 most recent unique tracks, newest first.
+    final recent = saved.toSet().take(30).toList(growable: false);
+    if (saved.length != recent.length) {
+      await prefs.setStringList(_historyStorageKey, recent);
     }
     if (!mounted) return;
-    setState(() => playHistoryIds = latestOnly);
+    setState(() => playHistoryIds = recent);
   }
 
   Future<void> _recordPlayHistory(Song song) async {
-    // Keep only the most recently played song in the history shortcut.
-    final updated = <String>[song.id];
+    // Move the selected track to the top without creating duplicate entries.
+    final updated = <String>[
+      song.id,
+      ...playHistoryIds.where((id) => id != song.id),
+    ].take(30).toList(growable: false);
     if (mounted) setState(() => playHistoryIds = updated);
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -844,6 +848,32 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     } catch (_) {
       // History storage must never interrupt audio playback.
     }
+  }
+
+  Future<void> _clearPlayHistory() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF242019),
+        title: const Text('پاک کردن تاریخچه پخش', style: TextStyle(color: gold)),
+        content: const Text('همه آهنگ‌های شنیده‌شده از تاریخچه حذف شوند؟',
+            style: TextStyle(color: Colors.white70)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('انصراف'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('پاک کردن', style: TextStyle(color: gold)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_historyStorageKey);
+    if (mounted) setState(() => playHistoryIds = []);
   }
 
   Future<void> _loadPlaylists() async {
@@ -3085,6 +3115,36 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       padding: const EdgeInsets.all(20),
       children: [
         const SizedBox(height: 4),
+        if (showHistoryOnly) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'تاریخچه پخش (${playHistoryIds.length})',
+                  style: const TextStyle(
+                    color: gold,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: playHistoryIds.isEmpty ? null : _clearPlayHistory,
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                label: const Text('پاک کردن'),
+                style: TextButton.styleFrom(foregroundColor: gold),
+              ),
+            ],
+          ),
+          const Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              '۳۰ آهنگ آخر، به ترتیب جدیدترین پخش',
+              style: TextStyle(color: muted, fontSize: 11),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         if (homeCategories.isNotEmpty) ...[
           SizedBox(
             height: 104,
