@@ -476,7 +476,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     // Use the exact same update flow as the manual check, which also handles
     // API headers, version comparison, user prompt, and error feedback.
     _hasCheckedStartupUpdate = true;
-    await _openAppUpdates();
+    await _openAppUpdates(showUpToDateMessage: false);
   }
 
   Future<void> _loadAppVersion() async {
@@ -489,7 +489,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     }
   }
 
-  Future<void> _openAppUpdates() async {
+  Future<void> _openAppUpdates({bool showUpToDateMessage = true}) async {
     try {
       final response = await http.get(
         Uri.parse('https://api.github.com/repos/Mohsen5921/avaye-kavir-music/releases/latest'),
@@ -531,7 +531,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         if (confirm == true) await _downloadAndInstallUpdate(apkUrl);
       } else if (latestBuild != null && latestBuild > currentBuild) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('فایل نصب نسخه جدید در دسترس نیست؛ کمی بعد دوباره تلاش کنید.')));
-      } else {
+      } else if (showUpToDateMessage) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFF21190F),
