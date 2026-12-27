@@ -125,85 +125,118 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
     final isLocal = video.localPath != null && File(video.localPath!).existsSync();
     final isDownloading = _downloading.contains(video.id);
     return Container(
-      margin: const EdgeInsets.only(bottom: 15),
-      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(18)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _panel,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: .045)),
+      ),
+      child: Row(
+        textDirection: TextDirection.rtl,
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 330),
-              child: AspectRatio(
-                aspectRatio: 9 / 16,
-                child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
-                  CachedNetworkImage(
-                    imageUrl: video.thumbnailUrl!,
-                    fit: BoxFit.cover,
-                    fadeInDuration: Duration.zero,
-                    placeholder: (_, __) => _placeholder(),
-                    errorWidget: (_, __, ___) => _placeholder(),
-                  )
-                else
-                  _placeholder(),
-                Center(
-                  child: IconButton.filled(
-                    style: IconButton.styleFrom(
-                      backgroundColor: _gold,
-                      foregroundColor: Colors.black,
-                      fixedSize: const Size(58, 58),
-                    ),
-                    onPressed: () => _play(video),
-                    icon: const Icon(Icons.play_arrow, size: 34),
+          InkWell(
+            borderRadius: BorderRadius.circular(13),
+            onTap: () => _play(video),
+            child: Container(
+              width: 66,
+              height: 66,
+              decoration: BoxDecoration(
+                color: const Color(0xFF30271B),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
+                    CachedNetworkImage(
+                      imageUrl: video.thumbnailUrl!,
+                      fit: BoxFit.cover,
+                      fadeInDuration: Duration.zero,
+                      placeholder: (_, __) => _placeholder(),
+                      errorWidget: (_, __, ___) => _placeholder(),
+                    )
+                  else
+                    _placeholder(),
+                  const Center(
+                    child: Icon(Icons.play_circle_fill, color: _gold, size: 29),
                   ),
-                ),
-                if (isLocal)
-                  const Positioned(
-                    top: 10, right: 10,
-                    child: Chip(
-                      avatar: Icon(Icons.download_done, size: 16, color: Colors.black),
-                      label: Text('آفلاین', style: TextStyle(color: Colors.black, fontSize: 11)),
-                      backgroundColor: _gold,
-                      visualDensity: VisualDensity.compact,
+                  if (isLocal)
+                    const Positioned(
+                      top: 2,
+                      right: 2,
+                      child: Icon(Icons.download_done, color: _gold, size: 16),
                     ),
-                  ),
-                  ],
-                ),
+                ],
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(video.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              if (video.description.isNotEmpty) ...[
-                const SizedBox(height: 5),
-                Text(video.description, style: const TextStyle(color: _muted, height: 1.5)),
-              ],
-              const SizedBox(height: 10),
-              Row(children: [
-                if (video.duration.isNotEmpty)
-                  Text(video.duration, style: const TextStyle(color: _muted, fontSize: 12)),
-                const Spacer(),
-                if (isLocal)
-                  TextButton.icon(
-                    onPressed: () => _play(video, offline: true),
-                    icon: const Icon(Icons.play_circle_outline),
-                    label: const Text('تماشای آفلاین'),
-                  )
-                else
-                  TextButton.icon(
-                    onPressed: isDownloading ? null : () => _download(video),
-                    icon: isDownloading
-                        ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: _gold))
-                        : const Icon(Icons.download),
-                    label: Text(isDownloading ? 'در حال دانلود' : 'دانلود'),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  video.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                ),
+                if (video.description.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    video.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(color: _muted, fontSize: 12),
                   ),
-              ]),
-            ]),
+                ],
+                const SizedBox(height: 5),
+                Row(
+                  textDirection: TextDirection.rtl,
+                  children: [
+                    if (video.duration.isNotEmpty)
+                      Expanded(
+                        child: Text(
+                          video.duration,
+                          style: const TextStyle(color: _muted, fontSize: 10),
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                    if (isLocal)
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                        padding: EdgeInsets.zero,
+                        tooltip: 'تماشای آفلاین',
+                        onPressed: () => _play(video, offline: true),
+                        icon: const Icon(Icons.play_circle_outline, color: _gold, size: 22),
+                      )
+                    else
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                        padding: EdgeInsets.zero,
+                        tooltip: isDownloading ? 'در حال دانلود' : 'دانلود',
+                        onPressed: isDownloading ? null : () => _download(video),
+                        icon: isDownloading
+                            ? const SizedBox(
+                                width: 17,
+                                height: 17,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: _gold),
+                              )
+                            : const Icon(Icons.download_outlined, color: _gold, size: 21),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
