@@ -196,6 +196,8 @@ class WordPressApiService {
 
   Future<Map<String, dynamic>> adminHomeConfig() async => _get('admin/home-config');
 
+  Future<Map<String, dynamic>> adminStatistics() async => _get('admin/statistics');
+
   Future<Map<String, dynamic>> publicHomeConfig() async {
     final response = await _client.get(_uri('home-config'),
       headers: const {'Accept': 'application/json'}).timeout(const Duration(seconds: 15));

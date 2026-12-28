@@ -435,6 +435,16 @@ final class Avaye_Kavir_Music_Library {
             'callback' => array($this, 'record_play'),
             'permission_callback' => '__return_true',
         ));
+        register_rest_route('avaye-kavir/v1', '/app/install', array(
+            'methods' => 'POST',
+            'callback' => array($this, 'record_install'),
+            'permission_callback' => '__return_true',
+        ));
+        register_rest_route('avaye-kavir/v1', '/admin/statistics', array(
+            'methods' => WP_REST_Server::READABLE,
+            'callback' => array($this, 'admin_statistics'),
+            'permission_callback' => array($this, 'admin_permission'),
+        ));
         register_rest_route('avaye-kavir/v1', '/popular', array(
             'methods' => WP_REST_Server::READABLE,
             'callback' => array($this, 'get_popular'),
@@ -840,6 +850,78 @@ final class Avaye_Kavir_Music_Library {
         }
         update_option('avk_home_config', $config, false);
         return rest_ensure_response(array('saved' => true, 'config' => $this->home_config_data()));
+    }
+
+    private function ensure_install_table() {
+        global $wpdb;
+        $table = $wpdb->prefix . 'avk_app_installs';
+        if (get_option('avk_install_table_ready') === '1') return $table;
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        $charset = $wpdb->get_charset_collate();
+        $sql = "CREATE TABLE {$table} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            install_hash char(64) NOT NULL,
+            installed_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY install_hash (install_hash)
+        ) {$charset};";
+        dbDelta($sql);
+        if ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $table)) === $table) {
+            update_option('avk_install_table_ready', '1', false);
+        }
+        return $table;
+    }
+
+    public function record_install($request) {
+        global $wpdb;
+        $install_id = strtolower(sanitize_text_field((string) $request->get_param('install_id')));
+        if (!preg_match('/^[a-f0-9]{32}$/', $install_id)) {
+            return new WP_Error('avk_invalid_install_id', 'شناسه نصب معتبر نیست.', array('status' => 400));
+        }
+        $table = $this->ensure_install_table();
+        $wpdb->query($wpdb->prepare(
+            "INSERT IGNORE INTO {$table} (install_hash, installed_at) VALUES (%s, %s)",
+            hash('sha256', $install_id),
+            current_time('mysql', true)
+        ));
+        if ($wpdb->last_error) {
+            return new WP_Error('avk_install_record_failed', 'ثبت نصب برنامه انجام نشد.', array('status' => 500));
+        }
+        return rest_ensure_response(array('registered' => true));
+    }
+
+    public function admin_statistics($request) {
+        global $wpdb;
+        $table = $this->ensure_install_table();
+        $installs = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table}");
+        $query = new WP_Query(array(
+            'post_type' => self::POST_TYPE,
+            'post_status' => 'publish',
+            'posts_per_page' => -1,
+            'orderby' => 'date',
+            'order' => 'DESC',
+            'no_found_rows' => true,
+        ));
+        $tracks = array();
+        $total_plays = 0;
+        foreach ($query->posts as $post) {
+            $audio_url = get_post_meta($post->ID, '_avk_audio_url', true);
+            if (!$audio_url) continue;
+            $plays = (int) get_post_meta($post->ID, '_avk_play_count', true);
+            $total_plays += $plays;
+            $tracks[] = array(
+                'id' => (int) $post->ID,
+                'title' => get_the_title($post),
+                'artist' => (string) get_post_meta($post->ID, '_avk_artist', true),
+                'play_count' => $plays,
+            );
+        }
+        usort($tracks, function($a, $b) { return $b['play_count'] <=> $a['play_count']; });
+        return rest_ensure_response(array(
+            'total_installs' => $installs,
+            'total_plays' => $total_plays,
+            'tracks' => $tracks,
+        ));
     }
 
     public function record_play($request) {

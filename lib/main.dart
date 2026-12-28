@@ -381,6 +381,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    unawaited(catalogService.registerInstall());
     WidgetsBinding.instance.addObserver(this);
     _loadAppVersion();
     player = avayeKavirAudioHandler.player;

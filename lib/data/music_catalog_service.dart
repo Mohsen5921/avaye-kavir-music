@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -143,6 +144,36 @@ class MusicCatalogService {
   Future<List<MusicTrack>> fetchPopular() => _fetchFrom(
     Uri.parse(endpoint.replaceFirst('/catalog', '/popular')),
   );
+
+  /// Registers this app installation using a random, non-identifying local ID.
+  /// The server deduplicates repeated startup requests.
+  Future<void> registerInstall() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      var installId = prefs.getString('avk_install_id');
+      if (installId == null ||
+          !RegExp(r'^[a-f0-9]{32}$').hasMatch(installId)) {
+        final random = Random.secure();
+        installId = List<int>.generate(16, (_) => random.nextInt(256))
+            .map((value) => value.toRadixString(16).padLeft(2, '0'))
+            .join();
+        await prefs.setString('avk_install_id', installId);
+      }
+      final uri = Uri.parse(
+        endpoint.replaceFirst('/catalog', '/app/install'),
+      );
+      await _client.post(
+        uri,
+        headers: const {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'install_id': installId}),
+      ).timeout(const Duration(seconds: 10));
+    } catch (_) {
+      // Retry on a later app launch; never block app startup.
+    }
+  }
 
   Future<void> recordPlay(String id) async {
     final uri = Uri.parse(endpoint.replaceFirst('/catalog', '/tracks/' + id + '/play'));
