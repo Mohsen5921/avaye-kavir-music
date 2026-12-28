@@ -214,6 +214,7 @@ class _StartupSplashScreenState extends State<StartupSplashScreen>
   @override
   void initState() {
     super.initState();
+    unawaited(catalogService.registerInstall());
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
