@@ -521,6 +521,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                 const SizedBox(height: 20),
                 Directionality(textDirection: TextDirection.ltr, child: Pinput(
                   controller: _code, length: 6, keyboardType: TextInputType.number,
+                  autofillHints: const [AutofillHints.oneTimeCode],
                   autofocus: true, onCompleted: (_) { if (!_busy) _verify(); },
                   defaultPinTheme: PinTheme(width: 44, height: 54,
                     textStyle: const TextStyle(fontSize: 21, color: _gold, fontWeight: FontWeight.bold),
