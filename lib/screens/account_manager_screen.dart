@@ -24,6 +24,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
   List<Map<String, dynamic>> _tracks = [];
   List<Map<String, dynamic>> _videos = [];
   List<Map<String, dynamic>> _bookings = [];
+  Map<String, dynamic> _statistics = {};
   String _bannerTitle = 'آوای کویر';
   String _bannerSubtitle = 'موسیقی برای لحظه‌های ماندگار';
   String _bannerImage = '';
@@ -63,11 +64,13 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
       final videos = await _api.adminVideos();
       final bookings = await _api.adminBookings();
       final homeConfig = await _api.adminHomeConfig();
+      final statistics = await _api.adminStatistics();
       if (!mounted) return;
       setState(() {
         _tracks = tracks;
         _videos = videos;
         _bookings = bookings;
+        _statistics = statistics;
         _bannerTitle = (homeConfig['banner_title'] ?? 'آوای کویر').toString();
         _bannerSubtitle = (homeConfig['banner_subtitle'] ?? 'موسیقی برای لحظه‌های ماندگار').toString();
         _bannerImage = (homeConfig['banner_image'] ?? '').toString();
@@ -748,7 +751,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
         Text('خوش آمدید، ' + _managerName, style: const TextStyle(color: _managerMuted)),
         const SizedBox(height: 18),
         Wrap(spacing: 8, children: [
-          _chip('آهنگ‌ها', 0), _chip('ویدئوها', 1), _chip('رزروها', 2), _chip('صفحه اصلی', 3),
+          _chip('آهنگ‌ها', 0), _chip('ویدئوها', 1), _chip('رزروها', 2), _chip('صفحه اصلی', 3), _chip('آمار', 4),
         ]),
         const SizedBox(height: 16),
         if (_busy) const LinearProgressIndicator(color: _managerGold),
@@ -763,7 +766,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
         ] else if (_section == 2) ...[
           if (_bookings.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('درخواستی ثبت نشده است.', style: TextStyle(color: _managerMuted))),
           ..._bookings.map(_bookingItem),
-        ] else ...[
+        ] else if (_section == 3) ...[
           const Text('اسلایدر بنرهای صفحه اصلی', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           const Text('برای هر بنر تصویر، لینک دلخواه و مدت نمایش جداگانه تعیین کن.',
@@ -820,10 +823,53 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
               IconButton(onPressed: () => _deleteCategory(item), icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
             ]),
           )),
+        ] else ...[
+          const Text('آمار برنامه', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _statCard('نصب برنامه', _statistics['total_installs'], Icons.download_done_rounded)),
+            const SizedBox(width: 10),
+            Expanded(child: _statCard('پخش آهنگ‌ها', _statistics['total_plays'], Icons.play_circle_outline_rounded)),
+          ]),
+          const SizedBox(height: 18),
+          const Text('آمار پخش هر آهنگ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          if ((_statistics['tracks'] as List? ?? const []).isEmpty)
+            const Padding(padding: EdgeInsets.all(14), child: Text('هنوز آماری ثبت نشده است.', style: TextStyle(color: _managerMuted))),
+          ...List<Map<String, dynamic>>.from(_statistics['tracks'] ?? const []).map((item) => Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+            decoration: BoxDecoration(color: _managerPanel, borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              const Icon(Icons.music_note_rounded, color: _managerGold),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text((item['title'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text((item['artist'] ?? '').toString(), style: const TextStyle(color: _managerMuted, fontSize: 12)),
+              ])),
+              Text('${item['play_count'] ?? 0} پخش', style: const TextStyle(color: _managerGold, fontWeight: FontWeight.bold)),
+            ]),
+          )),
         ],
       ]),
     );
   }
+
+  Widget _statCard(String title, dynamic value, IconData icon) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: _managerPanel,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: _managerGold.withValues(alpha: .25)),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: _managerGold, size: 25),
+      const SizedBox(height: 9),
+      Text((value ?? 0).toString(), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: _managerGold)),
+      const SizedBox(height: 3),
+      Text(title, style: const TextStyle(color: _managerMuted, fontSize: 12)),
+    ]),
+  );
 
   Widget _chip(String title, int value) => ChoiceChip(
     label: Text(title), selected: _section == value,
