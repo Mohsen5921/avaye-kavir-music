@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -143,6 +144,83 @@ class MusicCatalogService {
   Future<List<MusicTrack>> fetchPopular() => _fetchFrom(
     Uri.parse(endpoint.replaceFirst('/catalog', '/popular')),
   );
+
+  /// Registers this app installation using a random, non-identifying local ID.
+  /// The server deduplicates repeated startup requests.
+  Future<void> registerInstall() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      var installId = prefs.getString('avk_install_id');
+      if (installId == null || !RegExp(r'^[a-f0-9]{32}
+    final uri = Uri.parse(endpoint.replaceFirst('/catalog', '/tracks/' + id + '/play'));
+    final response = await _client.post(uri).timeout(const Duration(seconds: 12));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw MusicCatalogException('ثبت پخش آهنگ ناموفق بود.');
+    }
+  }
+
+  Future<List<MusicTrack>> _fetchFrom(Uri uri) async {
+    final response = await _client.get(
+      uri,
+      headers: const {'Accept': 'application/json'},
+    ).timeout(const Duration(seconds: 8));
+
+    if (response.statusCode != 200) {
+      throw MusicCatalogException(
+        'دریافت فهرست آهنگ‌ها ناموفق بود (${response.statusCode}).',
+      );
+    }
+
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    final List<dynamic> items;
+
+    if (decoded is List<dynamic>) {
+      items = decoded;
+    } else if (decoded is Map<String, dynamic> && decoded['tracks'] is List) {
+      items = decoded['tracks'] as List<dynamic>;
+    } else if (decoded is Map<String, dynamic> && decoded['data'] is List) {
+      items = decoded['data'] as List<dynamic>;
+    } else {
+      throw const MusicCatalogException('ساختار پاسخ فهرست آهنگ‌ها معتبر نیست.');
+    }
+
+    return items
+        .whereType<Map<String, dynamic>>()
+        .map(MusicTrack.fromJson)
+        .where((track) =>
+            track.id.isNotEmpty &&
+            track.title.isNotEmpty &&
+            track.audioUrl.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  void close() => _client.close();
+}
+
+class MusicCatalogException implements Exception {
+  final String message;
+  const MusicCatalogException(this.message);
+
+  @override
+  String toString() => message;
+}
+).hasMatch(installId)) {
+        final random = Random.secure();
+        installId = List<int>.generate(16, (_) => random.nextInt(256))
+            .map((value) => value.toRadixString(16).padLeft(2, '0'))
+            .join();
+        await prefs.setString('avk_install_id', installId);
+      }
+      final uri = Uri.parse(endpoint).replace(path: Uri.parse(endpoint).path.replaceFirst('/catalog', '/app/install'));
+      await _client.post(
+        uri,
+        headers: const {'Accept': 'application/json', 'Content-Type': 'application/json'},
+        body: jsonEncode({'install_id': installId}),
+      ).timeout(const Duration(seconds: 10));
+    } catch (_) {
+      // Retry on a later app launch; never block app startup.
+    }
+  }
 
   Future<void> recordPlay(String id) async {
     final uri = Uri.parse(endpoint.replaceFirst('/catalog', '/tracks/' + id + '/play'));
