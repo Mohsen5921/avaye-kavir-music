@@ -214,7 +214,6 @@ class _StartupSplashScreenState extends State<StartupSplashScreen>
   @override
   void initState() {
     super.initState();
-    unawaited(catalogService.registerInstall());
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
@@ -382,6 +381,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    unawaited(catalogService.registerInstall());
     WidgetsBinding.instance.addObserver(this);
     _loadAppVersion();
     player = avayeKavirAudioHandler.player;
