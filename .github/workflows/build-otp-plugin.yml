@@ -1,0 +1,32 @@
+name: Build Avaye Kavir OTP plugin
+
+on:
+  push:
+    branches:
+      - fix/mobile-otp-rest-api
+    paths:
+      - 'wordpress-plugin/avaye-kavir-phone-otp/**'
+      - '.github/workflows/build-otp-plugin.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP syntax check
+        run: php -l wordpress-plugin/avaye-kavir-phone-otp/avaye-kavir-phone-otp.php
+      - name: Package plugin
+        run: |
+          mkdir -p dist
+          cd wordpress-plugin
+          zip -r ../dist/avaye-kavir-phone-otp.zip avaye-kavir-phone-otp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avaye-kavir-phone-otp
+          path: dist/avaye-kavir-phone-otp.zip
+          if-no-files-found: error
+          retention-days: 14
