@@ -17,9 +17,16 @@ final class AVK_Wallet_Referrals {
         add_action('init',array($this,'maybe_install'),1); add_action('rest_api_init',array($this,'routes')); add_action('admin_menu',array($this,'admin_menu'));
     }
     public function maybe_install(){
-        if(get_option('avk_wallet_schema_version')!=='1.0.3'){
+        if(get_option('avk_wallet_schema_version')!=='1.0.4'){
             self::activate();
-            update_option('avk_wallet_schema_version','1.0.3',false);
+            global $wpdb;
+            $tables=array($this->wallets,$this->ledger,$this->withdrawals,$this->referrals);
+            $all_innodb=true;
+            foreach($tables as $table){
+                $engine=$wpdb->get_var($wpdb->prepare("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s",$table));
+                if(strtolower((string)$engine)!=='innodb'){$all_innodb=false;break;}
+            }
+            if($all_innodb)update_option('avk_wallet_schema_version','1.0.4',false);
         }
     }
     public static function activate(){
@@ -29,6 +36,9 @@ final class AVK_Wallet_Referrals {
         dbDelta("CREATE TABLE $l (id bigint unsigned NOT NULL AUTO_INCREMENT, uid varchar(80) NOT NULL, type varchar(30) NOT NULL, amount bigint NOT NULL, description varchar(255) NOT NULL, related_uid varchar(80) NULL, created_at datetime NOT NULL, PRIMARY KEY  (id), KEY uid_created (uid,created_at)) $cc;");
         dbDelta("CREATE TABLE $d (id bigint unsigned NOT NULL AUTO_INCREMENT, uid varchar(80) NOT NULL, amount bigint NOT NULL, card_number varchar(30) NOT NULL, card_holder varchar(120) NOT NULL, status varchar(20) NOT NULL DEFAULT 'pending', created_at datetime NOT NULL, updated_at datetime NOT NULL, PRIMARY KEY  (id), KEY status_created (status,created_at), KEY uid (uid)) $cc;");
         dbDelta("CREATE TABLE $r (id bigint unsigned NOT NULL AUTO_INCREMENT, invitee_uid varchar(80) NOT NULL, inviter_uid varchar(80) NOT NULL, created_at datetime NOT NULL, PRIMARY KEY  (id), UNIQUE KEY invitee_uid (invitee_uid), KEY inviter_uid (inviter_uid)) $cc;");
+        foreach(array($w,$l,$d,$r) as $table){
+            $wpdb->query("ALTER TABLE `$table` ENGINE=InnoDB");
+        }
     }
     public function routes(){
         register_rest_route(self::NS,'/wallet',array('methods'=>'GET','callback'=>array($this,'wallet'),'permission_callback'=>'__return_true'));
@@ -98,13 +108,23 @@ final class AVK_Wallet_Referrals {
         $amount=absint($req->get_param('amount'));$card=preg_replace('/\\D+/','',(string)$req->get_param('card_number'));$holder=sanitize_text_field((string)$req->get_param('card_holder'));
         if($amount<self::MIN_WITHDRAWAL)return new WP_Error('avk_withdraw_min','حداقل مبلغ برداشت ۳۰٬۰۰۰ تومان است.',array('status'=>400));
         if(!preg_match('/^[0-9]{16}$/',$card)||mb_strlen($holder)<3)return new WP_Error('avk_withdraw_card','شماره کارت ۱۶ رقمی و نام صاحب کارت را کامل وارد کنید.',array('status'=>400));
-        $wpdb->query('START TRANSACTION');$row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s FOR UPDATE",$s['uid']),ARRAY_A);
+        if($wpdb->query('START TRANSACTION')===false)return new WP_Error('avk_withdraw_db','آغاز تراکنش برداشت در پایگاه داده ناموفق بود. لطفاً بعداً دوباره تلاش کنید.',array('status'=>500));
+        $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s FOR UPDATE",$s['uid']),ARRAY_A);
         if(!$row||(int)$row['balance']<$amount){$wpdb->query('ROLLBACK');return new WP_Error('avk_balance_low','موجودی کیف پول کافی نیست.',array('status'=>400));}
         $u=$wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance-%d WHERE uid=%s AND balance>=%d",$amount,$s['uid'],$amount));
         $a=$wpdb->insert($this->withdrawals,array('uid'=>$s['uid'],'amount'=>$amount,'card_number'=>$card,'card_holder'=>$holder,'status'=>'pending','created_at'=>current_time('mysql'),'updated_at'=>current_time('mysql')));
         $b=$wpdb->insert($this->ledger,array('uid'=>$s['uid'],'type'=>'withdraw_pending','amount'=>-$amount,'description'=>'رزرو مبلغ درخواست برداشت','created_at'=>current_time('mysql')));
-        if($u!==1||$a!==1||$b!==1){$wpdb->query('ROLLBACK');return new WP_Error('avk_withdraw_failed','ثبت درخواست برداشت ناموفق بود.',array('status'=>500));}
-        $wpdb->query('COMMIT');return rest_ensure_response(array('success'=>true,'message'=>'درخواست برداشت شما با موفقیت ثبت شد. مبلغ از موجودی کیف پول رزرو شده و پس از تأیید مدیریت به کارت ثبت‌شده واری خواهد شد.'));
+        if($u!==1||$a!==1||$b!==1){
+            $db_error=$wpdb->last_error;
+            $wpdb->query('ROLLBACK');
+            return new WP_Error('avk_withdraw_failed','ثبت درخواست برداشت کامل نشد و تغییرات لغو شد.'.($db_error?' جزئیات: '.$db_error:''),array('status'=>500));
+        }
+        if($wpdb->query('COMMIT')===false){
+            $db_error=$wpdb->last_error;
+            $wpdb->query('ROLLBACK');
+            return new WP_Error('avk_withdraw_commit_failed','تأیید نهایی برداشت در پایگاه داده ناموفق بود.'.($db_error?' جزئیات: '.$db_error:''),array('status'=>500));
+        }
+        return rest_ensure_response(array('success'=>true,'message'=>'درخواست برداشت شما با موفقیت ثبت شد. مبلغ از موجودی کیف پول رزرو شده و پس از تأیید مدیریت به کارت ثبت‌شده واری خواهد شد.'));
     }
     public function admin_menu(){add_menu_page('کیف پول آوای کویر','کیف پول آوای کویر','manage_options','avk-wallet-referrals',array($this,'admin_page'),'dashicons-money-alt',58);}
     public function admin_page(){
