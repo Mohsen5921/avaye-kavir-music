@@ -7,6 +7,7 @@ import 'package:smart_auth/smart_auth.dart';
 import 'package:pinput/pinput.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../data/user_auth_service.dart';
+import 'wallet_screen.dart';
 
 const _gold = Color(0xFFFFD978);
 const _surface = Color(0xFF15120D);
@@ -433,6 +434,29 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                     secondary: const Icon(Icons.event_available_rounded, color: _gold),
                   ),
                 ]),
+              ),
+              const SizedBox(height: 22),
+              Material(
+                color: _surface,
+                borderRadius: BorderRadius.circular(17),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(17),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AvkWalletScreen())),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(17), border: Border.all(color: _gold.withValues(alpha: .35))),
+                    child: const Row(children: [
+                      Icon(Icons.account_balance_wallet_rounded, color: _gold, size: 27),
+                      SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('کیف پول و کد دعوت', style: TextStyle(color: _gold, fontWeight: FontWeight.bold, fontSize: 15)),
+                        SizedBox(height: 4),
+                        Text('مشاهده موجودی، پاداش و ثبت کد دعوت', style: TextStyle(color: Colors.white60, fontSize: 12)),
+                      ])),
+                      Icon(Icons.chevron_left_rounded, color: _gold),
+                    ]),
+                  ),
+                ),
               ),
               const SizedBox(height: 22),
               const Align(
