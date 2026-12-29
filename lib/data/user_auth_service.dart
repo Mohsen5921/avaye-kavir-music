@@ -159,7 +159,7 @@ class UserAuthService {
     sessionToken = token;
     await _storage.write(key: 'avk_phone_session', value: token);
     final user = await _loadProfile(token, fallback: data['user']);
-    needsProfileCompletion = user.name.trim().isEmpty || user.name == 'کاربر آوای کویر';
+    needsProfileCompletion = _profileIsIncomplete(user);
     if (!needsProfileCompletion) _publishUser(user);
   }
 
