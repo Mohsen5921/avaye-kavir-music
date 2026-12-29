@@ -41,7 +41,7 @@ class _AvkWalletScreenState extends State<AvkWalletScreen> {
       await AvkWalletService.instance.requestWithdrawal(amount:value,cardNumber:number,cardHolder:holder.text.trim());
       amount.clear();card.clear();holder.clear();
       if(dialogContext.mounted)Navigator.pop(dialogContext);
-      _message('درخواست برداشت شما با موفقیت ثبت شد. مبلغ پس از تأیید مدیریت به حساب شما واریز خواهد شد.');
+      _message('درخواست برداشت شما با موفقیت ثبت شد. مبلغ از موجودی کیف پول رزرو شده و پس از تأیید مدیریت به کارت ثبت‌شده واری خواهد شد.');
       await _load();
     }catch(e){_message(e.toString().replaceFirst('Exception: ',''));}
     finally{if(mounted)setState(()=>busy=false);}
