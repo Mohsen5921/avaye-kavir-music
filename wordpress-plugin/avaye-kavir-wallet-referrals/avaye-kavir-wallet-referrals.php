@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Avaye Kavir Wallet & Referrals
  * Description: Server-side wallet, lifetime referral rewards and manual withdrawals for Avaye Kavir.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Author: Avaye Kavir
  */
 if (!defined('ABSPATH')) exit;
@@ -14,7 +14,13 @@ final class AVK_Wallet_Referrals {
     private function __construct(){
         global $wpdb; $this->wallets=$wpdb->prefix.'avk_wallets'; $this->ledger=$wpdb->prefix.'avk_wallet_ledger';
         $this->withdrawals=$wpdb->prefix.'avk_withdrawals'; $this->referrals=$wpdb->prefix.'avk_referrals';
-        add_action('rest_api_init',array($this,'routes')); add_action('admin_menu',array($this,'admin_menu'));
+        add_action('init',array($this,'maybe_install'),1); add_action('rest_api_init',array($this,'routes')); add_action('admin_menu',array($this,'admin_menu'));
+    }
+    public function maybe_install(){
+        if(get_option('avk_wallet_schema_version')!=='1.0.2'){
+            self::activate();
+            update_option('avk_wallet_schema_version','1.0.2',false);
+        }
     }
     public static function activate(){
         global $wpdb; require_once ABSPATH.'wp-admin/includes/upgrade.php'; $cc=$wpdb->get_charset_collate();
@@ -41,6 +47,15 @@ final class AVK_Wallet_Referrals {
     private function ensure_wallet($s){
         global $wpdb; $uid=sanitize_text_field($s['uid']); $phone=preg_replace('/\\D+/','',(string)$s['phone']);
         $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s",$uid),ARRAY_A);
+        if(!$row && $phone!==''){
+            $by_phone=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE phone=%s",$phone),ARRAY_A);
+            if($by_phone && empty($by_phone['uid'])){
+                $wpdb->update($this->wallets,array('uid'=>$uid),array('phone'=>$phone));
+                $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s",$uid),ARRAY_A);
+            } elseif($by_phone && $by_phone['uid']===$uid) {
+                $row=$by_phone;
+            }
+        }
         if($row){
             if(empty($row['referral_code'])){
                 $wpdb->update($this->wallets,array('referral_code'=>$this->code_for($uid)),array('uid'=>$uid));
