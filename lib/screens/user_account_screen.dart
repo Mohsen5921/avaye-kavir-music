@@ -167,7 +167,9 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                       try {
                         await AvkWalletService.instance.applyReferral(enteredReferral);
                       } catch (e) {
-                        referralError = e.toString().replaceFirst('Exception: ', '');
+                        final message = e.toString().replaceFirst('Exception: ', '');
+                        refreshDialog(() => error = 'ثبت کد دعوت انجام نشد: $message');
+                        return;
                       }
                     }
                     if (dialogContext.mounted) Navigator.pop(dialogContext, true);
