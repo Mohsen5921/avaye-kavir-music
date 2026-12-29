@@ -322,12 +322,6 @@ jobs:
                   maven { url = uri('https://maven.aliyun.com/repository/central') }
               }
           }
-          allprojects {
-              repositories {
-                  maven { url = uri('https://maven.aliyun.com/repository/google') }
-                  maven { url = uri('https://maven.aliyun.com/repository/central') }
-              }
-          }
           GRADLE
           echo "Configured fallback Maven mirrors for Gradle."
 
