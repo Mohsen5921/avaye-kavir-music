@@ -15,7 +15,7 @@ class _AvkWalletScreenState extends State<AvkWalletScreen> {
   static const gold=Color(0xFFFFD978);
   @override void initState(){super.initState();_load();}
   @override void dispose(){referral.dispose();amount.dispose();card.dispose();holder.dispose();super.dispose();}
-  String _money(int n)=>'\\${n.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>',')} تومان';
+  String _money(int n)=>'${n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(m)=>',')} تومان';
   void _message(String value){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(value)));}
   Future<void> _load() async {
     if(mounted)setState(()=>loading=true);
@@ -32,7 +32,7 @@ class _AvkWalletScreenState extends State<AvkWalletScreen> {
   }
   Future<void> _submitWithdrawal(BuildContext dialogContext) async {
     final value=int.tryParse(amount.text.replaceAll(',','').trim());
-    final number=card.text.replaceAll(RegExp(r'\\D'),'');
+    final number=card.text.replaceAll(RegExp(r'\D'),'');
     if(value==null||value<(wallet?.minimumWithdrawal??50000)){_message('حداقل برداشت ۵۰٬۰۰۰ تومان است.');return;}
     if(number.length!=16||holder.text.trim().length<3){_message('شماره کارت ۱۶ رقمی و نام صاحب کارت را کامل وارد کنید.');return;}
     if(value>(wallet?.balance??0)){_message('موجودی کیف پول کافی نیست.');return;}
