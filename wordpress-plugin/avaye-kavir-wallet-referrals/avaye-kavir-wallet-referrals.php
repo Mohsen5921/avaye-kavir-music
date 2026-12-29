@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Avaye Kavir Wallet & Referrals
  * Description: Server-side wallet, lifetime referral rewards and manual withdrawals for Avaye Kavir.
- * Version: 1.0.2
+ * Version: 1.0.3
  * Author: Avaye Kavir
  */
 if (!defined('ABSPATH')) exit;
@@ -17,9 +17,9 @@ final class AVK_Wallet_Referrals {
         add_action('init',array($this,'maybe_install'),1); add_action('rest_api_init',array($this,'routes')); add_action('admin_menu',array($this,'admin_menu'));
     }
     public function maybe_install(){
-        if(get_option('avk_wallet_schema_version')!=='1.0.2'){
+        if(get_option('avk_wallet_schema_version')!=='1.0.3'){
             self::activate();
-            update_option('avk_wallet_schema_version','1.0.2',false);
+            update_option('avk_wallet_schema_version','1.0.3',false);
         }
     }
     public static function activate(){
@@ -89,8 +89,7 @@ final class AVK_Wallet_Referrals {
             if($wpdb->insert($this->referrals,array('invitee_uid'=>$uid,'inviter_uid'=>$inv['uid'],'created_at'=>current_time('mysql')))!==1)throw new Exception('این حساب قبلاً از کد دعوت استفاده کرده است.');
             if($wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+30000,total_earned=total_earned+30000,successful_referrals=successful_referrals+1 WHERE uid=%s AND successful_referrals<10",$inv['uid']))!==1)throw new Exception('ظرفیت دعوت تکمیل شده یا ثبت پاداش ناموفق بود.');
             $a=$wpdb->insert($this->ledger,array('uid'=>$inv['uid'],'type'=>'referral_reward','amount'=>30000,'description'=>'پاداش دعوت موفق','related_uid'=>$uid,'created_at'=>current_time('mysql')));
-            $b=$wpdb->insert($this->ledger,array('uid'=>$uid,'type'=>'referral_used','amount'=>0,'description'=>'ثبت کد دعوت','related_uid'=>$inv['uid'],'created_at'=>current_time('mysql')));
-            if($a!==1||$b!==1)throw new Exception('ثبت تراکنش دعوت ناموفق بود.');
+            if($a!==1)throw new Exception('ثبت تراکنش پاداش ناموفق بود: '.($wpdb->last_error?:'خطای پایگاه داده'));
             $wpdb->query('COMMIT');return rest_ensure_response(array('success'=>true,'message'=>'کد دعوت با موفقیت ثبت شد.'));
         }catch(Exception $e){$wpdb->query('ROLLBACK');return new WP_Error('avk_referral_rejected',$e->getMessage(),array('status'=>400));}
     }
