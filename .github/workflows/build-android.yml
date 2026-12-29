@@ -364,19 +364,24 @@ jobs:
           PY
 
       - name: Validate WordPress plugin PHP syntax
-        run: php -l wordpress-plugin/avaye-kavir-music-library/avaye-kavir-music-library.php
+        run: |
+          php -l wordpress-plugin/avaye-kavir-music-library/avaye-kavir-music-library.php
+          php -l wordpress-plugin/avaye-kavir-wallet-referrals/avaye-kavir-wallet-referrals.php
 
-      - name: Package WordPress plugin
+      - name: Package WordPress plugins
         run: |
           mkdir -p build/plugin-package
           cd wordpress-plugin
           zip -r ../build/plugin-package/avaye-kavir-music-library.zip avaye-kavir-music-library
+          zip -r ../build/plugin-package/avaye-kavir-wallet-referrals-v1.0.1.zip avaye-kavir-wallet-referrals
 
       - name: Upload WordPress plugin
         uses: actions/upload-artifact@v4
         with:
           name: avaye-kavir-wordpress-plugin
-          path: build/plugin-package/avaye-kavir-music-library.zip
+          path: |
+            build/plugin-package/avaye-kavir-music-library.zip
+            build/plugin-package/avaye-kavir-wallet-referrals-v1.0.1.zip
           if-no-files-found: error
 
       - name: Upload APK
