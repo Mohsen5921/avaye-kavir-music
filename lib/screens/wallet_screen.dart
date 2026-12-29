@@ -33,7 +33,7 @@ class _AvkWalletScreenState extends State<AvkWalletScreen> {
   Future<void> _submitWithdrawal(BuildContext dialogContext) async {
     final value=int.tryParse(amount.text.replaceAll(',','').trim());
     final number=card.text.replaceAll(RegExp(r'\D'),'');
-    if(value==null||value<(wallet?.minimumWithdrawal??50000)){_message('حداقل برداشت ۵۰٬۰۰۰ تومان است.');return;}
+    if(value==null||value<(wallet?.minimumWithdrawal??30000)){_message('حداقل مبلغ برداشت ${_money(wallet?.minimumWithdrawal??30000)} است.');return;}
     if(number.length!=16||holder.text.trim().length<3){_message('شماره کارت ۱۶ رقمی و نام صاحب کارت را کامل وارد کنید.');return;}
     if(value>(wallet?.balance??0)){_message('موجودی کیف پول کافی نیست.');return;}
     setState(()=>busy=true);
