@@ -1939,14 +1939,18 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _playNextSong() async {
-    if (!hasActiveSong) return;
-    if (playQueueIds.isEmpty) {
-      if (songs.isEmpty || selectedSong + 1 >= songs.length) return;
-      await _toggleSong(selectedSong + 1);
+    if (!hasActiveSong || songs.isEmpty) return;
+
+    // Prefer the user's current queue. If it has ended, continue with the
+    // next song in the main catalog instead of stopping unexpectedly.
+    if (playQueueIds.isNotEmpty && playQueueIndex + 1 < playQueueIds.length) {
+      await _playQueueAt(playQueueIndex + 1);
       return;
     }
-    if (playQueueIndex + 1 < playQueueIds.length) {
-      await _playQueueAt(playQueueIndex + 1);
+
+    final nextIndex = selectedSong + 1;
+    if (nextIndex < songs.length) {
+      await _toggleSong(nextIndex, forceLoad: true);
     }
   }
 
