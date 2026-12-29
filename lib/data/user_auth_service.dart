@@ -33,6 +33,15 @@ class UserAuthService {
   String? sessionToken;
   bool _restored = false;
   bool needsProfileCompletion = false;
+
+  bool _profileIsIncomplete(AvkUser user) {
+    final name = user.name.trim();
+    final phoneDigits = user.phone.replaceAll(RegExp(r'\\D'), '');
+    final nameDigits = name.replaceAll(RegExp(r'\\D'), '');
+    return name.isEmpty ||
+        name == 'کاربر آوای کویر' ||
+        (nameDigits.isNotEmpty && nameDigits == phoneDigits);
+  }
   Stream<AvkUser?> get authStateChanges => _changes.stream;
 
   Future<Map<String, dynamic>> _decode(http.Response response) async {
@@ -111,7 +120,7 @@ class UserAuthService {
       final data = await _decode(response);
       sessionToken = token;
       final user = await _loadProfile(token, fallback: data['user']);
-      needsProfileCompletion = user.name.trim().isEmpty || user.name == 'کاربر آوای کویر';
+      needsProfileCompletion = _profileIsIncomplete(user);
       if (!needsProfileCompletion) _publishUser(user);
     } catch (_) {
       await _storage.delete(key: 'avk_phone_session');
