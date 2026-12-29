@@ -40,7 +40,14 @@ final class AVK_Wallet_Referrals {
     private function code_for($uid){return strtoupper(substr(hash_hmac('sha256',$uid,wp_salt('secure_auth')),0,8));}
     private function ensure_wallet($s){
         global $wpdb; $uid=sanitize_text_field($s['uid']); $phone=preg_replace('/\\D+/','',(string)$s['phone']);
-        $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s",$uid),ARRAY_A); if($row)return $row;
+        $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s",$uid),ARRAY_A);
+        if($row){
+            if(empty($row['referral_code'])){
+                $wpdb->update($this->wallets,array('referral_code'=>$this->code_for($uid)),array('uid'=>$uid));
+                $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s",$uid),ARRAY_A);
+            }
+            return $row;
+        }
         $wpdb->query($wpdb->prepare("INSERT IGNORE INTO {$this->wallets} (uid,phone,referral_code,balance,total_earned,successful_referrals,created_at) VALUES (%s,%s,%s,0,0,0,%s)",$uid,$phone,$this->code_for($uid),current_time('mysql')));
         return $wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s",$uid),ARRAY_A);
     }
