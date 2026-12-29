@@ -1,0 +1,108 @@
+<?php
+/**
+ * Plugin Name: Avaye Kavir Wallet & Referrals
+ * Description: Server-side wallet, lifetime referral rewards and manual withdrawals for Avaye Kavir.
+ * Version: 1.0.1
+ * Author: Avaye Kavir
+ */
+if (!defined('ABSPATH')) exit;
+
+final class AVK_Wallet_Referrals {
+    const NS='avaye-kavir/v1'; const REWARD=30000; const MAX_REFERRALS=10; const MIN_WITHDRAWAL=50000;
+    private static $instance; private $wallets; private $ledger; private $withdrawals; private $referrals;
+    public static function boot(){if(!self::$instance)self::$instance=new self();return self::$instance;}
+    private function __construct(){
+        global $wpdb; $this->wallets=$wpdb->prefix.'avk_wallets'; $this->ledger=$wpdb->prefix.'avk_wallet_ledger';
+        $this->withdrawals=$wpdb->prefix.'avk_withdrawals'; $this->referrals=$wpdb->prefix.'avk_referrals';
+        add_action('rest_api_init',array($this,'routes')); add_action('admin_menu',array($this,'admin_menu'));
+    }
+    public static function activate(){
+        global $wpdb; require_once ABSPATH.'wp-admin/includes/upgrade.php'; $cc=$wpdb->get_charset_collate();
+        $w=$wpdb->prefix.'avk_wallets'; $l=$wpdb->prefix.'avk_wallet_ledger'; $d=$wpdb->prefix.'avk_withdrawals'; $r=$wpdb->prefix.'avk_referrals';
+        dbDelta("CREATE TABLE $w (uid varchar(80) NOT NULL, phone varchar(20) NOT NULL, referral_code varchar(20) NOT NULL, balance bigint NOT NULL DEFAULT 0, total_earned bigint NOT NULL DEFAULT 0, successful_referrals int NOT NULL DEFAULT 0, created_at datetime NOT NULL, PRIMARY KEY  (uid), UNIQUE KEY phone (phone), UNIQUE KEY referral_code (referral_code)) $cc;");
+        dbDelta("CREATE TABLE $l (id bigint unsigned NOT NULL AUTO_INCREMENT, uid varchar(80) NOT NULL, type varchar(30) NOT NULL, amount bigint NOT NULL, description varchar(255) NOT NULL, related_uid varchar(80) NULL, created_at datetime NOT NULL, PRIMARY KEY  (id), KEY uid_created (uid,created_at)) $cc;");
+        dbDelta("CREATE TABLE $d (id bigint unsigned NOT NULL AUTO_INCREMENT, uid varchar(80) NOT NULL, amount bigint NOT NULL, card_number varchar(30) NOT NULL, card_holder varchar(120) NOT NULL, status varchar(20) NOT NULL DEFAULT 'pending', created_at datetime NOT NULL, updated_at datetime NOT NULL, PRIMARY KEY  (id), KEY status_created (status,created_at), KEY uid (uid)) $cc;");
+        dbDelta("CREATE TABLE $r (id bigint unsigned NOT NULL AUTO_INCREMENT, invitee_uid varchar(80) NOT NULL, inviter_uid varchar(80) NOT NULL, created_at datetime NOT NULL, PRIMARY KEY  (id), UNIQUE KEY invitee_uid (invitee_uid), KEY inviter_uid (inviter_uid)) $cc;");
+    }
+    public function routes(){
+        register_rest_route(self::NS,'/wallet',array('methods'=>'GET','callback'=>array($this,'wallet'),'permission_callback'=>'__return_true'));
+        register_rest_route(self::NS,'/wallet/transactions',array('methods'=>'GET','callback'=>array($this,'transactions'),'permission_callback'=>'__return_true'));
+        register_rest_route(self::NS,'/wallet/referral/apply',array('methods'=>'POST','callback'=>array($this,'apply_referral'),'permission_callback'=>'__return_true'));
+        register_rest_route(self::NS,'/wallet/withdraw',array('methods'=>'POST','callback'=>array($this,'withdraw'),'permission_callback'=>'__return_true'));
+    }
+    private function auth($request){
+        $h=(string)$request->get_header('authorization'); if(!$h&&isset($_SERVER['HTTP_AUTHORIZATION']))$h=(string)$_SERVER['HTTP_AUTHORIZATION'];
+        if(!preg_match('/Bearer\\s+([a-f0-9]{64})/i',$h,$m))return new WP_Error('avk_auth_required','نشست ورود معتبر نیست.',array('status'=>401));
+        $token=strtolower($m[1]); $key='avk_phone_session_'.hash_hmac('sha256',$token,wp_salt('auth')); $s=get_transient($key);
+        if(!is_array($s)||empty($s['uid'])||empty($s['phone']))return new WP_Error('avk_session_expired','اعتبار ورود پایان یافته است؛ دوباره وارد شوید.',array('status'=>401));
+        return $s;
+    }
+    private function code_for($uid){return strtoupper(substr(hash_hmac('sha256',$uid,wp_salt('secure_auth')),0,8));}
+    private function ensure_wallet($s){
+        global $wpdb; $uid=sanitize_text_field($s['uid']); $phone=preg_replace('/\\D+/','',(string)$s['phone']);
+        $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s",$uid),ARRAY_A); if($row)return $row;
+        $wpdb->query($wpdb->prepare("INSERT IGNORE INTO {$this->wallets} (uid,phone,referral_code,balance,total_earned,successful_referrals,created_at) VALUES (%s,%s,%s,0,0,0,%s)",$uid,$phone,$this->code_for($uid),current_time('mysql')));
+        return $wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s",$uid),ARRAY_A);
+    }
+    private function payload($r){return array('balance'=>(int)$r['balance'],'total_earned'=>(int)$r['total_earned'],'referral_code'=>$r['referral_code'],'successful_referrals'=>(int)$r['successful_referrals'],'referrals_remaining'=>max(0,10-(int)$r['successful_referrals']),'reward_per_referral'=>30000,'max_reward'=>300000,'minimum_withdrawal'=>50000);}
+    public function wallet($req){$s=$this->auth($req);if(is_wp_error($s))return $s;$r=$this->ensure_wallet($s);if(!$r)return new WP_Error('avk_wallet','ساخت کیف پول ناموفق بود.',array('status'=>500));return rest_ensure_response(array('success'=>true,'wallet'=>$this->payload($r)));}
+    public function transactions($req){
+        global $wpdb;$s=$this->auth($req);if(is_wp_error($s))return $s;$this->ensure_wallet($s);
+        $rows=$wpdb->get_results($wpdb->prepare("SELECT id,type,amount,description,created_at FROM {$this->ledger} WHERE uid=%s ORDER BY id DESC LIMIT 100",$s['uid']),ARRAY_A);
+        return rest_ensure_response(array('success'=>true,'items'=>$rows?:array()));
+    }
+    public function apply_referral($req){
+        global $wpdb;$s=$this->auth($req);if(is_wp_error($s))return $s;
+        $uid=sanitize_text_field($s['uid']);$phone=preg_replace('/\\D+/','',(string)$s['phone']);$code=strtoupper(sanitize_text_field((string)$req->get_param('code')));
+        if(!preg_match('/^[A-Z0-9]{8}$/',$code))return new WP_Error('avk_referral_invalid','کد دعوت معتبر نیست.',array('status'=>400));
+        $rk='avk_ref_try_'.hash('sha256',$uid);$tries=(int)get_transient($rk);if($tries>=12)return new WP_Error('avk_ref_rate','تعداد تلاش‌ها زیاد است؛ بعداً دوباره امتحان کنید.',array('status'=>429));set_transient($rk,$tries+1,HOUR_IN_SECONDS);
+        $wpdb->query('START TRANSACTION');
+        try{
+            $mine=$this->ensure_wallet($s);if(!$mine)throw new Exception('ساخت کیف پول انجام نشد.');
+            $mine=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s FOR UPDATE",$uid),ARRAY_A);
+            $inv=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE referral_code=%s FOR UPDATE",$code),ARRAY_A);
+            if(!$inv)throw new Exception('کد دعوت پیدا نشد.');
+            if($inv['uid']===$uid||$inv['phone']===$phone)throw new Exception('استفاده از کد دعوت خودتان مجاز نیست.');
+            if((int)$inv['successful_referrals']>=10)throw new Exception('سقف ۱۰ دعوت موفق این کد تکمیل شده است.');
+            if($wpdb->insert($this->referrals,array('invitee_uid'=>$uid,'inviter_uid'=>$inv['uid'],'created_at'=>current_time('mysql')))!==1)throw new Exception('این حساب قبلاً از کد دعوت استفاده کرده است.');
+            if($wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+30000,total_earned=total_earned+30000,successful_referrals=successful_referrals+1 WHERE uid=%s AND successful_referrals<10",$inv['uid']))!==1)throw new Exception('ظرفیت دعوت تکمیل شده یا ثبت پاداش ناموفق بود.');
+            $a=$wpdb->insert($this->ledger,array('uid'=>$inv['uid'],'type'=>'referral_reward','amount'=>30000,'description'=>'پاداش دعوت موفق','related_uid'=>$uid,'created_at'=>current_time('mysql')));
+            $b=$wpdb->insert($this->ledger,array('uid'=>$uid,'type'=>'referral_used','amount'=>0,'description'=>'ثبت کد دعوت','related_uid'=>$inv['uid'],'created_at'=>current_time('mysql')));
+            if($a!==1||$b!==1)throw new Exception('ثبت تراکنش دعوت ناموفق بود.');
+            $wpdb->query('COMMIT');return rest_ensure_response(array('success'=>true,'message'=>'کد دعوت با موفقیت ثبت شد.'));
+        }catch(Exception $e){$wpdb->query('ROLLBACK');return new WP_Error('avk_referral_rejected',$e->getMessage(),array('status'=>400));}
+    }
+    public function withdraw($req){
+        global $wpdb;$s=$this->auth($req);if(is_wp_error($s))return $s;$this->ensure_wallet($s);
+        $amount=absint($req->get_param('amount'));$card=preg_replace('/\\D+/','',(string)$req->get_param('card_number'));$holder=sanitize_text_field((string)$req->get_param('card_holder'));
+        if($amount<50000)return new WP_Error('avk_withdraw_min','حداقل مبلغ برداشت ۵۰٬۰۰۰ تومان است.',array('status'=>400));
+        if(!preg_match('/^[0-9]{16}$/',$card)||mb_strlen($holder)<3)return new WP_Error('avk_withdraw_card','شماره کارت ۱۶ رقمی و نام صاحب کارت را کامل وارد کنید.',array('status'=>400));
+        $wpdb->query('START TRANSACTION');$row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s FOR UPDATE",$s['uid']),ARRAY_A);
+        if(!$row||(int)$row['balance']<$amount){$wpdb->query('ROLLBACK');return new WP_Error('avk_balance_low','موجودی کیف پول کافی نیست.',array('status'=>400));}
+        $u=$wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance-%d WHERE uid=%s AND balance>=%d",$amount,$s['uid'],$amount));
+        $a=$wpdb->insert($this->withdrawals,array('uid'=>$s['uid'],'amount'=>$amount,'card_number'=>$card,'card_holder'=>$holder,'status'=>'pending','created_at'=>current_time('mysql'),'updated_at'=>current_time('mysql')));
+        $b=$wpdb->insert($this->ledger,array('uid'=>$s['uid'],'type'=>'withdraw_pending','amount'=>-$amount,'description'=>'رزرو مبلغ درخواست برداشت','created_at'=>current_time('mysql')));
+        if($u!==1||$a!==1||$b!==1){$wpdb->query('ROLLBACK');return new WP_Error('avk_withdraw_failed','ثبت درخواست برداشت ناموفق بود.',array('status'=>500));}
+        $wpdb->query('COMMIT');return rest_ensure_response(array('success'=>true,'message'=>'درخواست برداشت برای بررسی مدیر ثبت شد.'));
+    }
+    public function admin_menu(){add_menu_page('کیف پول آوای کویر','کیف پول آوای کویر','manage_options','avk-wallet-referrals',array($this,'admin_page'),'dashicons-money-alt',58);}
+    public function admin_page(){
+        if(!current_user_can('manage_options'))return;global $wpdb;
+        if(isset($_POST['avk_withdraw_action'],$_POST['withdraw_id'])&&check_admin_referer('avk_withdraw_review')){
+            $id=absint($_POST['withdraw_id']);$action=sanitize_key($_POST['avk_withdraw_action']);
+            if(in_array($action,array('paid','rejected'),true)){
+                $wpdb->query('START TRANSACTION');$item=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->withdrawals} WHERE id=%d FOR UPDATE",$id),ARRAY_A);
+                if($item&&$item['status']==='pending'){
+                    if($action==='paid'){$changed=$wpdb->update($this->withdrawals,array('status'=>'paid','updated_at'=>current_time('mysql')),array('id'=>$id,'status'=>'pending'));if($changed===1)$wpdb->query('COMMIT');else $wpdb->query('ROLLBACK');}
+                    else{$u=$wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+%d WHERE uid=%s",$item['amount'],$item['uid']));$l=$wpdb->insert($this->ledger,array('uid'=>$item['uid'],'type'=>'withdraw_refund','amount'=>$item['amount'],'description'=>'بازگشت درخواست برداشت ردشده','created_at'=>current_time('mysql')));$d=$wpdb->update($this->withdrawals,array('status'=>'rejected','updated_at'=>current_time('mysql')),array('id'=>$id,'status'=>'pending'));if($u===1&&$l===1&&$d===1)$wpdb->query('COMMIT');else $wpdb->query('ROLLBACK');}
+                }else{$wpdb->query('ROLLBACK');}
+            }
+        }
+        $rows=$wpdb->get_results("SELECT * FROM {$this->withdrawals} ORDER BY id DESC LIMIT 200",ARRAY_A);
+        echo '<div class="wrap"><h1>درخواست‌های برداشت کیف پول</h1><p>پس از واریز دستی، «پرداخت شد» را بزنید؛ در صورت رد درخواست، مبلغ به کیف پول برمی‌گردد.</p><table class="widefat striped"><thead><tr><th>کاربر</th><th>مبلغ (تومان)</th><th>شماره کارت</th><th>صاحب کارت</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>';
+        foreach($rows as $r){echo '<tr><td>'.esc_html($r['uid']).'</td><td>'.number_format_i18n((int)$r['amount']).'</td><td>'.esc_html($r['card_number']).'</td><td>'.esc_html($r['card_holder']).'</td><td>'.esc_html($r['status']).'</td><td>';if($r['status']==='pending'){echo '<form method="post" style="display:inline-block">';wp_nonce_field('avk_withdraw_review');echo '<input type="hidden" name="withdraw_id" value="'.(int)$r['id'].'"><button class="button button-primary" name="avk_withdraw_action" value="paid">پرداخت شد</button> <button class="button" name="avk_withdraw_action" value="rejected">رد و بازگشت وجه</button></form>';}echo '</td></tr>';}
+        if(!$rows)echo '<tr><td colspan="6">درخواستی ثبت نشده است.</td></tr>';echo '</tbody></table></div>';
+    }
+}
+register_activation_hook(__FILE__,array('AVK_Wallet_Referrals','activate'));
+AVK_Wallet_Referrals::boot();
