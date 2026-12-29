@@ -13,7 +13,7 @@ class AvkWalletData {
         referralsRemaining=(j['referrals_remaining'] as num?)?.toInt() ?? 0,
         rewardPerReferral=(j['reward_per_referral'] as num?)?.toInt() ?? 30000,
         maxReward=(j['max_reward'] as num?)?.toInt() ?? 300000,
-        minimumWithdrawal=(j['minimum_withdrawal'] as num?)?.toInt() ?? 50000,
+        minimumWithdrawal=(j['minimum_withdrawal'] as num?)?.toInt() ?? 30000,
         referralCode=(j['referral_code'] ?? '').toString();
 }
 class AvkWalletTransaction {
