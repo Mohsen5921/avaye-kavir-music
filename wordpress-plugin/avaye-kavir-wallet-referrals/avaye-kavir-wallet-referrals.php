@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Avaye Kavir Wallet & Referrals
  * Description: Server-side wallet, lifetime referral rewards and manual withdrawals for Avaye Kavir.
- * Version: 1.0.3
+ * Version: 1.0.4
  * Author: Avaye Kavir
  */
 if (!defined('ABSPATH')) exit;
