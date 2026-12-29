@@ -36,7 +36,7 @@ class UserAuthService {
 
   bool _profileIsIncomplete(AvkUser user) {
     final name = user.name.trim();
-    final phoneDigits = user.phone.replaceAll(RegExp(r'\\D'), '');
+    final phoneDigits = user.phone.replaceAll(RegExp(r'\D'), '');
     final nameDigits = name.replaceAll(RegExp(r'\\D'), '');
     return name.isEmpty ||
         name == 'کاربر آوای کویر' ||
@@ -167,13 +167,15 @@ class UserAuthService {
     final first = firstName.trim();
     final last = lastName.trim();
     if (first.length < 2 || last.length < 2) throw Exception('نام و نام خانوادگی را کامل وارد کنید.');
-    final user = await updateProfile(name: '$first $last');
+    final user = await updateProfile(name: '$first $last', firstName: first, lastName: last);
     needsProfileCompletion = false;
     return user;
   }
 
   Future<AvkUser> updateProfile({
     String? name,
+    String? firstName,
+    String? lastName,
     bool? notifyNewTracks,
     bool? notifyBookings,
   }) async {
@@ -181,6 +183,8 @@ class UserAuthService {
     if (token == null) throw Exception('ابتدا وارد حساب کاربری شوید.');
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name.trim();
+    if (firstName != null) body['first_name'] = firstName.trim();
+    if (lastName != null) body['last_name'] = lastName.trim();
     if (notifyNewTracks != null) body['notify_new_tracks'] = notifyNewTracks;
     if (notifyBookings != null) body['notify_bookings'] = notifyBookings;
     final response = await _client
