@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Avaye Kavir Wallet & Referrals
  * Description: Server-side wallet, lifetime referral rewards and manual withdrawals for Avaye Kavir.
- * Version: 1.0.4
+ * Version: 1.0.5
  * Author: Avaye Kavir
  */
 if (!defined('ABSPATH')) exit;
@@ -17,7 +17,7 @@ final class AVK_Wallet_Referrals {
         add_action('init',array($this,'maybe_install'),1); add_action('rest_api_init',array($this,'routes')); add_action('admin_menu',array($this,'admin_menu'));
     }
     public function maybe_install(){
-        if(get_option('avk_wallet_schema_version')!=='1.0.4'){
+        if(get_option('avk_wallet_schema_version')!=='1.0.5'){
             self::activate();
             global $wpdb;
             $tables=array($this->wallets,$this->ledger,$this->withdrawals,$this->referrals);
@@ -26,7 +26,7 @@ final class AVK_Wallet_Referrals {
                 $engine=$wpdb->get_var($wpdb->prepare("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s",$table));
                 if(strtolower((string)$engine)!=='innodb'){$all_innodb=false;break;}
             }
-            if($all_innodb)update_option('avk_wallet_schema_version','1.0.4',false);
+            if($all_innodb)update_option('avk_wallet_schema_version','1.0.5',false);
         }
     }
     public static function activate(){
