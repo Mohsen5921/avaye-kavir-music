@@ -104,7 +104,7 @@ final class AVK_Wallet_Referrals {
         $a=$wpdb->insert($this->withdrawals,array('uid'=>$s['uid'],'amount'=>$amount,'card_number'=>$card,'card_holder'=>$holder,'status'=>'pending','created_at'=>current_time('mysql'),'updated_at'=>current_time('mysql')));
         $b=$wpdb->insert($this->ledger,array('uid'=>$s['uid'],'type'=>'withdraw_pending','amount'=>-$amount,'description'=>'رزرو مبلغ درخواست برداشت','created_at'=>current_time('mysql')));
         if($u!==1||$a!==1||$b!==1){$wpdb->query('ROLLBACK');return new WP_Error('avk_withdraw_failed','ثبت درخواست برداشت ناموفق بود.',array('status'=>500));}
-        $wpdb->query('COMMIT');return rest_ensure_response(array('success'=>true,'message'=>'درخواست برداشت برای بررسی مدیر ثبت شد.'));
+        $wpdb->query('COMMIT');return rest_ensure_response(array('success'=>true,'message'=>'درخواست برداشت شما با موفقیت ثبت شد. مبلغ از موجودی کیف پول رزرو شده و پس از تأیید مدیریت به کارت ثبت‌شده واری خواهد شد.'));
     }
     public function admin_menu(){add_menu_page('کیف پول آوای کویر','کیف پول آوای کویر','manage_options','avk-wallet-referrals',array($this,'admin_page'),'dashicons-money-alt',58);}
     public function admin_page(){
