@@ -8,7 +8,7 @@
 if (!defined('ABSPATH')) exit;
 
 final class AVK_Wallet_Referrals {
-    const NS='avaye-kavir/v1'; const REWARD=30000; const MAX_REFERRALS=10; const MIN_WITHDRAWAL=50000;
+    const NS='avaye-kavir/v1'; const REWARD=30000; const MAX_REFERRALS=10; const MIN_WITHDRAWAL=30000;
     private static $instance; private $wallets; private $ledger; private $withdrawals; private $referrals;
     public static function boot(){if(!self::$instance)self::$instance=new self();return self::$instance;}
     private function __construct(){
@@ -66,7 +66,7 @@ final class AVK_Wallet_Referrals {
         $wpdb->query($wpdb->prepare("INSERT IGNORE INTO {$this->wallets} (uid,phone,referral_code,balance,total_earned,successful_referrals,created_at) VALUES (%s,%s,%s,0,0,0,%s)",$uid,$phone,$this->code_for($uid),current_time('mysql')));
         return $wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s",$uid),ARRAY_A);
     }
-    private function payload($r){return array('balance'=>(int)$r['balance'],'total_earned'=>(int)$r['total_earned'],'referral_code'=>$r['referral_code'],'successful_referrals'=>(int)$r['successful_referrals'],'referrals_remaining'=>max(0,10-(int)$r['successful_referrals']),'reward_per_referral'=>30000,'max_reward'=>300000,'minimum_withdrawal'=>50000);}
+    private function payload($r){return array('balance'=>(int)$r['balance'],'total_earned'=>(int)$r['total_earned'],'referral_code'=>$r['referral_code'],'successful_referrals'=>(int)$r['successful_referrals'],'referrals_remaining'=>max(0,10-(int)$r['successful_referrals']),'reward_per_referral'=>30000,'max_reward'=>300000,'minimum_withdrawal'=>self::MIN_WITHDRAWAL);}
     public function wallet($req){$s=$this->auth($req);if(is_wp_error($s))return $s;$r=$this->ensure_wallet($s);if(!$r)return new WP_Error('avk_wallet','ساخت کیف پول ناموفق بود.',array('status'=>500));return rest_ensure_response(array('success'=>true,'wallet'=>$this->payload($r)));}
     public function transactions($req){
         global $wpdb;$s=$this->auth($req);if(is_wp_error($s))return $s;$this->ensure_wallet($s);
@@ -96,7 +96,7 @@ final class AVK_Wallet_Referrals {
     public function withdraw($req){
         global $wpdb;$s=$this->auth($req);if(is_wp_error($s))return $s;$this->ensure_wallet($s);
         $amount=absint($req->get_param('amount'));$card=preg_replace('/\\D+/','',(string)$req->get_param('card_number'));$holder=sanitize_text_field((string)$req->get_param('card_holder'));
-        if($amount<50000)return new WP_Error('avk_withdraw_min','حداقل مبلغ برداشت ۵۰٬۰۰۰ تومان است.',array('status'=>400));
+        if($amount<self::MIN_WITHDRAWAL)return new WP_Error('avk_withdraw_min','حداقل مبلغ برداشت ۳۰٬۰۰۰ تومان است.',array('status'=>400));
         if(!preg_match('/^[0-9]{16}$/',$card)||mb_strlen($holder)<3)return new WP_Error('avk_withdraw_card','شماره کارت ۱۶ رقمی و نام صاحب کارت را کامل وارد کنید.',array('status'=>400));
         $wpdb->query('START TRANSACTION');$row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s FOR UPDATE",$s['uid']),ARRAY_A);
         if(!$row||(int)$row['balance']<$amount){$wpdb->query('ROLLBACK');return new WP_Error('avk_balance_low','موجودی کیف پول کافی نیست.',array('status'=>400));}
