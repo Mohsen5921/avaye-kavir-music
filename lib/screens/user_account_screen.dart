@@ -8,6 +8,7 @@ import 'package:pinput/pinput.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../data/user_auth_service.dart';
 import 'wallet_screen.dart';
+import '../data/avk_wallet_service.dart';
 
 const _gold = Color(0xFFFFD978);
 const _surface = Color(0xFF15120D);
@@ -110,7 +111,9 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   Future<void> _askForName() async {
     final firstName = TextEditingController();
     final lastName = TextEditingController();
+    final referralCode = TextEditingController();
     String? error;
+    String? referralError;
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -131,6 +134,15 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                 const SizedBox(height: 12),
                 TextField(controller: lastName, textDirection: TextDirection.rtl,
                   decoration: const InputDecoration(labelText: 'نام خانوادگی', border: OutlineInputBorder())),
+                const SizedBox(height: 12),
+                TextField(controller: referralCode, textDirection: TextDirection.ltr,
+                  textCapitalization: TextCapitalization.characters, maxLength: 8,
+                  decoration: const InputDecoration(
+                    labelText: 'کد دعوت (اختیاری)',
+                    hintText: 'کد ۸ حرفی دوستتان',
+                    counterText: '',
+                    border: OutlineInputBorder(),
+                  )),
                 if (error != null) ...[
                   const SizedBox(height: 10),
                   Text(error!, style: const TextStyle(color: Colors.redAccent)),
@@ -150,6 +162,14 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                     await UserAuthService.instance.completeProfile(
                       firstName: firstName.text, lastName: lastName.text,
                     );
+                    final enteredReferral = referralCode.text.trim();
+                    if (enteredReferral.isNotEmpty) {
+                      try {
+                        await AvkWalletService.instance.applyReferral(enteredReferral);
+                      } catch (e) {
+                        referralError = e.toString().replaceFirst('Exception: ', '');
+                      }
+                    }
                     if (dialogContext.mounted) Navigator.pop(dialogContext, true);
                   } catch (e) {
                     refreshDialog(() => error = e.toString().replaceFirst('Exception: ', ''));
@@ -167,8 +187,14 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     );
     firstName.dispose();
     lastName.dispose();
+    referralCode.dispose();
     if (saved == true && mounted) {
-      setState(() { _error = false; _message = 'اطلاعات شما ذخیره شد.'; });
+      setState(() {
+        _error = referralError != null;
+        _message = referralError == null
+            ? 'اطلاعات شما ذخیره شد.'
+            : 'ثبت‌نام انجام شد؛ کد دعوت ثبت نشد: $referralError';
+      });
     }
   }
 
