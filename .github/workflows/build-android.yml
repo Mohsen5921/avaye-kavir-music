@@ -415,7 +415,7 @@ jobs:
           path: |
             build/plugin-package/avaye-kavir-music-library.zip
             build/plugin-package/avaye-kavir-wallet-referrals-v1.0.1.zip
-          build/plugin-package/avaye-kavir-user-profiles-v1.0.1.zip
+            build/plugin-package/avaye-kavir-user-profiles-v1.0.1.zip
           if-no-files-found: error
 
       - name: Upload APK
