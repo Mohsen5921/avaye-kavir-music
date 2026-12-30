@@ -398,6 +398,7 @@ jobs:
         run: |
           php -l wordpress-plugin/avaye-kavir-music-library/avaye-kavir-music-library.php
           php -l wordpress-plugin/avaye-kavir-wallet-referrals/avaye-kavir-wallet-referrals.php
+          php -l wordpress-plugin/avaye-kavir-user-profiles/avaye-kavir-user-profiles.php
 
       - name: Package WordPress plugins
         run: |
@@ -405,6 +406,7 @@ jobs:
           cd wordpress-plugin
           zip -r ../build/plugin-package/avaye-kavir-music-library.zip avaye-kavir-music-library
           zip -r ../build/plugin-package/avaye-kavir-wallet-referrals-v1.0.1.zip avaye-kavir-wallet-referrals
+          zip -r ../build/plugin-package/avaye-kavir-user-profiles-v1.0.1.zip avaye-kavir-user-profiles
 
       - name: Upload WordPress plugin
         uses: actions/upload-artifact@v4
@@ -413,6 +415,7 @@ jobs:
           path: |
             build/plugin-package/avaye-kavir-music-library.zip
             build/plugin-package/avaye-kavir-wallet-referrals-v1.0.1.zip
+          build/plugin-package/avaye-kavir-user-profiles-v1.0.1.zip
           if-no-files-found: error
 
       - name: Upload APK
@@ -429,7 +432,7 @@ jobs:
         run: |
           VERSION=$(sed -n 's/^version: *//p' pubspec.yaml | head -n 1)
           TAG="avk-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" build/app/outputs/flutter-apk/app-release.apk build/plugin-package/avaye-kavir-music-library.zip --title "آوای کویر ${VERSION}" --generate-notes
+          gh release create "$TAG" build/app/outputs/flutter-apk/app-release.apk build/plugin-package/avaye-kavir-music-library.zip build/plugin-package/avaye-kavir-user-profiles-v1.0.1.zip --title "آوای کویر ${VERSION}" --generate-notes
 
 # Release workflow: push to main publishes a versioned APK for in-app update checks.
 # Test release 370: trigger a fresh APK for automatic update verification.
