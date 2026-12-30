@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Avaye Kavir Wallet & Referrals
  * Description: Server-side wallet, lifetime referral rewards and manual withdrawals for Avaye Kavir.
- * Version: 1.0.5
+ * Version: 1.0.6
  * Author: Avaye Kavir
  */
 if (!defined('ABSPATH')) exit;
@@ -131,17 +131,38 @@ final class AVK_Wallet_Referrals {
         if(!current_user_can('manage_options'))return;global $wpdb;
         if(isset($_POST['avk_withdraw_action'],$_POST['withdraw_id'])&&check_admin_referer('avk_withdraw_review')){
             $id=absint($_POST['withdraw_id']);$action=sanitize_key($_POST['avk_withdraw_action']);
-            if(in_array($action,array('paid','rejected'),true)){
-                $wpdb->query('START TRANSACTION');$item=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->withdrawals} WHERE id=%d FOR UPDATE",$id),ARRAY_A);
-                if($item&&$item['status']==='pending'){
-                    if($action==='paid'){$changed=$wpdb->update($this->withdrawals,array('status'=>'paid','updated_at'=>current_time('mysql')),array('id'=>$id,'status'=>'pending'));if($changed===1)$wpdb->query('COMMIT');else $wpdb->query('ROLLBACK');}
-                    else{$u=$wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+%d WHERE uid=%s",$item['amount'],$item['uid']));$l=$wpdb->insert($this->ledger,array('uid'=>$item['uid'],'type'=>'withdraw_refund','amount'=>$item['amount'],'description'=>'بازگشت درخواست برداشت ردشده','created_at'=>current_time('mysql')));$d=$wpdb->update($this->withdrawals,array('status'=>'rejected','updated_at'=>current_time('mysql')),array('id'=>$id,'status'=>'pending'));if($u===1&&$l===1&&$d===1)$wpdb->query('COMMIT');else $wpdb->query('ROLLBACK');}
-                }else{$wpdb->query('ROLLBACK');}
+            if(in_array($action,array('paid','rejected','delete'),true)){
+                $wpdb->query('START TRANSACTION');
+                $item=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->withdrawals} WHERE id=%d FOR UPDATE",$id),ARRAY_A);
+                if($item){
+                    if($action==='delete'){
+                        // Pending requests have reserved funds: return them before removing the request.
+                        if($item['status']==='pending'){
+                            $u=$wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+%d WHERE uid=%s",$item['amount'],$item['uid']));
+                            $l=$wpdb->insert($this->ledger,array('uid'=>$item['uid'],'type'=>'withdraw_refund','amount'=>$item['amount'],'description'=>'بازگشت وجه با حذف درخواست برداشت','created_at'=>current_time('mysql')));
+                            if($u!==1||$l!==1){$wpdb->query('ROLLBACK');$item=null;}
+                        }
+                        if($item){
+                            $deleted=$wpdb->delete($this->withdrawals,array('id'=>$id),array('%d'));
+                            if($deleted===1)$wpdb->query('COMMIT');else $wpdb->query('ROLLBACK');
+                        }
+                    } elseif($item['status']==='pending') {
+                        if($action==='paid'){
+                            $changed=$wpdb->update($this->withdrawals,array('status'=>'paid','updated_at'=>current_time('mysql')),array('id'=>$id,'status'=>'pending'));
+                            if($changed===1)$wpdb->query('COMMIT');else $wpdb->query('ROLLBACK');
+                        } else {
+                            $u=$wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+%d WHERE uid=%s",$item['amount'],$item['uid']));
+                            $l=$wpdb->insert($this->ledger,array('uid'=>$item['uid'],'type'=>'withdraw_refund','amount'=>$item['amount'],'description'=>'بازگشت درخواست برداشت ردشده','created_at'=>current_time('mysql')));
+                            $d=$wpdb->update($this->withdrawals,array('status'=>'rejected','updated_at'=>current_time('mysql')),array('id'=>$id,'status'=>'pending'));
+                            if($u===1&&$l===1&&$d===1)$wpdb->query('COMMIT');else $wpdb->query('ROLLBACK');
+                        }
+                    } else {$wpdb->query('ROLLBACK');}
+                } else {$wpdb->query('ROLLBACK');}
             }
         }
         $rows=$wpdb->get_results("SELECT * FROM {$this->withdrawals} ORDER BY id DESC LIMIT 200",ARRAY_A);
         echo '<div class="wrap"><h1>درخواست‌های برداشت کیف پول</h1><p>پس از واریز دستی، «پرداخت شد» را بزنید؛ در صورت رد درخواست، مبلغ به کیف پول برمی‌گردد.</p><table class="widefat striped"><thead><tr><th>کاربر</th><th>مبلغ (تومان)</th><th>شماره کارت</th><th>صاحب کارت</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>';
-        foreach($rows as $r){echo '<tr><td>'.esc_html($r['uid']).'</td><td>'.number_format_i18n((int)$r['amount']).'</td><td>'.esc_html($r['card_number']).'</td><td>'.esc_html($r['card_holder']).'</td><td>'.esc_html($r['status']).'</td><td>';if($r['status']==='pending'){echo '<form method="post" style="display:inline-block">';wp_nonce_field('avk_withdraw_review');echo '<input type="hidden" name="withdraw_id" value="'.(int)$r['id'].'"><button class="button button-primary" name="avk_withdraw_action" value="paid">پرداخت شد</button> <button class="button" name="avk_withdraw_action" value="rejected">رد و بازگشت وجه</button></form>';}echo '</td></tr>';}
+        foreach($rows as $r){echo '<tr><td>'.esc_html($r['uid']).'</td><td>'.number_format_i18n((int)$r['amount']).'</td><td>'.esc_html($r['card_number']).'</td><td>'.esc_html($r['card_holder']).'</td><td>'.esc_html($r['status']).'</td><td>';echo '<form method="post" style="display:inline-block" onsubmit="return this.avk_withdraw_action.value!==\'delete\'||confirm(\'درخواست حذف شود؟ اگر وضعیت در انتظار بررسی باشد، مبلغ به کیف پول کاربر بازگردانده می‌شود.\')">';wp_nonce_field('avk_withdraw_review');echo '<input type="hidden" name="withdraw_id" value="'.(int)$r['id'].'">';if($r['status']==='pending'){echo '<button class="button button-primary" name="avk_withdraw_action" value="paid">پرداخت شد</button> <button class="button" name="avk_withdraw_action" value="rejected">رد و بازگشت وجه</button> ';}echo '<button class="button button-link-delete" name="avk_withdraw_action" value="delete">حذف</button></form>';echo '</td></tr>';}
         if(!$rows)echo '<tr><td colspan="6">درخواستی ثبت نشده است.</td></tr>';echo '</tbody></table></div>';
     }
 }
