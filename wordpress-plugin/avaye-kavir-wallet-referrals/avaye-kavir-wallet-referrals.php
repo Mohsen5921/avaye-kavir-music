@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Avaye Kavir Wallet & Referrals
  * Description: Server-side wallet, lifetime referral rewards and manual withdrawals for Avaye Kavir.
- * Version: 1.0.6
+ * Version: 1.0.7
  * Author: Avaye Kavir
  */
 if (!defined('ABSPATH')) exit;
@@ -17,15 +17,26 @@ final class AVK_Wallet_Referrals {
         add_action('init',array($this,'maybe_install'),1); add_action('rest_api_init',array($this,'routes')); add_action('admin_menu',array($this,'admin_menu'));
     }
     public function maybe_install(){
-        if(get_option('avk_wallet_schema_version')!=='1.0.6'){
+        if(get_option('avk_wallet_schema_version')!=='1.0.7'){
             self::activate();
             global $wpdb;
-            // dbDelta can leave an older ledger table unchanged on some hosting setups.
-            // Verify the required column directly and add it explicitly when missing.
-            $column=$wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM `{$this->ledger}` LIKE %s",'type'));
-            if(!$column){
-                $wpdb->query("ALTER TABLE `{$this->ledger}` ADD COLUMN type varchar(30) NOT NULL DEFAULT ''");
-                $column=$wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM `{$this->ledger}` LIKE %s",'type'));
+            // Repair every column used by ledger INSERT/SELECT statements.
+            $required_columns=array(
+                'uid'=>"varchar(80) NOT NULL DEFAULT ''",
+                'type'=>"varchar(30) NOT NULL DEFAULT ''",
+                'amount'=>"bigint NOT NULL DEFAULT 0",
+                'description'=>"varchar(255) NOT NULL DEFAULT ''",
+                'related_uid'=>"varchar(80) NULL",
+                'created_at'=>"datetime NULL"
+            );
+            $missing=array();
+            foreach($required_columns as $name=>$definition){
+                $column=$wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM `{$this->ledger}` LIKE %s",$name));
+                if(!$column){
+                    $wpdb->query("ALTER TABLE `{$this->ledger}` ADD COLUMN `{$name}` {$definition}");
+                    $column=$wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM `{$this->ledger}` LIKE %s",$name));
+                }
+                if(!$column)$missing[]=$name;
             }
             $tables=array($this->wallets,$this->ledger,$this->withdrawals,$this->referrals);
             $all_innodb=true;
@@ -33,8 +44,8 @@ final class AVK_Wallet_Referrals {
                 $engine=$wpdb->get_var($wpdb->prepare("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s",$table));
                 if(strtolower((string)$engine)!=='innodb'){$all_innodb=false;break;}
             }
-            if($column&&$all_innodb)update_option('avk_wallet_schema_version','1.0.6',false);
-            else error_log('Avaye Kavir wallet schema migration 1.0.6 failed: '.($wpdb->last_error?:'required ledger column or InnoDB table missing'));
+            if(empty($missing)&&$all_innodb)update_option('avk_wallet_schema_version','1.0.7',false);
+            else error_log('Avaye Kavir wallet schema migration 1.0.7 failed; missing ledger columns: '.implode(',',$missing).'; '.$wpdb->last_error);
         }
     }
     public static function activate(){
