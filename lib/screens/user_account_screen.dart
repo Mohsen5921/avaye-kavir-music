@@ -136,10 +136,10 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                   decoration: const InputDecoration(labelText: 'نام خانوادگی', border: OutlineInputBorder())),
                 const SizedBox(height: 12),
                 TextField(controller: referralCode, textDirection: TextDirection.ltr,
-                  textCapitalization: TextCapitalization.characters, maxLength: 8,
+                  textCapitalization: TextCapitalization.characters, maxLength: 20,
                   decoration: const InputDecoration(
                     labelText: 'کد دعوت (اختیاری)',
-                    hintText: 'کد ۸ حرفی دوستتان',
+                    hintText: 'کد دوستتان یا AVAYEKVR',
                     counterText: '',
                     border: OutlineInputBorder(),
                   )),
@@ -165,7 +165,11 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                     final enteredReferral = referralCode.text.trim();
                     if (enteredReferral.isNotEmpty) {
                       try {
-                        await AvkWalletService.instance.applyReferral(enteredReferral);
+                        if (enteredReferral.toUpperCase() == 'AVAYEKVR') {
+                          await UserAuthService.instance.recordPublicReferral();
+                        } else {
+                          await AvkWalletService.instance.applyReferral(enteredReferral);
+                        }
                       } catch (e) {
                         final message = e.toString().replaceFirst('Exception: ', '');
                         refreshDialog(() => error = 'ثبت کد دعوت انجام نشد: $message');
