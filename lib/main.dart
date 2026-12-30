@@ -1209,13 +1209,11 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       }
       final safeSongId = song.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
       final cachedAudioFile = File('${cacheDirectory.path}/$safeSongId.audio');
-      final audioSource = await cachedAudioFile.exists() && await cachedAudioFile.length() > 0
-          ? AudioSource.file(cachedAudioFile.path, tag: mediaTag)
-          : LockCachingAudioSource(
-              Uri.parse(song.audioUrl!),
-              cacheFilePath: cachedAudioFile.path,
-              tag: mediaTag,
-            );
+      final audioSource = LockCachingAudioSource(
+        Uri.parse(song.audioUrl!),
+        cacheFilePath: cachedAudioFile.path,
+        tag: mediaTag,
+      );
 
       // LockCachingAudioSource plays as a stream on first use and retains the
       // downloaded bytes for fast local playback next time.
