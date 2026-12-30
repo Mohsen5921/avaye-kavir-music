@@ -741,6 +741,33 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       homeCategories = List<Map<String, dynamic>>.from(config['categories'] ?? const []);
     });
     _scheduleNextBanner();
+    // Warm the disk and in-memory image caches without blocking the home screen.
+    unawaited(_precacheHomeImages());
+  }
+
+  Future<void> _precacheHomeImages() async {
+    if (!mounted) return;
+    final urls = <String>{
+      ...homeBanners
+          .take(3)
+          .map((banner) => (banner['image_url'] ?? '').toString().trim())
+          .where((url) => url.startsWith('https://') || url.startsWith('http://')),
+      ...songs
+          .take(10)
+          .map((song) => song.coverUrl?.trim() ?? '')
+          .where((url) => url.startsWith('https://') || url.startsWith('http://')),
+    };
+    if (urls.isEmpty) return;
+    await Future.wait(urls.map((url) async {
+      try {
+        await precacheImage(
+          CachedNetworkImageProvider(url, maxWidth: 640),
+          context,
+        );
+      } catch (_) {
+        // A failed image must never delay or interrupt the home screen.
+      }
+    }));
   }
 
   Future<void> _loadHomeConfig() async {
@@ -1044,6 +1071,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         popularSongs = _songsFromTracks(popularTracks);
         isLoadingCatalog = false;
       });
+      unawaited(_precacheHomeImages());
       // Popularity is optional; never hold the home screen waiting for it.
       unawaited(_refreshPopular());
       unawaited(_checkForNewReleaseNotice(tracks));
@@ -2689,26 +2717,18 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                     },
                     itemBuilder: (context, index) {
                       final banner = homeBanners[index];
-                      final imageUrl = (banner['image_url'] ?? '').toString();
-                      final optimizedImageUrl = imageUrl.replaceFirst(
-                        RegExp(r'\.(jpe?g|png|webp)(\?.*)?$'),
-                        r'-768x432.$1$2',
-                      );
+                      final imageUrl = (banner['image_url'] ?? '').toString().trim();
                       return InkWell(
                         onTap: () => _openBannerLink(banner),
                         child: imageUrl.isNotEmpty
                             ? CachedNetworkImage(
-                                imageUrl: optimizedImageUrl,
+                                imageUrl: imageUrl,
                                 fit: BoxFit.cover,
                                 fadeInDuration: Duration.zero,
+                                memCacheWidth: 960,
+                                memCacheHeight: 480,
                                 placeholder: (_, __) => const ColoredBox(color: Color(0xFF302719)),
-                                errorWidget: (_, __, ___) => CachedNetworkImage(
-                                  imageUrl: imageUrl,
-                                  fit: BoxFit.cover,
-                                  fadeInDuration: Duration.zero,
-                                  placeholder: (_, __) => const ColoredBox(color: Color(0xFF302719)),
-                                  errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF302719)),
-                                ),
+                                errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF302719)),
                               )
                             : const ColoredBox(color: Color(0xFF302719)),
                       );
