@@ -45,7 +45,16 @@ jobs:
           cp -R /tmp/avaye_kavir_scaffold/android ./android
           cp google-services.json android/app/google-services.json
           # Android media notifications require a dedicated monochrome small icon.
-          mkdir -p android/app/src/main/res/drawable
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/xml
+          # just_audio uses a localhost HTTP proxy for LockCachingAudioSource.
+          # Permit cleartext only to the loopback address, not to remote hosts.
+          cat > android/app/src/main/res/xml/network_security_config.xml <<'XML'
+          <network-security-config>
+              <domain-config cleartextTrafficPermitted="true">
+                  <domain includeSubdomains="false">127.0.0.1</domain>
+              </domain-config>
+          </network-security-config>
+          XML
           cat > android/app/src/main/res/drawable/avk_notification.xml <<'XML'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="24dp"
@@ -179,6 +188,7 @@ jobs:
               icon_node = ET.SubElement(app, "meta-data", {ANDROID + "name": icon_key})
           icon_node.set(ANDROID + "resource", "@drawable/avk_notification")
           app.set(ANDROID + "label", "آوای کویر")
+          app.set(ANDROID + "networkSecurityConfig", "@xml/network_security_config")
 
           launcher = None
           for activity in list(app):
