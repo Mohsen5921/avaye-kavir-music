@@ -1186,23 +1186,34 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
 
     // Keep a bounded cache: the current song plus the 29 most recently used
     // audio files. This is separate from the user's explicit offline downloads.
-    final cachedFiles = <File>[];
+    final cacheGroups = <String, List<File>>{};
     await for (final entity in cacheDirectory.list()) {
-      if (entity is File && entity.path != cacheFile.path) {
-        cachedFiles.add(entity);
+      if (entity is! File) continue;
+      final path = entity.path;
+      final basePath = path.endsWith('.part') || path.endsWith('.mime')
+          ? path.substring(0, path.length - 5)
+          : path;
+      if (basePath == cacheFile.path) continue;
+      cacheGroups.putIfAbsent(basePath, () => <File>[]).add(entity);
+    }
+    final datedGroups = <({List<File> files, DateTime modified})>[];
+    for (final files in cacheGroups.values) {
+      var latestModified = DateTime.fromMillisecondsSinceEpoch(0);
+      for (final file in files) {
+        try {
+          final modified = await file.lastModified();
+          if (modified.isAfter(latestModified)) latestModified = modified;
+        } catch (_) {}
       }
+      datedGroups.add((files: files, modified: latestModified));
     }
-    final datedFiles = <({File file, DateTime modified})>[];
-    for (final file in cachedFiles) {
-      try {
-        datedFiles.add((file: file, modified: await file.lastModified()));
-      } catch (_) {}
-    }
-    datedFiles.sort((a, b) => b.modified.compareTo(a.modified));
-    for (final stale in datedFiles.skip(29)) {
-      try {
-        await stale.file.delete();
-      } catch (_) {}
+    datedGroups.sort((a, b) => b.modified.compareTo(a.modified));
+    for (final stale in datedGroups.skip(29)) {
+      for (final file in stale.files) {
+        try {
+          await file.delete();
+        } catch (_) {}
+      }
     }
 
     return LockCachingAudioSource(
