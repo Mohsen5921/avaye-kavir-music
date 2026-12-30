@@ -741,33 +741,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       homeCategories = List<Map<String, dynamic>>.from(config['categories'] ?? const []);
     });
     _scheduleNextBanner();
-    // Warm the disk and in-memory image caches without blocking the home screen.
-    unawaited(_precacheHomeImages());
-  }
-
-  Future<void> _precacheHomeImages() async {
-    if (!mounted) return;
-    final urls = <String>{
-      ...homeBanners
-          .take(3)
-          .map((banner) => (banner['image_url'] ?? '').toString().trim())
-          .where((url) => url.startsWith('https://') || url.startsWith('http://')),
-      ...songs
-          .take(10)
-          .map((song) => song.coverUrl?.trim() ?? '')
-          .where((url) => url.startsWith('https://') || url.startsWith('http://')),
-    };
-    if (urls.isEmpty) return;
-    await Future.wait(urls.map((url) async {
-      try {
-        await precacheImage(
-          CachedNetworkImageProvider(url, maxWidth: 640),
-          context,
-        );
-      } catch (_) {
-        // A failed image must never delay or interrupt the home screen.
-      }
-    }));
+    // Images are loaded lazily by their visible widgets. Avoid firing many
+    // image downloads at once on startup; this competes with the banner and
+    // first visible covers on slow or high-latency mobile connections.
   }
 
   Future<void> _loadHomeConfig() async {
