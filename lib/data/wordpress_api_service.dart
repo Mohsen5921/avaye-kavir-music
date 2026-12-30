@@ -196,6 +196,8 @@ class WordPressApiService {
 
   Future<Map<String, dynamic>> adminHomeConfig() async => _get('admin/home-config');
 
+  Future<Map<String, dynamic>> adminPublicReferrals() async => _get('admin/public-referrals');
+
   Future<Map<String, dynamic>> adminStatistics() async => _get('admin/statistics');
 
   Future<Map<String, dynamic>> publicHomeConfig() async {
