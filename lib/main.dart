@@ -1047,7 +1047,6 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         popularSongs = _songsFromTracks(popularTracks);
         isLoadingCatalog = false;
       });
-      unawaited(_precacheHomeImages());
       // Popularity is optional; never hold the home screen waiting for it.
       unawaited(_refreshPopular());
       unawaited(_checkForNewReleaseNotice(tracks));
