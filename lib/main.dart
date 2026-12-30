@@ -1194,22 +1194,31 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         return;
       }
 
-      // Playback stays online: never inspect or select a local download here.
-      // Manual downloads remain available through the separate download action.
+      // Stream the first play immediately while writing received bytes to a
+      // per-track cache. Subsequent plays can be served from the local file.
+      // This cache is separate from the user's explicit offline downloads.
       final mediaTag = MediaItem(
         id: 'avaye-kavir-${song.id}',
         title: song.title,
         artist: song.subtitle,
         artUri: song.coverUrl == null ? null : Uri.tryParse(song.coverUrl!),
       );
-      final audioSource = AudioSource.uri(
-        Uri.parse(song.audioUrl!),
-        tag: mediaTag,
-      );
+      final cacheDirectory = Directory('${(await getTemporaryDirectory()).path}/avk_audio_cache');
+      if (!await cacheDirectory.exists()) {
+        await cacheDirectory.create(recursive: true);
+      }
+      final safeSongId = song.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      final cachedAudioFile = File('${cacheDirectory.path}/$safeSongId.audio');
+      final audioSource = await cachedAudioFile.exists() && await cachedAudioFile.length() > 0
+          ? AudioSource.file(cachedAudioFile.path, tag: mediaTag)
+          : LockCachingAudioSource(
+              Uri.parse(song.audioUrl!),
+              cacheFilePath: cachedAudioFile.path,
+              tag: mediaTag,
+            );
 
-      // Attach the selected online source before asking the player to play it.
-      // preload:false keeps source assignment lightweight; play() starts loading
-      // and buffering without waiting for the full track to download.
+      // LockCachingAudioSource plays as a stream on first use and retains the
+      // downloaded bytes for fast local playback next time.
       await player.setAudioSource(audioSource, preload: false);
       avayeKavirAudioHandler.publishMediaItem(mediaTag);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
