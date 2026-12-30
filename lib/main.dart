@@ -1168,6 +1168,61 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
+  String _audioCacheFileName(Song song) {
+    // Use a stable URL hash so a changed audio URL never reuses stale bytes.
+    var hash = 0;
+    for (final byte in utf8.encode(song.audioUrl!)) {
+      hash = (hash * 31 + byte) & 0x7fffffff;
+    }
+    final safeId = song.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    return '$safeId-${hash.toRadixString(16)}.audio';
+  }
+
+  Future<AudioSource> _createCachedAudioSource(Song song, MediaItem tag) async {
+    final supportDirectory = await getApplicationSupportDirectory();
+    final cacheDirectory = Directory('${supportDirectory.path}/avk_audio_cache');
+    await cacheDirectory.create(recursive: true);
+    final cacheFile = File('${cacheDirectory.path}/${_audioCacheFileName(song)}');
+
+    // Keep a bounded cache: the current song plus the 29 most recently used
+    // audio files. This is separate from the user's explicit offline downloads.
+    final cacheGroups = <String, List<File>>{};
+    await for (final entity in cacheDirectory.list()) {
+      if (entity is! File) continue;
+      final path = entity.path;
+      final basePath = path.endsWith('.part') || path.endsWith('.mime')
+          ? path.substring(0, path.length - 5)
+          : path;
+      if (basePath == cacheFile.path) continue;
+      cacheGroups.putIfAbsent(basePath, () => <File>[]).add(entity);
+    }
+    final datedGroups = <({List<File> files, DateTime modified})>[];
+    for (final files in cacheGroups.values) {
+      var latestModified = DateTime.fromMillisecondsSinceEpoch(0);
+      for (final file in files) {
+        try {
+          final modified = await file.lastModified();
+          if (modified.isAfter(latestModified)) latestModified = modified;
+        } catch (_) {}
+      }
+      datedGroups.add((files: files, modified: latestModified));
+    }
+    datedGroups.sort((a, b) => b.modified.compareTo(a.modified));
+    for (final stale in datedGroups.skip(29)) {
+      for (final file in stale.files) {
+        try {
+          await file.delete();
+        } catch (_) {}
+      }
+    }
+
+    return LockCachingAudioSource(
+      Uri.parse(song.audioUrl!),
+      tag: tag,
+      cacheFile: cacheFile,
+    );
+  }
+
   Future<void> _toggleSong(int index, {bool forceLoad = false}) async {
     final song = songs[index];
     if (song.audioUrl == null || song.audioUrl!.isEmpty) {
@@ -1202,14 +1257,11 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         artist: song.subtitle,
         artUri: song.coverUrl == null ? null : Uri.tryParse(song.coverUrl!),
       );
-      final audioSource = AudioSource.uri(
-        Uri.parse(song.audioUrl!),
-        tag: mediaTag,
-      );
+      final audioSource = await _createCachedAudioSource(song, mediaTag);
 
-      // Attach the selected online source before asking the player to play it.
-      // preload:false keeps source assignment lightweight; play() starts loading
-      // and buffering without waiting for the full track to download.
+      // ExoPlayer (through just_audio) streams the song immediately while
+      // LockCachingAudioSource stores received bytes for later playback.
+      // preload:false avoids downloading the full track before playback starts.
       await player.setAudioSource(audioSource, preload: false);
       avayeKavirAudioHandler.publishMediaItem(mediaTag);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
