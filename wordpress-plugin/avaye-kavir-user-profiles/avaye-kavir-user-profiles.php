@@ -19,6 +19,13 @@ final class AVK_User_Profiles {
     }
 
     public function register_routes() {
+        register_rest_route('avaye-kavir/v1', '/auth/public-referral', array(
+            'methods' => 'POST', 'callback' => array($this, 'record_public_referral'), 'permission_callback' => '__return_true',
+        ));
+        register_rest_route('avaye-kavir/v1', '/admin/public-referrals', array(
+            'methods' => 'GET', 'callback' => array($this, 'admin_public_referrals'),
+            'permission_callback' => function () { return current_user_can('manage_options'); },
+        ));
         register_rest_route('avaye-kavir/v1', '/auth/profile', array(
             array(
                 'methods' => WP_REST_Server::READABLE,
@@ -118,6 +125,33 @@ final class AVK_User_Profiles {
             'notify_new_tracks' => isset($saved['notify_new_tracks']) ? (bool) $saved['notify_new_tracks'] : true,
             'notify_bookings' => isset($saved['notify_bookings']) ? (bool) $saved['notify_bookings'] : true,
         );
+    }
+
+    public function record_public_referral(WP_REST_Request $request) {
+        $session = $this->session($request);
+        if (is_wp_error($session)) return $session;
+        $code = strtoupper(sanitize_text_field((string) $request->get_param('code')));
+        if ($code !== 'AVAYEKVR') return new WP_Error('avk_public_referral_invalid', 'کد عمومی آوای کویر معتبر نیست.', array('status' => 400));
+        $key = sanitize_key((string) $session['uid']);
+        $entries = get_option('avk_public_referral_signups', array());
+        if (!is_array($entries)) $entries = array();
+        if (isset($entries[$key])) return rest_ensure_response(array('success' => true, 'already_recorded' => true));
+        $profile = $this->profile_for($session);
+        $entries[$key] = array('uid' => (string) $session['uid'], 'name' => (string) $profile['name'],
+            'phone' => (string) $session['phone'], 'created_at' => current_time('mysql'));
+        update_option('avk_public_referral_signups', $entries, false);
+        $saved = get_option('avk_public_referral_signups', array());
+        if (!isset($saved[$key])) return new WP_Error('avk_public_referral_save', 'ثبت کد عمومی انجام نشد؛ دوباره تلاش کنید.', array('status' => 500));
+        return rest_ensure_response(array('success' => true, 'message' => 'کد عمومی آوای کویر ثبت شد.'));
+    }
+
+    public function admin_public_referrals(WP_REST_Request $request) {
+        if (!current_user_can('manage_options')) return new WP_Error('avk_public_referral_forbidden', 'دسترسی مدیر لازم است.', array('status' => 403));
+        $entries = get_option('avk_public_referral_signups', array());
+        if (!is_array($entries)) $entries = array();
+        $items = array_values($entries);
+        usort($items, function ($a, $b) { return strcmp((string) ($b['created_at'] ?? ''), (string) ($a['created_at'] ?? '')); });
+        return rest_ensure_response(array('success' => true, 'code' => 'AVAYEKVR', 'total' => count($items), 'items' => $items));
     }
 
     public function get_profile(WP_REST_Request $request) {
