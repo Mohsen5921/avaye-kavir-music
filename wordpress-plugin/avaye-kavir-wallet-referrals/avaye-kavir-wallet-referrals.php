@@ -17,16 +17,24 @@ final class AVK_Wallet_Referrals {
         add_action('init',array($this,'maybe_install'),1); add_action('rest_api_init',array($this,'routes')); add_action('admin_menu',array($this,'admin_menu'));
     }
     public function maybe_install(){
-        if(get_option('avk_wallet_schema_version')!=='1.0.5'){
+        if(get_option('avk_wallet_schema_version')!=='1.0.6'){
             self::activate();
             global $wpdb;
+            // dbDelta can leave an older ledger table unchanged on some hosting setups.
+            // Verify the required column directly and add it explicitly when missing.
+            $column=$wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM `{$this->ledger}` LIKE %s",'type'));
+            if(!$column){
+                $wpdb->query("ALTER TABLE `{$this->ledger}` ADD COLUMN type varchar(30) NOT NULL DEFAULT ''");
+                $column=$wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM `{$this->ledger}` LIKE %s",'type'));
+            }
             $tables=array($this->wallets,$this->ledger,$this->withdrawals,$this->referrals);
             $all_innodb=true;
             foreach($tables as $table){
                 $engine=$wpdb->get_var($wpdb->prepare("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s",$table));
                 if(strtolower((string)$engine)!=='innodb'){$all_innodb=false;break;}
             }
-            if($all_innodb)update_option('avk_wallet_schema_version','1.0.5',false);
+            if($column&&$all_innodb)update_option('avk_wallet_schema_version','1.0.6',false);
+            else error_log('Avaye Kavir wallet schema migration 1.0.6 failed: '.($wpdb->last_error?:'required ledger column or InnoDB table missing'));
         }
     }
     public static function activate(){
