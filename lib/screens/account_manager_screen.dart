@@ -25,6 +25,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
   List<Map<String, dynamic>> _videos = [];
   List<Map<String, dynamic>> _bookings = [];
   Map<String, dynamic> _statistics = {};
+  List<Map<String, dynamic>> _publicReferrals = [];
   String _bannerTitle = 'آوای کویر';
   String _bannerSubtitle = 'موسیقی برای لحظه‌های ماندگار';
   String _bannerImage = '';
@@ -65,12 +66,14 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
       final bookings = await _api.adminBookings();
       final homeConfig = await _api.adminHomeConfig();
       final statistics = await _api.adminStatistics();
+      final publicReferrals = await _api.adminPublicReferrals();
       if (!mounted) return;
       setState(() {
         _tracks = tracks;
         _videos = videos;
         _bookings = bookings;
         _statistics = statistics;
+        _publicReferrals = List<Map<String, dynamic>>.from(publicReferrals['items'] ?? const []);
         _bannerTitle = (homeConfig['banner_title'] ?? 'آوای کویر').toString();
         _bannerSubtitle = (homeConfig['banner_subtitle'] ?? 'موسیقی برای لحظه‌های ماندگار').toString();
         _bannerImage = (homeConfig['banner_image'] ?? '').toString();
@@ -751,7 +754,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
         Text('خوش آمدید، ' + _managerName, style: const TextStyle(color: _managerMuted)),
         const SizedBox(height: 18),
         Wrap(spacing: 8, children: [
-          _chip('آهنگ‌ها', 0), _chip('ویدئوها', 1), _chip('رزروها', 2), _chip('صفحه اصلی', 3), _chip('آمار', 4),
+          _chip('آهنگ‌ها', 0), _chip('ویدئوها', 1), _chip('رزروها', 2), _chip('صفحه اصلی', 3), _chip('آمار', 4), _chip('کد دعوت عمومی', 5),
         ]),
         const SizedBox(height: 16),
         if (_busy) const LinearProgressIndicator(color: _managerGold),
@@ -823,7 +826,7 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
               IconButton(onPressed: () => _deleteCategory(item), icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
             ]),
           )),
-        ] else ...[
+        ] else if (_section == 4) ...[
           const Text('آمار برنامه', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           Row(children: [
@@ -850,6 +853,27 @@ class _AccountManagerScreenState extends State<AccountManagerScreen> {
               Text('${item['play_count'] ?? 0} پخش', style: const TextStyle(color: _managerGold, fontWeight: FontWeight.bold)),
             ]),
           )),
+        ] else ...[
+          const Text('کد دعوت عمومی آوای کویر', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          const Text('این کد بدون پاداش مالی است و فقط برای آمار ثبت‌نام‌ها استفاده می‌شود.', style: TextStyle(color: _managerMuted)),
+          const SizedBox(height: 14),
+          Card(color: _managerPanel, child: ListTile(
+            title: const Text('AVAYEKVR', textDirection: TextDirection.ltr, style: TextStyle(color: _managerGold, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+            subtitle: Text('تعداد ثبت‌نام‌ها: ${_publicReferrals.length}'),
+            trailing: IconButton(tooltip: 'کپی کد', icon: const Icon(Icons.copy, color: _managerGold),
+              onPressed: () async { await Clipboard.setData(const ClipboardData(text: 'AVAYEKVR')); if (mounted) _message('کد عمومی کپی شد.'); }),
+          )),
+          const SizedBox(height: 12),
+          const Text('ثبت‌نام‌کنندگان', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          if (_publicReferrals.isEmpty)
+            const Padding(padding: EdgeInsets.all(18), child: Text('هنوز ثبت‌نامی با کد عمومی انجام نشده است.', style: TextStyle(color: _managerMuted))),
+          ..._publicReferrals.map((item) => Card(color: _managerPanel, child: ListTile(
+            leading: const Icon(Icons.person_outline, color: _managerGold),
+            title: Text((item['name'] ?? 'بدون نام').toString()),
+            subtitle: Text('${item['phone'] ?? ''}\\n${item['created_at'] ?? ''}'),
+            isThreeLine: true,
+          ))),
         ],
       ]),
     );
