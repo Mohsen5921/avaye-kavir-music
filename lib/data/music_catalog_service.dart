@@ -4,10 +4,42 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Normalize a WordPress artwork candidate. Invalid candidates are ignored so
+/// a broken high-priority field cannot hide a valid fallback image field.
+String? _normalizeArtworkCandidate(dynamic candidate) {
+  dynamic value = candidate;
+  if (value is Map) {
+    value = value['url'] ??
+        value['source_url'] ??
+        value['guid'] ??
+        value['rendered'];
+  }
+  final raw = value?.toString().trim() ?? '';
+  if (raw.isEmpty || raw.startsWith('data:')) return null;
+  if (raw.startsWith('//')) return 'https:$raw';
+
+  final uri = Uri.tryParse(raw);
+  if (uri == null) return null;
+  if (uri.hasScheme) {
+    if ((uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty) {
+      return uri.toString();
+    }
+    return null;
+  }
+  if (raw.startsWith('/')) {
+    return Uri.parse('https://avakv.ir').resolveUri(uri).toString();
+  }
+  // WordPress sometimes returns a media path without a leading slash.
+  if (!raw.contains(' ') && !raw.startsWith('<')) {
+    return Uri.parse('https://avakv.ir/').resolveUri(uri).toString();
+  }
+  return null;
+}
+
 /// Accept the different image fields used by WordPress and normalize
 /// relative media paths to absolute URLs before they reach Image widgets.
 String? _musicArtworkUrl(Map<String, dynamic> json) {
-  dynamic value;
   for (final key in const [
     'artwork_url',
     'cover_url',
@@ -19,29 +51,10 @@ String? _musicArtworkUrl(Map<String, dynamic> json) {
     'cover',
     'image',
   ]) {
-    final candidate = json[key];
-    if (candidate == null) continue;
-    if (candidate is Map) {
-      value = candidate['url'] ??
-          candidate['source_url'] ??
-          candidate['guid'] ??
-          candidate['rendered'];
-    } else {
-      value = candidate;
-    }
-    if (value != null && value.toString().trim().isNotEmpty) break;
+    final url = _normalizeArtworkCandidate(json[key]);
+    if (url != null) return url;
   }
-
-  final raw = value?.toString().trim() ?? '';
-  if (raw.isEmpty) return null;
-  if (raw.startsWith('//')) return 'https:$raw';
-
-  final uri = Uri.tryParse(raw);
-  if (uri == null) return null;
-  if (uri.hasScheme) {
-    return (uri.scheme == 'http' || uri.scheme == 'https') ? uri.toString() : null;
-  }
-  return Uri.parse('https://avakv.ir/').resolveUri(uri).toString();
+  return null;
 }
 
 /// A song returned by the existing Avaye Kavir website API.
