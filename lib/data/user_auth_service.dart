@@ -128,6 +128,17 @@ class UserAuthService {
     }
   }
 
+  Future<void> recordPublicReferral() async {
+    final token = sessionToken;
+    if (token == null) throw Exception('ابتدا وارد حساب کاربری شوید.');
+    final response = await _client.post(
+      Uri.parse('https://avakv.ir/wp-json/avaye-kavir/v1/auth/public-referral'),
+      headers: {..._headers(token), 'Content-Type': 'application/json; charset=utf-8'},
+      body: jsonEncode({'code': 'AVAYEKVR'}),
+    ).timeout(const Duration(seconds: 20));
+    await _decode(response);
+  }
+
   Future<void> requestOtp(String phone) async {
     final response = await _client
         .post(
