@@ -3005,6 +3005,8 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
                         imageUrl: song.coverUrl!,
                         fit: BoxFit.cover,
                         fadeInDuration: Duration.zero,
+                        memCacheWidth: 320,
+                        memCacheHeight: 280,
                         placeholder: (_, __) => _homeSongPlaceholder(),
                         errorWidget: (_, __, ___) => _homeSongPlaceholder(),
                       )
