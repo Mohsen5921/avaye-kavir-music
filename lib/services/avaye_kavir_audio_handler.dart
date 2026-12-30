@@ -6,12 +6,12 @@ import 'package:just_audio/just_audio.dart';
 class AvayeKavirAudioHandler extends BaseAudioHandler with SeekHandler {
   final AndroidEqualizer equalizer = AndroidEqualizer();
   late final AudioPlayer player = AudioPlayer(
-    // Start online MP3 playback as soon as a short initial buffer is ready.
-    // just_audio's Android default is 2500ms; 250ms minimizes tap-to-audio delay.
+    // Reduce the initial online playback buffer to make the first sound start sooner.
+    // Keep a small safety margin to limit startup stutter on slower connections.
     audioLoadConfiguration: const AudioLoadConfiguration(
       androidLoadControl: AndroidLoadControl(
-        bufferForPlaybackDuration: Duration(milliseconds: 250),
-        bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 1500),
+        bufferForPlaybackDuration: Duration(milliseconds: 150),
+        bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 1000),
       ),
     ),
     audioPipeline: AudioPipeline(androidAudioEffects: <AndroidAudioEffect>[equalizer]),
