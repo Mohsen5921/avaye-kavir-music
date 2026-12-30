@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Avaye Kavir User Profiles
  * Description: Persistent profile, avatar and notification preferences for Avaye Kavir phone-authenticated users.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Avaye Kavir
  * Text Domain: avaye-kavir-user-profiles
  */
