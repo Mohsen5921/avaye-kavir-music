@@ -1075,6 +1075,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       // Popularity is optional; never hold the home screen waiting for it.
       unawaited(_refreshPopular());
       unawaited(_checkForNewReleaseNotice(tracks));
+      // Warm the exact on-device cache used by playback before the first tap.
+      // A separate HTTP warm-up does not populate LockCachingAudioSource's cache.
+      unawaited(_warmupAudioCache(songs));
 
       final savedIds = <String>{};
       for (final track in tracks) {
@@ -1089,6 +1092,28 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         if (songs.isEmpty) popularSongs = [];
         isLoadingCatalog = false;
       });
+    }
+  }
+
+  Future<void> _warmupAudioCache(List<Song> tracks) async {
+    // Cache a short prefix of the first few tracks in the background.
+    // This is bounded to avoid large mobile-data usage.
+    for (final song in tracks.where((item) => item.audioUrl?.isNotEmpty == true).take(3)) {
+      try {
+        final tag = MediaItem(
+          id: 'avaye-kavir-${song.id}',
+          title: song.title,
+          artist: song.subtitle,
+          artUri: song.coverUrl == null ? null : Uri.tryParse(song.coverUrl!),
+        );
+        final source = await _createCachedAudioSource(song, tag);
+        final response = await source.request(0, 256 * 1024)
+            .timeout(const Duration(seconds: 8));
+        await response.stream.drain<void>();
+        debugPrint('AVK cached audio prefix ready: ' + song.id);
+      } catch (error) {
+        debugPrint('AVK audio cache warm-up skipped for ' + song.id + ': $error');
+      }
     }
   }
 
@@ -1206,7 +1231,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     return '$safeId-${hash.toRadixString(16)}.audio';
   }
 
-  Future<AudioSource> _createCachedAudioSource(Song song, MediaItem tag) async {
+  Future<LockCachingAudioSource> _createCachedAudioSource(Song song, MediaItem tag) async {
     final supportDirectory = await getApplicationSupportDirectory();
     final cacheDirectory = Directory('${supportDirectory.path}/avk_audio_cache');
     await cacheDirectory.create(recursive: true);
@@ -1294,11 +1319,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         artist: song.subtitle,
         artUri: song.coverUrl == null ? null : Uri.tryParse(song.coverUrl!),
       );
+      // Reuse the cache warmed in the background to avoid repeating
+      // the first network round-trip when the user taps a track.
       final audioSource = await _createCachedAudioSource(song, mediaTag);
-
-      // ExoPlayer (through just_audio) streams the song immediately while
-      // LockCachingAudioSource stores received bytes for later playback.
-      // preload:false avoids downloading the full track before playback starts.
       await player.setAudioSource(audioSource, preload: false);
       avayeKavirAudioHandler.publishMediaItem(mediaTag);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
