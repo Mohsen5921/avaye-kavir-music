@@ -1231,7 +1231,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     return '$safeId-${hash.toRadixString(16)}.audio';
   }
 
-  Future<AudioSource> _createCachedAudioSource(Song song, MediaItem tag) async {
+  Future<LockCachingAudioSource> _createCachedAudioSource(Song song, MediaItem tag) async {
     final supportDirectory = await getApplicationSupportDirectory();
     final cacheDirectory = Directory('${supportDirectory.path}/avk_audio_cache');
     await cacheDirectory.create(recursive: true);
