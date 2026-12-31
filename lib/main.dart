@@ -1294,11 +1294,12 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         artist: song.subtitle,
         artUri: song.coverUrl == null ? null : Uri.tryParse(song.coverUrl!),
       );
-      final audioSource = await _createCachedAudioSource(song, mediaTag);
-
-      // ExoPlayer (through just_audio) streams the song immediately while
-      // LockCachingAudioSource stores received bytes for later playback.
-      // preload:false avoids downloading the full track before playback starts.
+      // Use ExoPlayer's native HTTPS data source for the first request.
+      // LockCachingAudioSource adds a local HTTP proxy on Android; bypassing
+      // that proxy removes an extra hop from the latency-sensitive first play.
+      // The remote URL remains unchanged and ExoPlayer handles byte-range
+      // requests directly against the audio server.
+      final audioSource = AudioSource.uri(Uri.parse(song.audioUrl!), tag: mediaTag);
       await player.setAudioSource(audioSource, preload: false);
       avayeKavirAudioHandler.publishMediaItem(mediaTag);
       if (mounted) setState(() { selectedSong = index; hasActiveSong = true; });
