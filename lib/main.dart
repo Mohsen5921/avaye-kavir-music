@@ -1075,6 +1075,9 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       // Popularity is optional; never hold the home screen waiting for it.
       unawaited(_refreshPopular());
       unawaited(_checkForNewReleaseNotice(tracks));
+      // Warm a small byte range for the first few tracks in the background.
+      // This lets the CDN establish/cache the audio response before the first tap.
+      unawaited(_warmupAudioResponses(tracks));
 
       final savedIds = <String>{};
       for (final track in tracks) {
@@ -1092,7 +1095,34 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     }
   }
 
-    Future<void> _checkForNewReleaseNotice(List<MusicTrack> tracks) async {
+  
+  Future<void> _warmupAudioResponses(List<MusicTrack> tracks) async {
+    // Keep this deliberately small: background warm-up must not compete with
+    // the user's foreground playback or consume significant mobile data.
+    final candidates = tracks
+        .where((track) => track.audioUrl.isNotEmpty)
+        .take(3)
+        .toList(growable: false);
+    for (final track in candidates) {
+      try {
+        final uri = Uri.parse(track.audioUrl);
+        if (uri.scheme != 'https' && uri.scheme != 'http') continue;
+        final response = await http.get(
+          uri,
+          headers: const {'Range': 'bytes=0-16383'},
+        ).timeout(const Duration(seconds: 4));
+        // Ignore the response body/status: this is only a best-effort warm-up.
+        // Do not retry or block catalog display/playback on failure.
+        if (response.statusCode == 200 || response.statusCode == 206) {
+          debugPrint('AVK audio warm-up completed for track ${track.id}');
+        }
+      } catch (error) {
+        debugPrint('AVK audio warm-up skipped for track ${track.id}: $error');
+      }
+    }
+  }
+
+  Future<void> _checkForNewReleaseNotice(List<MusicTrack> tracks) async {
     if (tracks.isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
