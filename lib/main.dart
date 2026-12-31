@@ -1212,43 +1212,52 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     await cacheDirectory.create(recursive: true);
     final cacheFile = File('${cacheDirectory.path}/${_audioCacheFileName(song)}');
 
-    // Keep a bounded cache: the current song plus the 29 most recently used
-    // audio files. This is separate from the user's explicit offline downloads.
-    final cacheGroups = <String, List<File>>{};
-    await for (final entity in cacheDirectory.list()) {
-      if (entity is! File) continue;
-      final path = entity.path;
-      final basePath = path.endsWith('.part') || path.endsWith('.mime')
-          ? path.substring(0, path.length - 5)
-          : path;
-      if (basePath == cacheFile.path) continue;
-      cacheGroups.putIfAbsent(basePath, () => <File>[]).add(entity);
-    }
-    final datedGroups = <({List<File> files, DateTime modified})>[];
-    for (final files in cacheGroups.values) {
-      var latestModified = DateTime.fromMillisecondsSinceEpoch(0);
-      for (final file in files) {
-        try {
-          final modified = await file.lastModified();
-          if (modified.isAfter(latestModified)) latestModified = modified;
-        } catch (_) {}
-      }
-      datedGroups.add((files: files, modified: latestModified));
-    }
-    datedGroups.sort((a, b) => b.modified.compareTo(a.modified));
-    for (final stale in datedGroups.skip(29)) {
-      for (final file in stale.files) {
-        try {
-          await file.delete();
-        } catch (_) {}
-      }
-    }
+    // Never scan/stat old cache files on the tap-to-play path. Prune in the
+    // background so filesystem work cannot delay the first audio request.
+    unawaited(_pruneAudioCache(cacheDirectory, cacheFile));
 
     return LockCachingAudioSource(
       Uri.parse(song.audioUrl!),
       tag: tag,
       cacheFile: cacheFile,
     );
+  }
+
+  Future<void> _pruneAudioCache(Directory cacheDirectory, File cacheFile) async {
+    try {
+      final cacheGroups = <String, List<File>>{};
+      await for (final entity in cacheDirectory.list()) {
+        if (entity is! File) continue;
+        final path = entity.path;
+        final basePath = path.endsWith('.part') || path.endsWith('.mime')
+            ? path.substring(0, path.length - 5)
+            : path;
+        if (basePath == cacheFile.path) continue;
+        cacheGroups.putIfAbsent(basePath, () => <File>[]).add(entity);
+      }
+
+      final datedGroups = <({List<File> files, DateTime modified})>[];
+      for (final files in cacheGroups.values) {
+        var latestModified = DateTime.fromMillisecondsSinceEpoch(0);
+        for (final file in files) {
+          try {
+            final modified = await file.lastModified();
+            if (modified.isAfter(latestModified)) latestModified = modified;
+          } catch (_) {}
+        }
+        datedGroups.add((files: files, modified: latestModified));
+      }
+      datedGroups.sort((a, b) => b.modified.compareTo(a.modified));
+      for (final stale in datedGroups.skip(29)) {
+        for (final file in stale.files) {
+          try {
+            await file.delete();
+          } catch (_) {}
+        }
+      }
+    } catch (error) {
+      debugPrint('AVK audio cache cleanup skipped: $error');
+    }
   }
 
   Future<void> _toggleSong(int index, {bool forceLoad = false}) async {
