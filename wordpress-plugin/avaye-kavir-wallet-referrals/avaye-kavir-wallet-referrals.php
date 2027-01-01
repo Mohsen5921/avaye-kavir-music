@@ -117,7 +117,7 @@ final class AVK_Wallet_Referrals {
         $wpdb->query($wpdb->prepare("INSERT IGNORE INTO {$this->wallets} (uid,phone,referral_code,balance,total_earned,successful_referrals,created_at) VALUES (%s,%s,%s,0,0,0,%s)",$uid,$phone,$this->code_for($uid),current_time('mysql')));
         return $wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s",$uid),ARRAY_A);
     }
-    private function payload($r){return array('balance'=>(int)$r['balance'],'total_earned'=>(int)$r['total_earned'],'referral_code'=>$r['referral_code'],'successful_referrals'=>(int)$r['successful_referrals'],'referrals_remaining'=>max(0,self::MAX_REFERRALS-(int)$r['successful_referrals']),'reward_per_referral'=>30000,'max_reward'=>self::REWARD*self::MAX_REFERRALS,'minimum_withdrawal'=>self::MIN_WITHDRAWAL);}
+    private function payload($r){return array('balance'=>(int)$r['balance'],'total_earned'=>(int)$r['total_earned'],'referral_code'=>$r['referral_code'],'successful_referrals'=>(int)$r['successful_referrals'],'referrals_remaining'=>max(0,self::MAX_REFERRALS-(int)$r['successful_referrals']),'max_referrals'=>self::MAX_REFERRALS,'reward_per_referral'=>30000,'max_reward'=>self::REWARD*self::MAX_REFERRALS,'minimum_withdrawal'=>self::MIN_WITHDRAWAL);}
     public function wallet($req){$s=$this->auth($req);if(is_wp_error($s))return $s;$r=$this->ensure_wallet($s);if(!$r)return new WP_Error('avk_wallet','ساخت کیف پول ناموفق بود.',array('status'=>500));return rest_ensure_response(array('success'=>true,'wallet'=>$this->payload($r)));}
     public function transactions($req){
         global $wpdb;$s=$this->auth($req);if(is_wp_error($s))return $s;$this->ensure_wallet($s);
