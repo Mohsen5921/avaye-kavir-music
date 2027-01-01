@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shamsi_date/shamsi_date.dart';
 import '../data/avk_wallet_service.dart';
 
 class AvkWalletScreen extends StatefulWidget {
@@ -16,6 +17,14 @@ class _AvkWalletScreenState extends State<AvkWalletScreen> {
   @override void initState(){super.initState();_load();}
   @override void dispose(){referral.dispose();amount.dispose();card.dispose();holder.dispose();super.dispose();}
   String _money(int n)=>'${n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(m)=>',')} تومان';
+  String _jalaliDate(String value){
+    final date=DateTime.tryParse(value.trim().replaceFirst(' ','T'));
+    if(date==null)return value;
+    final jalali=Jalali.fromDateTime(date);
+    final hour=date.hour.toString().padLeft(2,'0');
+    final minute=date.minute.toString().padLeft(2,'0');
+    return '${jalali.year}/${jalali.month.toString().padLeft(2,'0')}/${jalali.day.toString().padLeft(2,'0')}  $hour:$minute';
+  }
   void _message(String value){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(value)));}
   Future<void> _load() async {
     if(mounted)setState(()=>loading=true);
@@ -71,7 +80,7 @@ class _AvkWalletScreenState extends State<AvkWalletScreen> {
         const SizedBox(height:8),Text(_money(wallet?.balance??0),style:const TextStyle(color:gold,fontSize:27,fontWeight:FontWeight.bold)),
         const SizedBox(height:10),OutlinedButton.icon(onPressed:_withdrawDialog,icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('درخواست برداشت'),style:OutlinedButton.styleFrom(foregroundColor:gold,side:const BorderSide(color:gold))),
       ])),
-      const SizedBox(height:12),Row(children:[Expanded(child:_stat('کل پاداش دریافتی',_money(wallet?.totalEarned??0))),const SizedBox(width:9),Expanded(child:_stat('دعوت موفق','${wallet?.successfulReferrals??0} از ۱۰'))]),
+      const SizedBox(height:12),Row(children:[Expanded(child:_stat('کل پاداش دریافتی',_money(wallet?.totalEarned??0))),const SizedBox(width:9),Expanded(child:_stat('دعوت موفق','${wallet?.successfulReferrals??0} از ${wallet?.maxReferrals??3}'))]),
       const SizedBox(height:16),Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:const Color(0xFF15120D),borderRadius:BorderRadius.circular(17),border:Border.all(color:gold.withValues(alpha:.25))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('کد دعوت شما',style:TextStyle(color:gold,fontWeight:FontWeight.bold,fontSize:16)),
         const SizedBox(height:8),Row(children:[Expanded(child:SelectableText(wallet?.referralCode??'-',style:const TextStyle(color:Colors.white,fontSize:25,letterSpacing:3,fontWeight:FontWeight.bold))),IconButton(onPressed:()=>Clipboard.setData(ClipboardData(text:wallet?.referralCode??'')).then((_)=>_message('کد دعوت کپی شد.')),icon:const Icon(Icons.copy,color:gold))]),
@@ -83,7 +92,7 @@ class _AvkWalletScreenState extends State<AvkWalletScreen> {
       ])),
       const SizedBox(height:20),const Text('تراکنش‌های اخیر',style:TextStyle(color:gold,fontSize:17,fontWeight:FontWeight.bold)),
       if(transactions.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('هنوز تراکنشی ثبت نشده است.',style:TextStyle(color:Colors.white54))),
-      ...transactions.map((t)=>Container(margin:const EdgeInsets.only(top:8),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFF15120D),borderRadius:BorderRadius.circular(13)),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t.description,style:const TextStyle(color:Colors.white)),const SizedBox(height:4),Text(t.createdAt,style:const TextStyle(color:Colors.white38,fontSize:11))])),Text('${t.amount>0?'+':''}${_money(t.amount)}',style:TextStyle(color:t.amount>=0?gold:Colors.orangeAccent,fontWeight:FontWeight.bold))]))),
+      ...transactions.map((t)=>Container(margin:const EdgeInsets.only(top:8),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFF15120D),borderRadius:BorderRadius.circular(13)),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t.description,style:const TextStyle(color:Colors.white)),const SizedBox(height:4),Text(_jalaliDate(t.createdAt),style:const TextStyle(color:Colors.white38,fontSize:11))])),Text('${t.amount>0?'+':''}${_money(t.amount)}',style:TextStyle(color:t.amount>=0?gold:Colors.orangeAccent,fontWeight:FontWeight.bold))]))),
     ])),
   ));
 }

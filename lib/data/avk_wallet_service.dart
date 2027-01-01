@@ -4,7 +4,7 @@ import 'user_auth_service.dart';
 
 class AvkWalletData {
   final int balance, totalEarned, successfulReferrals, referralsRemaining;
-  final int rewardPerReferral, maxReward, minimumWithdrawal;
+  final int rewardPerReferral, maxReward, minimumWithdrawal, maxReferrals;
   final String referralCode;
   AvkWalletData.fromJson(Map<String,dynamic> j)
       : balance=(j['balance'] as num?)?.toInt() ?? 0,
@@ -14,6 +14,7 @@ class AvkWalletData {
         rewardPerReferral=(j['reward_per_referral'] as num?)?.toInt() ?? 30000,
         maxReward=(j['max_reward'] as num?)?.toInt() ?? 300000,
         minimumWithdrawal=(j['minimum_withdrawal'] as num?)?.toInt() ?? 30000,
+        maxReferrals=(j['max_referrals'] as num?)?.toInt() ?? 3,
         referralCode=(j['referral_code'] ?? '').toString();
 }
 class AvkWalletTransaction {
