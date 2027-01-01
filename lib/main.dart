@@ -57,6 +57,13 @@ Future<void> _initializeAvkLocalNotifications() async {
   final android = avkLocalNotifications
       .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
   await android?.createNotificationChannel(avkNewReleaseChannel);
+  await android?.createNotificationChannel(const AndroidNotificationChannel(
+    'avk_user_messages',
+    'پیام‌های آوای کویر',
+    description: 'اعلان پیام‌های جدید از مدیریت آوای کویر',
+    importance: Importance.high,
+    playSound: true,
+  ));
 }
 
 Future<void> _showAvkForegroundNotification(RemoteMessage message) async {
@@ -364,6 +371,10 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   late final StreamSubscription<PlayerState> playerStateSubscription;
   late final StreamSubscription<AvkUser?> authStateSubscription;
   late final StreamSubscription<RemoteMessage> notificationSubscription;
+  Timer? _messagePollTimer;
+  int _unreadMessageCount = 0;
+  Set<int> _knownMessageIds = <int>{};
+  bool _messagePollPrimed = false;
 
   final catalogService = MusicCatalogService();
   final downloadService = SongDownloadService();
@@ -402,6 +413,10 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     _loadAppVersion();
     player = avayeKavirAudioHandler.player;
     _equalizerController = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+    unawaited(_refreshUnreadMessages(showNewMessageAlert: false));
+    _messagePollTimer = Timer.periodic(const Duration(seconds: 40), (_) {
+      unawaited(_refreshUnreadMessages());
+    });
     notificationSubscription = FirebaseMessaging.onMessage.listen((message) {
       unawaited(_showAvkForegroundNotification(message));
       if (!mounted) return;
@@ -1197,8 +1212,44 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
     } catch (_) {}
   }
 
+  Future<void> _refreshUnreadMessages({bool showNewMessageAlert = true}) async {
+    if (UserAuthService.instance.currentUser == null) return;
+    try {
+      final messages = await AvkNotificationService().fetchNotifications();
+      if (!mounted) return;
+      final unreadMessages = messages.where((item) => !item.isRead).toList();
+      final unreadIds = unreadMessages.map((item) => item.id).where((id) => id > 0).toSet();
+      final hasNewMessage = _messagePollPrimed && unreadIds.difference(_knownMessageIds).isNotEmpty;
+      setState(() => _unreadMessageCount = unreadMessages.length);
+      _knownMessageIds = unreadIds;
+      if (hasNewMessage && showNewMessageAlert) {
+        final newest = unreadMessages.first;
+        await avkLocalNotifications.show(
+          newest.id > 0 ? newest.id : DateTime.now().millisecondsSinceEpoch.remainder(1000000),
+          newest.title,
+          newest.body.isEmpty ? 'پیام جدیدی از آوای کویر دریافت کردید.' : newest.body,
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'avk_user_messages',
+              'پیام‌های آوای کویر',
+              channelDescription: 'اعلان پیام‌های جدید از مدیریت آوای کویر',
+              importance: Importance.max,
+              priority: Priority.high,
+              icon: '@drawable/avk_notification',
+              playSound: true,
+            ),
+          ),
+        );
+      }
+      _messagePollPrimed = true;
+    } catch (_) {
+      // Inbox remains usable when the server is temporarily unreachable.
+    }
+  }
+
   @override
   void dispose() {
+    _messagePollTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     bannerTimer?.cancel();
     _equalizerController.dispose();
@@ -2277,12 +2328,39 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           actions: [
             IconButton(
               tooltip: 'فعال‌سازی اعلان‌ها',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const AvkNotificationInboxScreen(),
-                ),
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AvkNotificationInboxScreen(),
+                  ),
+                );
+                await _refreshUnreadMessages(showNewMessageAlert: false);
+              },
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(Icons.notifications_none_rounded, color: gold),
+                  if (_unreadMessageCount > 0)
+                    Positioned(
+                      top: -7,
+                      right: -9,
+                      child: Container(
+                        constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFB3261E),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFFE2A0), width: .8),
+                        ),
+                        child: Text(
+                          _unreadMessageCount > 99 ? '99+' : '$_unreadMessageCount',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              icon: const Icon(Icons.notifications_none_rounded, color: gold),
             ),
             IconButton(
               tooltip: 'جستجوی آهنگ‌ها',
