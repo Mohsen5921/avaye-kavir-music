@@ -200,8 +200,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                   } catch (e) {
                     refreshDialog(() => error = e.toString().replaceFirst('Exception: ', ''));
                   } finally {
-                    if (mounted) setState(() => _busy = false);
-                  }
+                    if (mounted) setState(() => _busy = false);                  }
                 },
                 style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black),
                 child: const Text('ثبت و ورود به برنامه'),
@@ -380,7 +379,6 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     child: Text(_message!, textAlign: TextAlign.center,
       style: TextStyle(color: _error ? Colors.redAccent : _gold, height: 1.6)),
   );
-
   Widget _libraryAction(IconData icon, String title, String section) => ListTile(
     contentPadding: EdgeInsets.zero, leading: Icon(icon, color: _gold), title: Text(title),
     trailing: const Icon(Icons.chevron_left, color: Colors.white54),
@@ -560,8 +558,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: _gold.withValues(alpha: .25)),
                           ),
-                          child: walletSnapshot.connectionState == ConnectionState.waiting
-                              ? const Center(child: SizedBox(width: 20, height: 20,
+                          child: walletSnapshot.connectionState == ConnectionState.waiting                              ? const Center(child: SizedBox(width: 20, height: 20,
                                   child: CircularProgressIndicator(strokeWidth: 2, color: _gold)))
                               : SelectableText(
                                   code.isNotEmpty ? code : 'کد دعوت در دسترس نیست',
@@ -708,8 +705,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
       },
     ),
   );
-}
-).firstMatch(uri.path);
+}).firstMatch(uri.path);
     if (match == null) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_pendingInviteKey, match.group(1)!.toUpperCase());
@@ -857,8 +853,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                   } catch (e) {
                     refreshDialog(() => error = e.toString().replaceFirst('Exception: ', ''));
                   } finally {
-                    if (mounted) setState(() => _busy = false);
-                  }
+                    if (mounted) setState(() => _busy = false);                  }
                 },
                 style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black),
                 child: const Text('ثبت و ورود به برنامه'),
@@ -1037,7 +1032,6 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     child: Text(_message!, textAlign: TextAlign.center,
       style: TextStyle(color: _error ? Colors.redAccent : _gold, height: 1.6)),
   );
-
   Widget _libraryAction(IconData icon, String title, String section) => ListTile(
     contentPadding: EdgeInsets.zero, leading: Icon(icon, color: _gold), title: Text(title),
     trailing: const Icon(Icons.chevron_left, color: Colors.white54),
@@ -1217,8 +1211,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: _gold.withValues(alpha: .25)),
                           ),
-                          child: walletSnapshot.connectionState == ConnectionState.waiting
-                              ? const Center(child: SizedBox(width: 20, height: 20,
+                          child: walletSnapshot.connectionState == ConnectionState.waiting                              ? const Center(child: SizedBox(width: 20, height: 20,
                                   child: CircularProgressIndicator(strokeWidth: 2, color: _gold)))
                               : SelectableText(
                                   code.isNotEmpty ? code : 'کد دعوت در دسترس نیست',
