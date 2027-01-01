@@ -143,7 +143,7 @@ final class AVK_Wallet_Referrals {
             $reward=$this->reward_amount();
             if($reward<=0)throw new Exception('پاداش دعوت در حال حاضر غیرفعال است.');
             if($wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+%d,total_earned=total_earned+%d,successful_referrals=successful_referrals+1 WHERE uid=%s AND successful_referrals<%d",$reward,$reward,$inv['uid'],$this->referral_limit()))!==1)throw new Exception('ظرفیت دعوت تکمیل شده یا ثبت پاداش ناموفق بود.');
-            $a=$wpdb->insert($this->ledger,array('uid'=>$inv['uid'],'type'=>'referral_reward','amount'=>$reward,'description'=>'پاداش دعوت موفق','related_uid'=>$uid,'reference_key'=>'referral_reward_'.hash('sha256',$uid.'|'.$inv['uid']),'created_at'=>current_time('mysql')));
+            $a=$wpdb->insert($this->ledger,array('uid'=>$inv['uid'],'type'=>'referral_reward','amount'=>$reward,'description'=>'پاداش دعوت موفق','related_uid'=>$uid,'reference_key'=>'referral_reward_'.wp_generate_uuid4(),'created_at'=>current_time('mysql')));
             if($a!==1)throw new Exception('ثبت تراکنش پاداش ناموفق بود: '.($wpdb->last_error?:'خطای پایگاه داده'));
             $wpdb->query('COMMIT');return rest_ensure_response(array('success'=>true,'message'=>'کد دعوت با موفقیت ثبت شد.'));
         }catch(Exception $e){$wpdb->query('ROLLBACK');return new WP_Error('avk_referral_rejected',$e->getMessage(),array('status'=>400));}
