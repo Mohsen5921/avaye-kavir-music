@@ -6,7 +6,7 @@ permissions:
 on:
   workflow_dispatch:
   push:
-    branches: [main, test/optimized-banner-image-fallback]
+    branches: [main, test/optimized-banner-image-fallback, avk-internal-notifications]
     paths:
       - 'lib/**'
       - 'pubspec.yaml'
