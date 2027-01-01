@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:smart_auth/smart_auth.dart';
 import 'package:pinput/pinput.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:share_plus/share_plus.dart';
 import '../data/user_auth_service.dart';
 import 'wallet_screen.dart';
 import '../data/avk_wallet_service.dart';
@@ -229,6 +230,23 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
       if (!mounted) return;
       setState(() { _error = true; _message = e.toString().replaceFirst('Exception: ', ''); });
     } finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _sharePublicInvite() async {
+    const code = 'AVAYEKVR';
+    const inviteText =
+        '🎶 شما را به آوای کویر دعوت می‌کنم!\n'
+        'برای ورود یا ثبت‌نام در برنامه، از لینک زیر استفاده کنید و کد دعوت عمومی را وارد کنید:\n'
+        'کد دعوت: AVAYEKVR\n'
+        'https://avakv.ir';
+    try {
+      await Share.share(inviteText, subject: 'دعوت به آوای کویر');
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اشتراک‌گذاری کد دعوت انجام نشد.')),
+      );
+    }
   }
 
   Future<void> _signOut() async {
@@ -488,6 +506,57 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                       Icon(Icons.chevron_left_rounded, color: _gold),
                     ]),
                   ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: _surface,
+                  borderRadius: BorderRadius.circular(17),
+                  border: Border.all(color: _gold.withValues(alpha: .42)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Row(children: [
+                      Icon(Icons.card_giftcard_rounded, color: _gold, size: 24),
+                      SizedBox(width: 10),
+                      Expanded(child: Text('دعوت از دوستان', style: TextStyle(
+                        color: _gold, fontWeight: FontWeight.bold, fontSize: 16))),
+                    ]),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'این کد عمومی را برای دوستانتان بفرستید تا هنگام ثبت‌نام وارد کنند.',
+                      style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.7),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .24),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _gold.withValues(alpha: .25)),
+                      ),
+                      child: const SelectableText(
+                        'AVAYEKVR',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: _gold, fontSize: 19,
+                          fontWeight: FontWeight.bold, letterSpacing: 2),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _sharePublicInvite,
+                      icon: const Icon(Icons.share_rounded),
+                      label: const Text('اشتراک‌گذاری کد دعوت'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _gold,
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 22),
