@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Avaye Kavir Wallet & Referrals
  * Description: Server-side wallet, lifetime referral rewards and manual withdrawals for Avaye Kavir.
- * Version: 1.0.7
+ * Version: 1.0.8
  * Author: Avaye Kavir
  */
 if (!defined('ABSPATH')) exit;
@@ -17,11 +17,12 @@ final class AVK_Wallet_Referrals {
         add_action('init',array($this,'maybe_install'),1); add_action('rest_api_init',array($this,'routes')); add_action('admin_menu',array($this,'admin_menu')); add_action('template_redirect',array($this,'invite_landing'));
     }
     public function maybe_install(){
-        if(get_option('avk_wallet_schema_version')!=='1.0.7'){
+        if(get_option('avk_wallet_schema_version')!=='1.0.8'){
             self::activate();
             global $wpdb;
             // Repair every column used by ledger INSERT/SELECT statements.
             $required_columns=array(
+            'reference_key'=>"varchar(100) NOT NULL DEFAULT ''",
                 'uid'=>"varchar(80) NOT NULL DEFAULT ''",
                 'type'=>"varchar(30) NOT NULL DEFAULT ''",
                 'amount'=>"bigint NOT NULL DEFAULT 0",
@@ -44,7 +45,7 @@ final class AVK_Wallet_Referrals {
                 $engine=$wpdb->get_var($wpdb->prepare("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s",$table));
                 if(strtolower((string)$engine)!=='innodb'){$all_innodb=false;break;}
             }
-            if(empty($missing)&&$all_innodb)update_option('avk_wallet_schema_version','1.0.7',false);
+            if(empty($missing)&&$all_innodb)update_option('avk_wallet_schema_version','1.0.8',false);
             else error_log('Avaye Kavir wallet schema migration 1.0.7 failed; missing ledger columns: '.implode(',',$missing).'; '.$wpdb->last_error);
         }
     }
@@ -52,7 +53,7 @@ final class AVK_Wallet_Referrals {
         global $wpdb; require_once ABSPATH.'wp-admin/includes/upgrade.php'; $cc=$wpdb->get_charset_collate();
         $w=$wpdb->prefix.'avk_wallets'; $l=$wpdb->prefix.'avk_wallet_ledger'; $d=$wpdb->prefix.'avk_withdrawals'; $r=$wpdb->prefix.'avk_referrals';
         dbDelta("CREATE TABLE $w (uid varchar(80) NOT NULL, phone varchar(20) NOT NULL, referral_code varchar(20) NOT NULL, balance bigint NOT NULL DEFAULT 0, total_earned bigint NOT NULL DEFAULT 0, successful_referrals int NOT NULL DEFAULT 0, created_at datetime NOT NULL, PRIMARY KEY  (uid), UNIQUE KEY phone (phone), UNIQUE KEY referral_code (referral_code)) $cc;");
-        dbDelta("CREATE TABLE $l (id bigint unsigned NOT NULL AUTO_INCREMENT, uid varchar(80) NOT NULL, type varchar(30) NOT NULL, amount bigint NOT NULL, description varchar(255) NOT NULL, related_uid varchar(80) NULL, created_at datetime NOT NULL, PRIMARY KEY  (id), KEY uid_created (uid,created_at)) $cc;");
+        dbDelta("CREATE TABLE $l (id bigint unsigned NOT NULL AUTO_INCREMENT, uid varchar(80) NOT NULL, type varchar(30) NOT NULL, amount bigint NOT NULL, description varchar(255) NOT NULL, related_uid varchar(80) NULL, reference_key varchar(100) NOT NULL DEFAULT '', created_at datetime NOT NULL, PRIMARY KEY  (id), UNIQUE KEY reference_key (reference_key), KEY uid_created (uid,created_at)) $cc;");
         dbDelta("CREATE TABLE $d (id bigint unsigned NOT NULL AUTO_INCREMENT, uid varchar(80) NOT NULL, amount bigint NOT NULL, card_number varchar(30) NOT NULL, card_holder varchar(120) NOT NULL, status varchar(20) NOT NULL DEFAULT 'pending', created_at datetime NOT NULL, updated_at datetime NOT NULL, PRIMARY KEY  (id), KEY status_created (status,created_at), KEY uid (uid)) $cc;");
         dbDelta("CREATE TABLE $r (id bigint unsigned NOT NULL AUTO_INCREMENT, invitee_uid varchar(80) NOT NULL, inviter_uid varchar(80) NOT NULL, created_at datetime NOT NULL, PRIMARY KEY  (id), UNIQUE KEY invitee_uid (invitee_uid), KEY inviter_uid (inviter_uid)) $cc;");
         foreach(array($w,$l,$d,$r) as $table){
@@ -136,7 +137,7 @@ final class AVK_Wallet_Referrals {
             if((int)$inv['successful_referrals']>=10)throw new Exception('سقف ۱۰ دعوت موفق این کد تکمیل شده است.');
             if($wpdb->insert($this->referrals,array('invitee_uid'=>$uid,'inviter_uid'=>$inv['uid'],'created_at'=>current_time('mysql')))!==1)throw new Exception('این حساب قبلاً از کد دعوت استفاده کرده است.');
             if($wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+30000,total_earned=total_earned+30000,successful_referrals=successful_referrals+1 WHERE uid=%s AND successful_referrals<10",$inv['uid']))!==1)throw new Exception('ظرفیت دعوت تکمیل شده یا ثبت پاداش ناموفق بود.');
-            $a=$wpdb->insert($this->ledger,array('uid'=>$inv['uid'],'type'=>'referral_reward','amount'=>30000,'description'=>'پاداش دعوت موفق','related_uid'=>$uid,'created_at'=>current_time('mysql')));
+            $a=$wpdb->insert($this->ledger,array('uid'=>$inv['uid'],'type'=>'referral_reward','amount'=>30000,'description'=>'پاداش دعوت موفق','related_uid'=>$uid,'reference_key'=>'referral_reward_'.hash('sha256',$uid.'|'.$inv['uid']),'created_at'=>current_time('mysql')));
             if($a!==1)throw new Exception('ثبت تراکنش پاداش ناموفق بود: '.($wpdb->last_error?:'خطای پایگاه داده'));
             $wpdb->query('COMMIT');return rest_ensure_response(array('success'=>true,'message'=>'کد دعوت با موفقیت ثبت شد.'));
         }catch(Exception $e){$wpdb->query('ROLLBACK');return new WP_Error('avk_referral_rejected',$e->getMessage(),array('status'=>400));}
@@ -151,7 +152,7 @@ final class AVK_Wallet_Referrals {
         if(!$row||(int)$row['balance']<$amount){$wpdb->query('ROLLBACK');return new WP_Error('avk_balance_low','موجودی کیف پول کافی نیست.',array('status'=>400));}
         $u=$wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance-%d WHERE uid=%s AND balance>=%d",$amount,$s['uid'],$amount));
         $a=$wpdb->insert($this->withdrawals,array('uid'=>$s['uid'],'amount'=>$amount,'card_number'=>$card,'card_holder'=>$holder,'status'=>'pending','created_at'=>current_time('mysql'),'updated_at'=>current_time('mysql')));
-        $b=$wpdb->insert($this->ledger,array('uid'=>$s['uid'],'type'=>'withdraw_pending','amount'=>-$amount,'description'=>'رزرو مبلغ درخواست برداشت','created_at'=>current_time('mysql')));
+        $b=$wpdb->insert($this->ledger,array('uid'=>$s['uid'],'type'=>'withdraw_pending','amount'=>-$amount,'description'=>'رزرو مبلغ درخواست برداشت','reference_key'=>'withdrawal_pending_'.wp_generate_uuid4(),'created_at'=>current_time('mysql')));
         if($u!==1||$a!==1||$b!==1){
             $db_error=$wpdb->last_error;
             $wpdb->query('ROLLBACK');
@@ -177,7 +178,7 @@ final class AVK_Wallet_Referrals {
                         // Pending requests have reserved funds: return them before removing the request.
                         if($item['status']==='pending'){
                             $u=$wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+%d WHERE uid=%s",$item['amount'],$item['uid']));
-                            $l=$wpdb->insert($this->ledger,array('uid'=>$item['uid'],'type'=>'withdraw_refund','amount'=>$item['amount'],'description'=>'بازگشت وجه با حذف درخواست برداشت','created_at'=>current_time('mysql')));
+                            $l=$wpdb->insert($this->ledger,array('uid'=>$item['uid'],'type'=>'withdraw_refund','amount'=>$item['amount'],'description'=>'بازگشت وجه با حذف درخواست برداشت','reference_key'=>'withdrawal_refund_'.$id.'_'.wp_generate_uuid4(),'created_at'=>current_time('mysql')));
                             if($u!==1||$l!==1){$wpdb->query('ROLLBACK');$item=null;}
                         }
                         if($item){
@@ -190,7 +191,7 @@ final class AVK_Wallet_Referrals {
                             if($changed===1)$wpdb->query('COMMIT');else $wpdb->query('ROLLBACK');
                         } else {
                             $u=$wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+%d WHERE uid=%s",$item['amount'],$item['uid']));
-                            $l=$wpdb->insert($this->ledger,array('uid'=>$item['uid'],'type'=>'withdraw_refund','amount'=>$item['amount'],'description'=>'بازگشت درخواست برداشت ردشده','created_at'=>current_time('mysql')));
+                            $l=$wpdb->insert($this->ledger,array('uid'=>$item['uid'],'type'=>'withdraw_refund','amount'=>$item['amount'],'description'=>'بازگشت درخواست برداشت ردشده','reference_key'=>'withdrawal_refund_'.$id.'_'.wp_generate_uuid4(),'created_at'=>current_time('mysql')));
                             $d=$wpdb->update($this->withdrawals,array('status'=>'rejected','updated_at'=>current_time('mysql')),array('id'=>$id,'status'=>'pending'));
                             if($u===1&&$l===1&&$d===1)$wpdb->query('COMMIT');else $wpdb->query('ROLLBACK');
                         }
