@@ -77,6 +77,7 @@ final class AVK_Wallet_Referrals {
         echo '</main></html>';
         exit;
     }
+
     public function routes(){
         register_rest_route(self::NS,'/wallet',array('methods'=>'GET','callback'=>array($this,'wallet'),'permission_callback'=>'__return_true'));
         register_rest_route(self::NS,'/wallet/transactions',array('methods'=>'GET','callback'=>array($this,'transactions'),'permission_callback'=>'__return_true'));
@@ -175,7 +176,8 @@ final class AVK_Wallet_Referrals {
                     if($action==='delete'){
                         // Pending requests have reserved funds: return them before removing the request.
                         if($item['status']==='pending'){
-                            $u=$wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+%d WHERE uid=%s",$item['amount'],$item['uid']));                            $l=$wpdb->insert($this->ledger,array('uid'=>$item['uid'],'type'=>'withdraw_refund','amount'=>$item['amount'],'description'=>'بازگشت وجه با حذف درخواست برداشت','created_at'=>current_time('mysql')));
+                            $u=$wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+%d WHERE uid=%s",$item['amount'],$item['uid']));
+                            $l=$wpdb->insert($this->ledger,array('uid'=>$item['uid'],'type'=>'withdraw_refund','amount'=>$item['amount'],'description'=>'بازگشت وجه با حذف درخواست برداشت','created_at'=>current_time('mysql')));
                             if($u!==1||$l!==1){$wpdb->query('ROLLBACK');$item=null;}
                         }
                         if($item){
@@ -204,3 +206,4 @@ final class AVK_Wallet_Referrals {
 }
 register_activation_hook(__FILE__,array('AVK_Wallet_Referrals','activate'));
 AVK_Wallet_Referrals::boot();
+
