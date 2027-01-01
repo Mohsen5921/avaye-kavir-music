@@ -223,6 +223,16 @@ jobs:
               raise SystemExit("Generated MainActivity source was not found")
 
           launcher.set(ANDROID + "name", ".MainActivity")
+          # Open personal invitation URLs in the installed app.
+          invite_filter = ET.SubElement(launcher, "intent-filter")
+          ET.SubElement(invite_filter, "action", {ANDROID + "name": "android.intent.action.VIEW"})
+          ET.SubElement(invite_filter, "category", {ANDROID + "name": "android.intent.category.DEFAULT"})
+          ET.SubElement(invite_filter, "category", {ANDROID + "name": "android.intent.category.BROWSABLE"})
+          ET.SubElement(invite_filter, "data", {
+              ANDROID + "scheme": "https",
+              ANDROID + "host": "avakv.ir",
+              ANDROID + "pathPrefix": "/i/"
+          })
           launcher.set(ANDROID + "exported", "true")
           service_name = "com.ryanheise.audioservice.AudioService"
           receiver_name = "com.ryanheise.audioservice.MediaButtonReceiver"
@@ -448,3 +458,4 @@ jobs:
 
 # Release workflow: push to main publishes a versioned APK for in-app update checks.
 # Test release 370: trigger a fresh APK for automatic update verification.
+

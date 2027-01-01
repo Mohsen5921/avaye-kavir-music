@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:app_links/app_links.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:file_picker/file_picker.dart';
@@ -28,6 +30,9 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   Timer? _countdownTimer;
   int _remainingSeconds = 0;
   String? _message;
+  final AppLinks _appLinks = AppLinks();
+  StreamSubscription<Uri>? _inviteLinkSubscription;
+  static const _pendingInviteKey = 'avk_pending_referral_code';
 
   @override
   void initState() {
@@ -35,7 +40,31 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     _restoreAuthAndPrompt();
   }
 
+  Future<void> _listenForInviteLinks() async {
+    try {
+      final initial = await _appLinks.getInitialLink();
+      if (initial != null) await _saveInviteFromUri(initial);
+      _inviteLinkSubscription = _appLinks.uriLinkStream.listen(
+        (uri) => _saveInviteFromUri(uri),
+        onError: (_) {},
+      );
+    } catch (_) {
+      // Manual referral entry remains available if deep links are unavailable.
+    }
+  }
+
+  Future<void> _saveInviteFromUri(Uri uri) async {
+    if (uri.host.toLowerCase() != 'avakv.ir') return;
+    final segments = uri.pathSegments;
+    if (segments.length != 2 || segments[0] != 'i') return;
+    final code = segments[1].toUpperCase();
+    if (code.length != 8 || !RegExp(r'^[A-Z0-9]{8}').hasMatch(code)) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_pendingInviteKey, code);
+  }
+
   Future<void> _restoreAuthAndPrompt() async {
+    await _listenForInviteLinks();
     await UserAuthService.instance.restoreSession();
     if (!mounted || !UserAuthService.instance.needsProfileCompletion) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -44,7 +73,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   }
 
   @override
-  void dispose() { _countdownTimer?.cancel(); _phone.dispose(); _code.dispose(); super.dispose(); }
+  void dispose() { _countdownTimer?.cancel(); _inviteLinkSubscription?.cancel(); _phone.dispose(); _code.dispose(); super.dispose(); }
 
   void _startCountdown() {
     _countdownTimer?.cancel();
@@ -112,7 +141,9 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   Future<void> _askForName() async {
     final firstName = TextEditingController();
     final lastName = TextEditingController();
-    final referralCode = TextEditingController();
+    final prefs = await SharedPreferences.getInstance();
+    final pendingReferral = prefs.getString(_pendingInviteKey);
+    final referralCode = TextEditingController(text: pendingReferral ?? '');
     String? error;
     String? referralError;
     final saved = await showDialog<bool>(
@@ -167,6 +198,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                     if (enteredReferral.isNotEmpty) {
                       try {
                         await AvkWalletService.instance.applyReferral(enteredReferral);
+                        await prefs.remove(_pendingInviteKey);
                       } catch (e) {
                         final message = e.toString().replaceFirst('Exception: ', '');
                         refreshDialog(() => error = 'ثبت کد دعوت انجام نشد: $message');
@@ -233,7 +265,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
         '🎶 شما را به آوای کویر دعوت می‌کنم!\n'
         'برای ثبت‌نام در برنامه، کد دعوت اختصاصی من را وارد کنید:\n'
         'کد دعوت من: $code\n'
-        'https://avakv.ir';
+        'لینک دعوت اختصاصی من:\nhttps://avakv.ir/i/$code';
     try {
       await Share.share(inviteText, subject: 'دعوت به آوای کویر');
     } catch (_) {
