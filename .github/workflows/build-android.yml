@@ -157,8 +157,7 @@ jobs:
           ANDROID = "{http://schemas.android.com/apk/res/android}"
           TOOLS = "{http://schemas.android.com/tools}"
           ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
-          ET.register_namespace("tools", "http://schemas.android.com/tools")
-          root = ET.fromstring(text)
+          ET.register_namespace("tools", "http://schemas.android.com/tools")          root = ET.fromstring(text)
 
           permissions = [
               "android.permission.INTERNET",
@@ -327,8 +326,7 @@ jobs:
           echo "Release certificate SHA-1 fingerprint:"
           keytool -list -v -alias "$ANDROID_KEY_ALIAS" -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA-1:"
 
-      - name: Configure alternate Gradle Maven mirrors
-        run: |
+      - name: Configure alternate Gradle Maven mirrors        run: |
           mkdir -p "$HOME/.gradle"
           cat > "$HOME/.gradle/init.gradle" <<'GRADLE'
           beforeSettings { settings ->
