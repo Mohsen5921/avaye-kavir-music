@@ -149,6 +149,21 @@ class AvayeKavirApp extends StatelessWidget {
           secondary: gold,
           surface: surface,
         ),
+        snackBarTheme: SnackBarThemeData(
+          backgroundColor: const Color(0xFF21190F),
+          contentTextStyle: const TextStyle(
+            color: Color(0xFFE7C47A),
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+          actionTextColor: const Color(0xFFFFD978),
+          behavior: SnackBarBehavior.floating,
+          elevation: 4,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: Color(0xFF8B6A35), width: 1),
+          ),
+        ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFFB88736),
