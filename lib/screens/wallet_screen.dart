@@ -23,7 +23,8 @@ class _AvkWalletScreenState extends State<AvkWalletScreen> {
     final jalali=Jalali.fromDateTime(date);
     final hour=date.hour.toString().padLeft(2,'0');
     final minute=date.minute.toString().padLeft(2,'0');
-    return '${jalali.year}/${jalali.month.toString().padLeft(2,'0')}/${jalali.day.toString().padLeft(2,'0')}  $hour:$minute'.replaceAll('
+    return '${jalali.year}/${jalali.month.toString().padLeft(2,'0')}/${jalali.day.toString().padLeft(2,'0')}  $hour:$minute';
+  }
   void _message(String value){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(value)));}
   Future<void> _load() async {
     if(mounted)setState(()=>loading=true);
