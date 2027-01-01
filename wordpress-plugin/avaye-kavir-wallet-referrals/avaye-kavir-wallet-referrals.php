@@ -14,7 +14,7 @@ final class AVK_Wallet_Referrals {
     private function __construct(){
         global $wpdb; $this->wallets=$wpdb->prefix.'avk_wallets'; $this->ledger=$wpdb->prefix.'avk_wallet_ledger';
         $this->withdrawals=$wpdb->prefix.'avk_withdrawals'; $this->referrals=$wpdb->prefix.'avk_referrals';
-        add_action('init',array($this,'maybe_install'),1); add_action('rest_api_init',array($this,'routes')); add_action('admin_menu',array($this,'admin_menu'));
+        add_action('init',array($this,'maybe_install'),1); add_action('rest_api_init',array($this,'routes')); add_action('admin_menu',array($this,'admin_menu')); add_action('template_redirect',array($this,'invite_landing'));
     }
     public function maybe_install(){
         if(get_option('avk_wallet_schema_version')!=='1.0.7'){
@@ -58,6 +58,24 @@ final class AVK_Wallet_Referrals {
         foreach(array($w,$l,$d,$r) as $table){
             $wpdb->query("ALTER TABLE `$table` ENGINE=InnoDB");
         }
+    }
+    public function invite_landing(){
+        $path=(string)parse_url(isset($_SERVER['REQUEST_URI'])?$_SERVER['REQUEST_URI']:'/',PHP_URL_PATH);
+        if(!preg_match('#^/i/([A-Za-z0-9]{8})/?$#',$path,$m))return;
+        global $wpdb;
+        $code=strtoupper($m[1]);
+        $exists=$wpdb->get_var($wpdb->prepare("SELECT uid FROM {$this->wallets} WHERE referral_code=%s",$code));
+        status_header($exists?200:404);
+        nocache_headers();
+        $download='https://github.com/Mohsen5921/avaye-kavir-music/releases/latest/download/app-release.apk';
+        $safe_code=esc_html($code);
+        $safe_download=esc_url($download);
+        header('Content-Type: text/html; charset=utf-8');
+        echo '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دعوت به آوای کویر</title><style>body{margin:0;background:#100e0b;color:#f7e4b5;font-family:Tahoma,Arial,sans-serif;display:grid;place-items:center;min-height:100vh}.card{width:min(88%,440px);padding:28px;background:#1b1710;border:1px solid #a98745;border-radius:20px;text-align:center;box-sizing:border-box}h1{font-size:23px}p{line-height:2;color:#eee}.code{direction:ltr;font-size:28px;letter-spacing:4px;padding:14px;background:#090807;border-radius:12px;color:#ffd978;margin:18px 0}a,button{display:block;width:100%;box-sizing:border-box;padding:14px;margin-top:12px;border:0;border-radius:10px;background:#ffd978;color:#17120a;font-weight:bold;font-size:16px;text-decoration:none}</style><main class="card"><h1>🎶 دعوت به آوای کویر</h1>';
+        if(!$exists){echo '<p>این لینک دعوت معتبر نیست یا کد آن پیدا نشد.</p>';}
+        else{echo '<p>با نصب آوای کویر، از کد دعوت دوستتان استفاده کنید.</p><div class="code">'.$safe_code.'</div><button type="button" onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent).then(()=>this.textContent=\'کپی شد\')">کپی کد دعوت</button><a href="'.$safe_download.'">دانلود مستقیم برنامه (APK)</a><p>پس از نصب، برنامه را باز کنید و کد بالا را در بخش کد دعوت وارد کنید. اگر برنامه از قبل نصب است، همین لینک را با گوشی باز کنید.</p>';}
+        echo '</main></html>';
+        exit;
     }
     public function routes(){
         register_rest_route(self::NS,'/wallet',array('methods'=>'GET','callback'=>array($this,'wallet'),'permission_callback'=>'__return_true'));
