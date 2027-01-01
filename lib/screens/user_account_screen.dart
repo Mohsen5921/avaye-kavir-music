@@ -230,9 +230,9 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
 
   Future<void> _shareInvite(String code) async {
     final inviteText =
-        '🎶 شما را به آوای کویر دعوت می‌کنم!\\n'
-        'برای ثبت‌نام در برنامه، کد دعوت اختصاصی من را وارد کنید:\\n'
-        'کد دعوت من: $code\\n'
+        '🎶 شما را به آوای کویر دعوت می‌کنم!\n'
+        'برای ثبت‌نام در برنامه، کد دعوت اختصاصی من را وارد کنید:\n'
+        'کد دعوت من: $code\n'
         'https://avakv.ir';
     try {
       await Share.share(inviteText, subject: 'دعوت به آوای کویر');
