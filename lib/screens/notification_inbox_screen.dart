@@ -57,7 +57,7 @@ class AvkNotificationService {
         .get(Uri.parse('$_base?limit=50'), headers: _headers())
         .timeout(const Duration(seconds: 20));
     final decoded = _decode(response);
-    final raw = decoded['notifications'];
+    final raw = decoded['items'] ?? decoded['notifications'];
     if (raw is! List) return const [];
     return raw
         .whereType<Map>()
