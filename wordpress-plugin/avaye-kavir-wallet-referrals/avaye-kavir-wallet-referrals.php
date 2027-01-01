@@ -9,6 +9,8 @@ if (!defined('ABSPATH')) exit;
 
 final class AVK_Wallet_Referrals {
     const NS='avaye-kavir/v1'; const REWARD=30000; const MAX_REFERRALS=3; const MIN_WITHDRAWAL=30000;
+    private function reward_amount(){return max(0,(int)get_option('avk_wallet_reward_per_referral',self::REWARD));}
+    private function referral_limit(){return max(0,(int)get_option('avk_wallet_max_referrals',self::MAX_REFERRALS));}
     private static $instance; private $wallets; private $ledger; private $withdrawals; private $referrals;
     public static function boot(){if(!self::$instance)self::$instance=new self();return self::$instance;}
     private function __construct(){
@@ -117,7 +119,7 @@ final class AVK_Wallet_Referrals {
         $wpdb->query($wpdb->prepare("INSERT IGNORE INTO {$this->wallets} (uid,phone,referral_code,balance,total_earned,successful_referrals,created_at) VALUES (%s,%s,%s,0,0,0,%s)",$uid,$phone,$this->code_for($uid),current_time('mysql')));
         return $wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE uid=%s",$uid),ARRAY_A);
     }
-    private function payload($r){return array('balance'=>(int)$r['balance'],'total_earned'=>(int)$r['total_earned'],'referral_code'=>$r['referral_code'],'successful_referrals'=>(int)$r['successful_referrals'],'referrals_remaining'=>max(0,self::MAX_REFERRALS-(int)$r['successful_referrals']),'max_referrals'=>self::MAX_REFERRALS,'reward_per_referral'=>30000,'max_reward'=>self::REWARD*self::MAX_REFERRALS,'minimum_withdrawal'=>self::MIN_WITHDRAWAL);}
+    private function payload($r){return array('balance'=>(int)$r['balance'],'total_earned'=>(int)$r['total_earned'],'referral_code'=>$r['referral_code'],'successful_referrals'=>(int)$r['successful_referrals'],'referrals_remaining'=>max(0,$this->referral_limit()-(int)$r['successful_referrals']),'max_referrals'=>$this->referral_limit(),'reward_per_referral'=>$this->reward_amount(),'max_reward'=>$this->reward_amount()*$this->referral_limit(),'minimum_withdrawal'=>self::MIN_WITHDRAWAL);}
     public function wallet($req){$s=$this->auth($req);if(is_wp_error($s))return $s;$r=$this->ensure_wallet($s);if(!$r)return new WP_Error('avk_wallet','ساخت کیف پول ناموفق بود.',array('status'=>500));return rest_ensure_response(array('success'=>true,'wallet'=>$this->payload($r)));}
     public function transactions($req){
         global $wpdb;$s=$this->auth($req);if(is_wp_error($s))return $s;$this->ensure_wallet($s);
@@ -136,10 +138,12 @@ final class AVK_Wallet_Referrals {
             $inv=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->wallets} WHERE referral_code=%s FOR UPDATE",$code),ARRAY_A);
             if(!$inv)throw new Exception('کد دعوت پیدا نشد.');
             if($inv['uid']===$uid||$inv['phone']===$phone)throw new Exception('استفاده از کد دعوت خودتان مجاز نیست.');
-            if((int)$inv['successful_referrals']>=self::MAX_REFERRALS)throw new Exception('سقف ۳ دعوت موفق این کد تکمیل شده است.');
+            if((int)$inv['successful_referrals']>=$this->referral_limit())throw new Exception('سقف دعوت موفق این کد تکمیل شده است.');
             if($wpdb->insert($this->referrals,array('invitee_uid'=>$uid,'inviter_uid'=>$inv['uid'],'created_at'=>current_time('mysql')))!==1)throw new Exception('این حساب قبلاً از کد دعوت استفاده کرده است.');
-            if($wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+30000,total_earned=total_earned+30000,successful_referrals=successful_referrals+1 WHERE uid=%s AND successful_referrals<3",$inv['uid']))!==1)throw new Exception('ظرفیت دعوت تکمیل شده یا ثبت پاداش ناموفق بود.');
-            $a=$wpdb->insert($this->ledger,array('uid'=>$inv['uid'],'type'=>'referral_reward','amount'=>30000,'description'=>'پاداش دعوت موفق','related_uid'=>$uid,'reference_key'=>'referral_reward_'.hash('sha256',$uid.'|'.$inv['uid']),'created_at'=>current_time('mysql')));
+            $reward=$this->reward_amount();
+            if($reward<=0)throw new Exception('پاداش دعوت در حال حاضر غیرفعال است.');
+            if($wpdb->query($wpdb->prepare("UPDATE {$this->wallets} SET balance=balance+%d,total_earned=total_earned+%d,successful_referrals=successful_referrals+1 WHERE uid=%s AND successful_referrals<%d",$reward,$reward,$inv['uid'],$this->referral_limit()))!==1)throw new Exception('ظرفیت دعوت تکمیل شده یا ثبت پاداش ناموفق بود.');
+            $a=$wpdb->insert($this->ledger,array('uid'=>$inv['uid'],'type'=>'referral_reward','amount'=>$reward,'description'=>'پاداش دعوت موفق','related_uid'=>$uid,'reference_key'=>'referral_reward_'.hash('sha256',$uid.'|'.$inv['uid']),'created_at'=>current_time('mysql')));
             if($a!==1)throw new Exception('ثبت تراکنش پاداش ناموفق بود: '.($wpdb->last_error?:'خطای پایگاه داده'));
             $wpdb->query('COMMIT');return rest_ensure_response(array('success'=>true,'message'=>'کد دعوت با موفقیت ثبت شد.'));
         }catch(Exception $e){$wpdb->query('ROLLBACK');return new WP_Error('avk_referral_rejected',$e->getMessage(),array('status'=>400));}
@@ -170,6 +174,20 @@ final class AVK_Wallet_Referrals {
     public function admin_menu(){add_menu_page('کیف پول آوای کویر','کیف پول آوای کویر','manage_options','avk-wallet-referrals',array($this,'admin_page'),'dashicons-money-alt',58);}
     public function admin_page(){
         if(!current_user_can('manage_options'))return;global $wpdb;
+        if(isset($_POST['avk_save_referral_settings'])&&check_admin_referer('avk_referral_settings')){
+            update_option('avk_wallet_max_referrals',min(10000,max(0,absint($_POST['max_referrals']??3))),false);
+            update_option('avk_wallet_reward_per_referral',min(100000000,max(0,absint($_POST['reward_per_referral']??30000))),false);
+            echo '<div class="notice notice-success"><p>تنظیمات دعوت ذخیره شد.</p></div>';
+        }
+        if(isset($_POST['avk_reset_invitee'])&&check_admin_referer('avk_reset_invitee')){
+            $identifier=sanitize_text_field(wp_unslash($_POST['invitee_identifier']??''));
+            $target=$wpdb->get_row($wpdb->prepare("SELECT uid,phone FROM {$this->wallets} WHERE uid=%s OR phone=%s LIMIT 1",$identifier,preg_replace('/\\D+/','',$identifier)),ARRAY_A);
+            if($target){
+                $deleted=$wpdb->delete($this->referrals,array('invitee_uid'=>$target['uid']),array('%s'));
+                if($deleted===1)echo '<div class="notice notice-success"><p>امکان ثبت دوباره کد دعوت برای این کاربر فعال شد. پاداش قبلی و سوابق دعوت‌کننده قبلی حفظ شد.</p></div>';
+                else echo '<div class="notice notice-warning"><p>برای این کاربر سابقه کد دعوتی پیدا نشد؛ تغییری انجام نشد.</p></div>';
+            } else echo '<div class="notice notice-error"><p>کاربری با این شناسه یا شماره موبایل پیدا نشد.</p></div>';
+        }
         if(isset($_POST['avk_withdraw_action'],$_POST['withdraw_id'])&&check_admin_referer('avk_withdraw_review')){
             $id=absint($_POST['withdraw_id']);$action=sanitize_key($_POST['avk_withdraw_action']);$note=isset($_POST['admin_note'])?sanitize_textarea_field(wp_unslash($_POST['admin_note'])):'';
             if(in_array($action,array('paid','rejected','delete'),true)){
@@ -203,7 +221,14 @@ final class AVK_Wallet_Referrals {
             }
         }
         $rows=$wpdb->get_results("SELECT * FROM {$this->withdrawals} ORDER BY id DESC LIMIT 200",ARRAY_A);
-        echo '<div class="wrap"><h1>درخواست‌های برداشت کیف پول</h1><p>پس از واریز دستی، «پرداخت شد» را بزنید؛ در صورت رد درخواست، مبلغ به کیف پول برمی‌گردد.</p><table class="widefat striped"><thead><tr><th>کاربر</th><th>مبلغ (تومان)</th><th>شماره کارت</th><th>صاحب کارت</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>';
+        $max_referrals=$this->referral_limit();$reward_amount=$this->reward_amount();
+        echo '<div class="wrap"><h1>مدیریت کیف پول و دعوت آوای کویر</h1><h2>تنظیمات پاداش دعوت</h2><form method="post" style="max-width:520px;background:#fff;padding:16px;border:1px solid #ddd">';
+        wp_nonce_field('avk_referral_settings');
+        echo '<p><label>حداکثر دعوت موفق برای هر کاربر<br><input type="number" min="0" max="10000" name="max_referrals" value="'.esc_attr($max_referrals).'" class="regular-text"></label></p><p><label>مبلغ پاداش هر دعوت (تومان)<br><input type="number" min="0" name="reward_per_referral" value="'.esc_attr($reward_amount).'" class="regular-text"></label></p><p><button class="button button-primary" name="avk_save_referral_settings" value="1">ذخیره تنظیمات دعوت</button></p></form>';
+        echo '<h2>فعال‌کردن دوباره کد دعوت برای یک کاربر</h2><p>شناسه کاربر یا شماره موبایل را وارد کنید. پاداش و سوابق دعوت قبلی حذف نمی‌شود؛ فقط اتصال کد دعوت قبلی این کاربر آزاد می‌شود.</p><form method="post" style="max-width:520px;background:#fff;padding:16px;border:1px solid #ddd">';
+        wp_nonce_field('avk_reset_invitee');
+        echo '<p><input type="text" name="invitee_identifier" required class="regular-text" placeholder="شناسه کاربر یا شماره موبایل"></p><p><button class="button" name="avk_reset_invitee" value="1" onclick="return confirm(\'امکان ثبت دوباره کد دعوت برای این کاربر فعال شود؟ پاداش قبلی حفظ خواهد شد.\')">ریست کد دعوت این کاربر</button></p></form>';
+        echo '<h2>درخواست‌های برداشت کیف پول</h2><p>پس از واریز دستی، «پرداخت شد» را بزنید؛ در صورت رد درخواست، مبلغ به کیف پول برمی‌گردد.</p><table class="widefat striped"><thead><tr><th>کاربر</th><th>مبلغ (تومان)</th><th>شماره کارت</th><th>صاحب کارت</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>';
         foreach($rows as $r){echo '<tr><td>'.esc_html($r['uid']).'</td><td>'.number_format_i18n((int)$r['amount']).'</td><td>'.esc_html($r['card_number']).'</td><td>'.esc_html($r['card_holder']).'</td><td>'.esc_html($r['status']).'</td><td>';echo '<form method="post" style="min-width:220px" onsubmit="return this.avk_withdraw_action.value!==\\'delete\\'||confirm(\\'درخواست حذف شود؟ اگر وضعیت در انتظار بررسی باشد، مبلغ به کیف پول کاربر بازگردانده می‌شود.\\')">';wp_nonce_field('avk_withdraw_review');echo '<input type="hidden" name="withdraw_id" value="'.(int)$r['id'].'">';if($r['status']==='pending'){echo '<textarea name="admin_note" rows="2" style="width:100%;margin:4px 0" placeholder="توضیح پذیرش یا دلیل رد درخواست (در اپ نمایش داده می‌شود)"></textarea><button class="button button-primary" name="avk_withdraw_action" value="paid">تأیید / پرداخت شد</button> <button class="button" name="avk_withdraw_action" value="rejected">رد و بازگشت وجه</button> ';}elseif(!empty($r['admin_note'])){echo '<small>'.esc_html($r['admin_note']).'</small>';}echo '<button class="button button-link-delete" name="avk_withdraw_action" value="delete">حذف</button></form>';echo '</td></tr>';}
         if(!$rows)echo '<tr><td colspan="6">درخواستی ثبت نشده است.</td></tr>';echo '</tbody></table></div>';
     }
