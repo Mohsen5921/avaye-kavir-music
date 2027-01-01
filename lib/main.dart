@@ -30,6 +30,7 @@ import 'screens/booking_screen.dart';
 import 'screens/account_manager_screen.dart';
 import 'screens/user_account_screen.dart';
 import 'screens/general_settings_screen.dart';
+import 'screens/notification_inbox_screen.dart';
 import 'data/wordpress_api_service.dart';
 
 @pragma('vm:entry-point')
@@ -2276,7 +2277,11 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           actions: [
             IconButton(
               tooltip: 'فعال‌سازی اعلان‌ها',
-              onPressed: _enableHomeNotifications,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AvkNotificationInboxScreen(),
+                ),
+              ),
               icon: const Icon(Icons.notifications_none_rounded, color: gold),
             ),
             IconButton(
