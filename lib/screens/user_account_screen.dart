@@ -140,7 +140,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                   textCapitalization: TextCapitalization.characters, maxLength: 20,
                   decoration: const InputDecoration(
                     labelText: 'کد دعوت (اختیاری)',
-                    hintText: 'کد دوستتان یا AVAYEKVR',
+                    hintText: 'کد دعوت دوستتان',
                     counterText: '',
                     border: OutlineInputBorder(),
                   )),
@@ -166,11 +166,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                     final enteredReferral = referralCode.text.trim();
                     if (enteredReferral.isNotEmpty) {
                       try {
-                        if (enteredReferral.toUpperCase() == 'AVAYEKVR') {
-                          await UserAuthService.instance.recordPublicReferral();
-                        } else {
-                          await AvkWalletService.instance.applyReferral(enteredReferral);
-                        }
+                        await AvkWalletService.instance.applyReferral(enteredReferral);
                       } catch (e) {
                         final message = e.toString().replaceFirst('Exception: ', '');
                         refreshDialog(() => error = 'ثبت کد دعوت انجام نشد: $message');
@@ -232,12 +228,11 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     } finally { if (mounted) setState(() => _busy = false); }
   }
 
-  Future<void> _sharePublicInvite() async {
-    const code = 'AVAYEKVR';
-    const inviteText =
-        '🎶 شما را به آوای کویر دعوت می‌کنم!\n'
-        'برای ورود یا ثبت‌نام در برنامه، از لینک زیر استفاده کنید و کد دعوت عمومی را وارد کنید:\n'
-        'کد دعوت: AVAYEKVR\n'
+  Future<void> _shareInvite(String code) async {
+    final inviteText =
+        '🎶 شما را به آوای کویر دعوت می‌کنم!\\n'
+        'برای ثبت‌نام در برنامه، کد دعوت اختصاصی من را وارد کنید:\\n'
+        'کد دعوت من: $code\\n'
         'https://avakv.ir';
     try {
       await Share.share(inviteText, subject: 'دعوت به آوای کویر');
@@ -509,55 +504,69 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: _surface,
-                  borderRadius: BorderRadius.circular(17),
-                  border: Border.all(color: _gold.withValues(alpha: .42)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Row(children: [
-                      Icon(Icons.card_giftcard_rounded, color: _gold, size: 24),
-                      SizedBox(width: 10),
-                      Expanded(child: Text('دعوت از دوستان', style: TextStyle(
-                        color: _gold, fontWeight: FontWeight.bold, fontSize: 16))),
-                    ]),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'این کد عمومی را برای دوستانتان بفرستید تا هنگام ثبت‌نام وارد کنند.',
-                      style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.7),
+              FutureBuilder<AvkWalletData>(
+                future: AvkWalletService.instance.getWallet(),
+                builder: (context, walletSnapshot) {
+                  final code = walletSnapshot.data?.referralCode ?? '';
+                  return Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: _surface,
+                      borderRadius: BorderRadius.circular(17),
+                      border: Border.all(color: _gold.withValues(alpha: .42)),
                     ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: .24),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: _gold.withValues(alpha: .25)),
-                      ),
-                      child: const SelectableText(
-                        'AVAYEKVR',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: _gold, fontSize: 19,
-                          fontWeight: FontWeight.bold, letterSpacing: 2),
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Row(children: [
+                          Icon(Icons.card_giftcard_rounded, color: _gold, size: 24),
+                          SizedBox(width: 10),
+                          Expanded(child: Text('دعوت از دوستان', style: TextStyle(
+                            color: _gold, fontWeight: FontWeight.bold, fontSize: 16))),
+                        ]),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'این کد اختصاصی شماست. دوستانتان هنگام ثبت‌نام آن را وارد کنند.',
+                          style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.7),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: .24),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: _gold.withValues(alpha: .25)),
+                          ),
+                          child: walletSnapshot.connectionState == ConnectionState.waiting
+                              ? const Center(child: SizedBox(width: 20, height: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: _gold)))
+                              : SelectableText(
+                                  code.isNotEmpty ? code : 'کد دعوت در دسترس نیست',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: _gold, fontSize: 19,
+                                    fontWeight: FontWeight.bold, letterSpacing: 2),
+                                ),
+                        ),
+                        if (walletSnapshot.hasError) ...[
+                          const SizedBox(height: 8),
+                          const Text('دریافت کد دعوت با خطا روبه‌رو شد. دوباره صفحه را باز کنید.',
+                            style: TextStyle(color: Colors.redAccent, fontSize: 12)),
+                        ],
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: code.isEmpty ? null : () => _shareInvite(code),
+                          icon: const Icon(Icons.share_rounded),
+                          label: const Text('اشتراک‌گذاری کد اختصاصی من'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _gold,
+                            foregroundColor: Colors.black,
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: _sharePublicInvite,
-                      icon: const Icon(Icons.share_rounded),
-                      label: const Text('اشتراک‌گذاری کد دعوت'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _gold,
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                      ),
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
               const SizedBox(height: 22),
               const Align(
