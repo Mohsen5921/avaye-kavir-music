@@ -56,7 +56,10 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
 
   Future<void> _saveInviteFromUri(Uri uri) async {
     if (uri.host.toLowerCase() != 'avakv.ir') return;
-    final match = RegExp(r'^/i/([A-Za-z0-9]{8})/?    await UserAuthService.instance.restoreSession();
+    final segments = uri.pathSegments;
+    if (segments.length != 2 || segments[0] != 'i') return;
+    final code = segments[1].toUpperCase();
+    if (!RegExp(r'^[A-Z0-9]{8}    await UserAuthService.instance.restoreSession();
     if (!mounted || !UserAuthService.instance.needsProfileCompletion) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && UserAuthService.instance.needsProfileCompletion) _askForName();
@@ -708,10 +711,9 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
       },
     ),
   );
-}).firstMatch(uri.path);
-    if (match == null) return;
+}).hasMatch(code)) return;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_pendingInviteKey, match.group(1)!.toUpperCase());
+    await prefs.setString(_pendingInviteKey, code);
   }
 
   Future<void> _restoreAuthAndPrompt() async {
