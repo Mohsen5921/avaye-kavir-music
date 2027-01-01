@@ -37,7 +37,6 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   @override
   void initState() {
     super.initState();
-    _listenForInviteLinks();
     _restoreAuthAndPrompt();
   }
 
@@ -65,6 +64,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   }
 
   Future<void> _restoreAuthAndPrompt() async {
+    await _listenForInviteLinks();
     await UserAuthService.instance.restoreSession();
     if (!mounted || !UserAuthService.instance.needsProfileCompletion) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
